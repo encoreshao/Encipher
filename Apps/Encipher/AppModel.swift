@@ -31,8 +31,12 @@ final class AppModel {
     var searchText = "" {
         didSet { Task { await refreshItems() } }
     }
-    /// Shown once after the vault is created, before anything else.
+    /// Shown once after the vault is created (or a new key is issued), before anything else.
     var pendingRecoveryKey: String?
+    /// 0 means never. A preference, not a secret, so UserDefaults is fine.
+    private(set) var autoLockSeconds = UserDefaults.standard.object(forKey: AppModel.autoLockDefaultsKey) as? Int ?? 300
+
+    static let autoLockDefaultsKey = "autoLockSeconds"
 
     @ObservationIgnored private var session: VaultSession?
     @ObservationIgnored private var sync: SyncCoordinator?
@@ -43,7 +47,7 @@ final class AppModel {
         guard session == nil else { return }
         do {
             let database = try VaultEnvironment.makeDatabase()
-            let session = VaultEnvironment.makeSession(database: database)
+            let session = VaultEnvironment.makeSession(database: database, autoLockInterval: Self.interval(autoLockSeconds))
             self.session = session
             listen(to: session)
             await session.startAutoLockMonitor()
@@ -126,6 +130,43 @@ final class AppModel {
 
     func lock() async {
         await session?.lock()
+    }
+
+    // MARK: Security settings
+
+    func setAutoLock(seconds: Int) {
+        autoLockSeconds = seconds
+        UserDefaults.standard.set(seconds, forKey: Self.autoLockDefaultsKey)
+        Task { await session?.setAutoLockInterval(Self.interval(seconds)) }
+    }
+
+    func changePassword(current: String, new: String) async -> String? {
+        await perform { session in
+            try await session.changePassword(current: current, new: new)
+            await self.uploadLocalChanges()
+        }
+    }
+
+    func regenerateRecoveryKey(password: String) async -> String? {
+        await perform { session in
+            let recoveryKey = try await session.regenerateRecoveryKey(password: password)
+            self.pendingRecoveryKey = recoveryKey.displayString
+            await self.uploadLocalChanges()
+        }
+    }
+
+    func rotateVaultKey(password: String) async -> String? {
+        await perform { session in
+            let recoveryKey = try await session.rotateVaultKey(password: password)
+            self.pendingRecoveryKey = recoveryKey.displayString
+            await self.refreshItems()
+            await self.refreshBiometricStatus()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    private static func interval(_ seconds: Int) -> TimeInterval? {
+        seconds > 0 ? TimeInterval(seconds) : nil
     }
 
     func recordActivity() {

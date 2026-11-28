@@ -238,8 +238,11 @@ public actor VaultSession {
         unlocked?.header = header
     }
 
-    public func regenerateRecoveryKey() throws -> RecoveryKey {
+    /// Replaces the recovery key; the old one stops working. Requires the master password so an
+    /// unattended unlocked device can't be used to take over recovery.
+    public func regenerateRecoveryKey(password: String) throws -> RecoveryKey {
         let session = try requireUnlocked()
+        _ = try VaultKeyring.unlock(session.header, password: SecretBytes(password: password), policy: kdfPolicy)
         let (header, recoveryKey) = try VaultKeyring.regenerateRecoveryKey(session.header, vaultKey: session.vaultKey)
         try database.saveHeader(header)
         unlocked?.header = header

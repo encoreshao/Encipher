@@ -3,9 +3,21 @@ import EncipherVault
 import SwiftUI
 
 struct SettingsView: View {
+    private enum CredentialAction: Identifiable {
+        case newRecoveryKey
+        case rotateVaultKey
+
+        var id: Self { self }
+    }
+
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @State private var error: String?
     @State private var isWorking = false
+    @State private var isChangingPassword = false
+    @State private var credentialAction: CredentialAction?
+
+    private var isUnlocked: Bool { model.phase == .unlocked }
 
     var body: some View {
         Form {
@@ -21,18 +33,39 @@ struct SettingsView: View {
                             set: { enabled in Task { await setBiometrics(enabled) } }
                         )
                     )
-                    .disabled(isWorking || model.phase != .unlocked)
+                    .disabled(isWorking || !isUnlocked)
                 }
                 if let notice = model.biometricStatus.passwordNotice {
                     Text(notice)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+                Picker("Lock after", selection: Binding(
+                    get: { model.autoLockSeconds },
+                    set: { model.setAutoLock(seconds: $0) }
+                )) {
+                    Text("1 minute").tag(60)
+                    Text("5 minutes").tag(300)
+                    Text("15 minutes").tag(900)
+                    Text("1 hour").tag(3600)
+                    Text("Never").tag(0)
+                }
             } header: {
                 Text("Unlock")
             } footer: {
-                Text("Your master password is still needed after a restart, at least every 14 days, and whenever the Face ID or fingerprints on this device change.")
+                Text("Your master password is still needed after a restart, at least every 14 days, and whenever the Face ID or fingerprints on this device change. The vault also locks when the screen locks.")
             }
+
+            Section {
+                Button("Change Master Password…") { isChangingPassword = true }
+                Button("Create New Recovery Key…") { credentialAction = .newRecoveryKey }
+                Button("Rotate Vault Key…") { credentialAction = .rotateVaultKey }
+            } header: {
+                Text("Master Password & Recovery")
+            } footer: {
+                Text("Rotate the vault key if your master password or a device may have been exposed. Every item is re-encrypted, you get a new recovery key, and your other devices must unlock with the master password again.")
+            }
+            .disabled(!isUnlocked)
 
             Section {
                 LabeledContent("Status", value: model.syncDescription)
@@ -48,6 +81,29 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
+        .sheet(isPresented: $isChangingPassword) {
+            ChangePasswordSheet().environment(model)
+        }
+        .sheet(item: $credentialAction) { action in
+            switch action {
+            case .newRecoveryKey:
+                ConfirmWithPasswordSheet(
+                    title: "New Recovery Key",
+                    explanation: "Your current recovery key will stop working. Write down the new one when it appears.",
+                    actionLabel: "Create"
+                ) { await model.regenerateRecoveryKey(password: $0) }
+            case .rotateVaultKey:
+                ConfirmWithPasswordSheet(
+                    title: "Rotate Vault Key",
+                    explanation: "Re-encrypts every item with a new key and issues a new recovery key. Your other devices will ask for the master password.",
+                    actionLabel: "Rotate"
+                ) { await model.rotateVaultKey(password: $0) }
+            }
+        }
+        // A new recovery key is shown in the main window; get out of the way.
+        .onChange(of: model.pendingRecoveryKey) { _, key in
+            if key != nil { dismiss() }
+        }
     }
 
     private func setBiometrics(_ enabled: Bool) async {

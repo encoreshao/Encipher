@@ -141,6 +141,17 @@ private func login(_ title: String, username: String = "alice", password: String
         try await session.unlock(password: "another long one")
     }
 
+    @Test func regeneratingRecoveryKeyNeedsPasswordAndRevokesOldKey() async throws {
+        let oldRecovery = try await session.createVault(password: password)
+        await #expect(throws: CryptoError.authenticationFailed) {
+            try await session.regenerateRecoveryKey(password: "not the password")
+        }
+        let newRecovery = try await session.regenerateRecoveryKey(password: password)
+        await session.lock()
+        await #expect(throws: CryptoError.authenticationFailed) { try await session.unlock(recoveryKey: oldRecovery) }
+        try await session.unlock(recoveryKey: newRecovery)
+    }
+
     @Test func rotationReencryptsItemsAndReplacesRecoveryKey() async throws {
         let oldRecovery = try await session.createVault(password: password)
         let item = try await session.save(login("Bank"))
