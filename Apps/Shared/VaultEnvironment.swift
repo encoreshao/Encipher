@@ -5,13 +5,18 @@ import Foundation
 
 enum VaultEnvironment {
     static func databaseURL() throws -> URL {
+        #if DEBUG
+        if isUITesting {
+            _ = resetUITestVault
+            return uiTestDatabaseURL
+        }
+        #endif
         do {
             return try VaultDatabase.defaultURL()
         } catch {
             #if DEBUG
             // Unsigned local builds have no App Group container; keep them usable for UI work.
-            _ = resetDebugVaultForUITests
-            return debugDatabaseURL
+            return URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
             #else
             throw error
             #endif
@@ -19,11 +24,11 @@ enum VaultEnvironment {
     }
 
     #if DEBUG
-    private static let debugDatabaseURL = URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
+    private static let isUITesting = ProcessInfo.processInfo.arguments.contains("-resetVaultForUITests")
+    private static let uiTestDatabaseURL = URL.applicationSupportDirectory.appending(path: "Encipher-UITests/vault.sqlite")
 
-    private static let resetDebugVaultForUITests: Void = {
-        guard ProcessInfo.processInfo.arguments.contains("-resetVaultForUITests") else { return }
-        try? FileManager.default.removeItem(at: debugDatabaseURL.deletingLastPathComponent())
+    private static let resetUITestVault: Void = {
+        try? FileManager.default.removeItem(at: uiTestDatabaseURL.deletingLastPathComponent())
     }()
     #endif
 

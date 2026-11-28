@@ -53,6 +53,7 @@ struct UnlockView: View {
                 }
             }
             .textFieldStyle(.roundedBorder)
+            .accessibilityIdentifier("unlock.secret")
             .focused($isFocused)
             .onSubmit { Task { await submit() } }
             .frame(maxWidth: 360)

@@ -115,7 +115,7 @@ targets:
 
   EncipherUITests:
     type: bundle.ui-testing
-    platform: iOS
+    supportedDestinations: [iOS, macOS]
     sources:
       - path: Apps/EncipherUITests
     dependencies:
@@ -123,4 +123,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ekohe.encipher.uitests
+        GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Encipher

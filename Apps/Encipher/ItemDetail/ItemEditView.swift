@@ -71,6 +71,7 @@ struct ItemEditView: View {
 
                 Section {
                     TextField("Title", text: $title)
+                        .accessibilityIdentifier("item.title")
                 }
 
                 if kind == .login {
@@ -113,6 +114,7 @@ struct ItemEditView: View {
         Section {
             TextField("Username or email", text: $username)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("item.username")
             HStack {
                 SecureField("Password", text: $password)
                 Button {
@@ -137,6 +139,7 @@ struct ItemEditView: View {
                     }
                 ))
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("item.website.\(index)")
             }
         }
 

@@ -36,24 +36,9 @@ struct VaultListView: View {
                     )
                 }
             }
-            .toolbar {
-                ToolbarItem {
-                    Button { isAdding = true } label: { Label("New Item", systemImage: "plus") }
-                        .keyboardShortcut("n")
-                }
-                ToolbarItem {
-                    Button { isShowingGenerator = true } label: { Label("Password Generator", systemImage: "dice") }
-                }
-                ToolbarItem {
-                    Button { Task { await model.lock() } } label: { Label("Lock", systemImage: "lock") }
-                        .keyboardShortcut("l", modifiers: [.command, .shift])
-                }
-                #if os(iOS)
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { isShowingSettings = true } label: { Label("Settings", systemImage: "gear") }
-                }
-                #endif
-            }
+            #if os(iOS)
+            .toolbar { actions }
+            #endif
         } detail: {
             if let selection, let item = model.items.first(where: { $0.id == selection }) {
                 ItemDetailView(item: item)
@@ -61,6 +46,11 @@ struct VaultListView: View {
                 ContentUnavailableView("Select an Item", systemImage: "lock.rectangle.stack")
             }
         }
+        #if os(macOS)
+        // Attached to the whole split view so the actions sit in the window toolbar rather than
+        // the narrow sidebar section, where macOS hides them behind an overflow button.
+        .toolbar { actions }
+        #endif
         .sheet(isPresented: $isAdding) {
             ItemEditView(item: nil)
         }
@@ -78,6 +68,26 @@ struct VaultListView: View {
             }
         }
         .onChange(of: selection) { model.recordActivity() }
+    }
+
+    @ToolbarContentBuilder
+    private var actions: some ToolbarContent {
+        ToolbarItem {
+            Button { isAdding = true } label: { Label("New Item", systemImage: "plus") }
+                .keyboardShortcut("n")
+        }
+        ToolbarItem {
+            Button { isShowingGenerator = true } label: { Label("Password Generator", systemImage: "dice") }
+        }
+        ToolbarItem {
+            Button { Task { await model.lock() } } label: { Label("Lock", systemImage: "lock") }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+        }
+        #if os(iOS)
+        ToolbarItem(placement: .topBarLeading) {
+            Button { isShowingSettings = true } label: { Label("Settings", systemImage: "gear") }
+        }
+        #endif
     }
 }
 

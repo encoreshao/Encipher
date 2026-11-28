@@ -34,3 +34,16 @@ Re-run `xcodegen generate` after adding or moving files.
 cd Packages/EncipherKit
 swift test
 ```
+
+UI tests (vault creation, adding a login, lock and unlock) run against an isolated debug database:
+
+```
+# iOS simulator
+xcodebuild -project Encipher.xcodeproj -scheme Encipher \
+  -destination 'platform=iOS Simulator,name=iPhone 16 Pro' CODE_SIGNING_ALLOWED=NO test
+
+# macOS without a team: ad-hoc signed, entitlements left out
+xcodebuild -project Encipher.xcodeproj -scheme Encipher -destination 'platform=macOS' \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= \
+  ENABLE_HARDENED_RUNTIME=NO test
+```

@@ -13,57 +13,76 @@ final class OnboardingUITests: XCTestCase {
         app.launchArguments = ["-resetVaultForUITests"]
         app.launch()
 
-        let masterPassword = app.secureTextFields["Master password"]
+        let masterPassword = app.secureTextFields["createVault.password"]
         XCTAssertTrue(masterPassword.waitForExistence(timeout: 10))
-        masterPassword.tap()
+        press(masterPassword)
         masterPassword.typeText(password)
-        let confirmation = app.secureTextFields["Confirm master password"]
-        confirmation.tap()
+        let confirmation = app.secureTextFields["createVault.confirmation"]
+        press(confirmation)
         confirmation.typeText(password)
         snapshot(app, "1-create-vault")
-        app.buttons["Create Vault"].tap()
+        press(app.buttons["Create Vault"])
 
         XCTAssertTrue(app.staticTexts["Your Recovery Key"].waitForExistence(timeout: 30))
         snapshot(app, "2-recovery-key")
-        app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        app.buttons["Continue"].tap()
+        confirmRecoveryKeyWrittenDown(app)
+        press(app.buttons["Continue"])
 
-        let newItem = app.buttons["New Item"]
+        let newItem = app.buttons["New Item"].firstMatch
         XCTAssertTrue(newItem.waitForExistence(timeout: 10))
         snapshot(app, "3-empty-vault")
-        newItem.tap()
+        press(newItem)
 
-        let title = app.textFields["Title"]
+        let title = app.textFields["item.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        title.tap()
+        press(title)
         title.typeText("GitHub")
-        let username = app.textFields["Username or email"]
-        username.tap()
+        let username = app.textFields["item.username"]
+        press(username)
         username.typeText("octocat")
-        let site = app.textFields["example.com"]
-        site.tap()
+        let site = app.textFields["item.website.0"]
+        press(site)
         site.typeText("github.com")
         snapshot(app, "4-new-login")
-        app.buttons["Save"].tap()
+        press(app.buttons["Save"])
 
         XCTAssertTrue(app.staticTexts["GitHub"].waitForExistence(timeout: 10))
         snapshot(app, "5-vault-with-item")
 
-        app.buttons["Lock"].tap()
-        let unlockField = app.secureTextFields["Master password"]
+        press(app.buttons["Lock"].firstMatch)
+        let unlockField = app.secureTextFields["unlock.secret"]
         XCTAssertTrue(unlockField.waitForExistence(timeout: 10))
         snapshot(app, "6-locked")
-        unlockField.tap()
+        press(unlockField)
         unlockField.typeText(password)
-        app.buttons["Unlock"].tap()
+        press(app.buttons["Unlock"])
 
         XCTAssertTrue(app.staticTexts["GitHub"].waitForExistence(timeout: 30))
         snapshot(app, "7-unlocked")
     }
 
     @MainActor
+    private func press(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+
+    @MainActor
+    private func confirmRecoveryKeyWrittenDown(_ app: XCUIApplication) {
+        #if os(macOS)
+        app.checkBoxes.firstMatch.click()
+        #else
+        // Tapping the switch's centre lands on its label, which doesn't toggle it.
+        app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        #endif
+    }
+
+    @MainActor
     private func snapshot(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

@@ -18,7 +18,9 @@ struct CreateVaultView: View {
         Form {
             Section {
                 SecureField("Master password", text: $password)
+                    .accessibilityIdentifier("createVault.password")
                 SecureField("Confirm master password", text: $confirmation)
+                    .accessibilityIdentifier("createVault.confirmation")
             } header: {
                 Text("Create Your Vault")
             } footer: {
