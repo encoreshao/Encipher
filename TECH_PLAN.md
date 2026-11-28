@@ -341,7 +341,8 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 ### Phase 5: Import/Export & Hardening (Week 13)
 - [x] CSV import: Chrome/Edge, Apple Passwords/Safari, Firefox, Bitwarden, 1Password, generic (columns matched by name); one-time codes, notes, favourites, folders/tags; duplicates skipped; plaintext warning + move to Trash.
 - [ ] Richer formats: 1Password `.1pux`, Bitwarden JSON (cards, identities, custom fields, passkeys).
-- [ ] Export: versioned encrypted backup format (documented, its own password + Argon2id); plaintext CSV only behind re-authentication.
+- [x] Encrypted backup export/restore: versioned, documented format (docs/BACKUP_FORMAT.md) with its own password + Argon2id, envelope bound as AAD; export requires the master password; restore never overwrites; independent reference decryptor (docs/decrypt_backup.py) verified against real backups.
+- [ ] Plaintext CSV export (only if users ask; behind master-password re-authentication).
 - [ ] Internal security review against this doc; plan an external audit before public 1.0 marketing claims.
 
 ### Phase 6: Release (Week 14)

@@ -88,6 +88,11 @@ public enum ItemCodec {
         return item
     }
 
+    /// The JSON encoding used for item payloads (dates as whole milliseconds), shared with backups.
+    public static func jsonEncoder() -> JSONEncoder { encoder }
+
+    public static func jsonDecoder() -> JSONDecoder { decoder }
+
     private static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in

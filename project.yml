@@ -51,6 +51,12 @@ targets:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         CFBundleDisplayName: Encipher
         UIBackgroundModes: [remote-notification]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.ekohe.encipher.backup
+            UTTypeDescription: Encipher Backup
+            UTTypeConformsTo: [public.json, public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [encipherbackup]
         ITSAppUsesNonExemptEncryption: true
         LSApplicationCategoryType: public.app-category.productivity
         NSFaceIDUsageDescription: Unlock your vault with Face ID.

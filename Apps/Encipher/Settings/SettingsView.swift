@@ -21,6 +21,8 @@ struct SettingsView: View {
     @State private var isWorking = false
     @State private var isChangingPassword = false
     @State private var isImporting = false
+    @State private var isExportingBackup = false
+    @State private var isRestoringBackup = false
     @State private var credentialAction: CredentialAction?
 
     private var isUnlocked: Bool { model.phase == .unlocked }
@@ -104,6 +106,16 @@ struct SettingsView: View {
             }
 
             Section {
+                Button("Export Encrypted Backup…") { isExportingBackup = true }
+                Button("Restore from Backup…") { isRestoringBackup = true }
+            } header: {
+                Text("Backup")
+            } footer: {
+                Text("A backup file is encrypted with its own password. Its format is documented, so it can be opened even without Encipher.")
+            }
+            .disabled(!isUnlocked)
+
+            Section {
                 LabeledContent("Status", value: model.syncDescription)
             } header: {
                 Text("iCloud Sync")
@@ -122,6 +134,12 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $isImporting) {
             ImportView().environment(model)
+        }
+        .sheet(isPresented: $isExportingBackup) {
+            ExportBackupSheet().environment(model)
+        }
+        .sheet(isPresented: $isRestoringBackup) {
+            RestoreBackupSheet().environment(model)
         }
         .sheet(item: $credentialAction) { action in
             switch action {

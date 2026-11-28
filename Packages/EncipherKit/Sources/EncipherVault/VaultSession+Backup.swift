@@ -1,0 +1,26 @@
+import EncipherCrypto
+import EncipherModels
+import Foundation
+
+extension VaultSession {
+    /// Exports every readable item, encrypted with `backupPassword`. Requires the master
+    /// password: an unattended unlocked device must not be enough to walk off with everything.
+    public func exportBackup(masterPassword: String, backupPassword: String, now: Date = Date()) throws -> Data {
+        let session = try requireUnlocked()
+        _ = try VaultKeyring.unlock(session.header, password: SecretBytes(password: masterPassword), policy: kdfPolicy)
+        try Self.checkStrength(backupPassword)
+        return try VaultBackup.export(
+            items: Array(session.items.values),
+            password: backupPassword,
+            kdfParams: makeKDFParams(),
+            policy: kdfPolicy,
+            now: now
+        )
+    }
+
+    /// Restores a backup into this vault. Works like an import: nothing existing is overwritten.
+    @discardableResult
+    public func restoreBackup(_ data: Data, password: String, now: Date = Date()) throws -> ImportSummary {
+        try importItems(VaultBackup.decrypt(data, password: password, policy: kdfPolicy), now: now)
+    }
+}

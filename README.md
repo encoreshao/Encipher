@@ -11,6 +11,7 @@ Zero-knowledge password manager for macOS and iOS. Architecture and roadmap: [TE
 | `Apps/EncipherAutoFill` | AutoFill credential provider extension (iOS + macOS) |
 | `Apps/Shared` | Code compiled into both the app and the extension |
 | `project.yml` | XcodeGen spec; the `.xcodeproj` is generated, not committed |
+| `docs/BACKUP_FORMAT.md` | Encrypted backup format, with a reference decryptor (`docs/decrypt_backup.py`) |
 
 ## Setup
 

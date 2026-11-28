@@ -32,6 +32,14 @@ enum UserMessage {
                 break
             }
         }
+        if let error = error as? VaultBackupError {
+            switch error {
+            case .notABackup:
+                return "That file isn't an Encipher backup."
+            case .unsupportedVersion:
+                return "That backup was made by a newer version of Encipher. Update the app and try again."
+            }
+        }
         if let error = error as? BiometricError {
             switch error {
             case .keyInvalidated:

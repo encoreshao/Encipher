@@ -26,6 +26,25 @@ public struct AssociatedData: Equatable, Sendable {
     public static func recoveryWrap(vaultID: UUID, keyVersion: Int, formatVersion: Int) -> AssociatedData {
         AssociatedData(domain: "wrap.recovery", vaultID: vaultID, itemID: nil, keyVersion: keyVersion, formatVersion: formatVersion)
     }
+
+    /// Binds a backup's ciphertext to its envelope: format version, KDF settings and creation
+    /// time, so none can be altered without decryption failing.
+    public static func backup(version: Int, kdf: KDFParams, createdAtMilliseconds: Int64) -> AssociatedData {
+        var data = Data("encipher.backup".utf8)
+        data.append(0)
+        data.append(contentsOf: UInt32(version).bigEndianBytes)
+        data.append(Data(kdf.algorithm.rawValue.utf8))
+        data.append(0)
+        data.append(kdf.salt)
+        data.append(contentsOf: UInt32(kdf.opsLimit).bigEndianBytes)
+        data.append(contentsOf: UInt32(kdf.memLimitBytes).bigEndianBytes)
+        data.append(contentsOf: withUnsafeBytes(of: createdAtMilliseconds.bigEndian) { Array($0) })
+        return AssociatedData(bytes: data)
+    }
+
+    private init(bytes: Data) {
+        self.bytes = bytes
+    }
 }
 
 extension UUID {

@@ -239,6 +239,20 @@ final class AppModel {
     }
     #endif
 
+    func exportBackup(masterPassword: String, backupPassword: String) async throws -> Data {
+        guard let session else { throw VaultSessionError.locked }
+        return try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword)
+    }
+
+    func restoreBackup(_ data: Data, password: String) async throws -> ImportSummary {
+        guard let session else { throw VaultSessionError.locked }
+        let summary = try await session.restoreBackup(data, password: password)
+        await refreshItems()
+        await reindex()
+        await uploadLocalChanges()
+        return summary
+    }
+
     func importItems(_ items: [VaultItem]) async throws -> ImportSummary {
         guard let session else { throw VaultSessionError.locked }
         let summary = try await session.importItems(items)

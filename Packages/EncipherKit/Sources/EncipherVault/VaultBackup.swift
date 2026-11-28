@@ -1,0 +1,75 @@
+import CryptoKit
+import EncipherCrypto
+import EncipherModels
+import Foundation
+
+public enum VaultBackupError: Error, Equatable, Sendable {
+    case notABackup
+    case unsupportedVersion(Int)
+}
+
+/// Password-encrypted export of every vault item. The format is documented in
+/// docs/BACKUP_FORMAT.md so a backup can be decrypted without Encipher.
+public enum VaultBackup {
+    public static let formatIdentifier = "encipher-backup"
+    public static let currentVersion = 1
+    public static let fileExtension = "encipherbackup"
+
+    struct Envelope: Codable {
+        let format: String
+        let version: Int
+        let createdAt: Int64
+        let kdf: KDFParams
+        let ciphertext: Data
+    }
+
+    struct Payload: Codable {
+        let items: [VaultItem]
+    }
+
+    public static func export(
+        items: [VaultItem],
+        password: String,
+        kdfParams: KDFParams? = nil,
+        policy: KDFPolicy = .production,
+        now: Date = Date()
+    ) throws -> Data {
+        let params = try kdfParams ?? KDFParams.generateDefault()
+        let key = try PasswordKDF.deriveKey(password: SecretBytes(password: password), params: params, policy: policy)
+        let createdAt = Int64((now.timeIntervalSince1970 * 1000).rounded())
+        var plaintext = try ItemCodec.jsonEncoder().encode(Payload(items: items.sorted { $0.title < $1.title }))
+        defer { plaintext.resetBytes(in: 0..<plaintext.count) }
+
+        let ciphertext = try AEAD.seal(
+            plaintext,
+            key: key,
+            aad: .backup(version: currentVersion, kdf: params, createdAtMilliseconds: createdAt)
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(Envelope(
+            format: formatIdentifier,
+            version: currentVersion,
+            createdAt: createdAt,
+            kdf: params,
+            ciphertext: ciphertext
+        ))
+    }
+
+    /// Throws `CryptoError.authenticationFailed` for a wrong password or a tampered file.
+    public static func decrypt(_ data: Data, password: String, policy: KDFPolicy = .production) throws -> [VaultItem] {
+        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
+              envelope.format == formatIdentifier
+        else { throw VaultBackupError.notABackup }
+        guard envelope.version == currentVersion else { throw VaultBackupError.unsupportedVersion(envelope.version) }
+
+        let key = try PasswordKDF.deriveKey(password: SecretBytes(password: password), params: envelope.kdf, policy: policy)
+        var plaintext = try AEAD.open(
+            envelope.ciphertext,
+            key: key,
+            aad: .backup(version: envelope.version, kdf: envelope.kdf, createdAtMilliseconds: envelope.createdAt)
+        )
+        defer { plaintext.resetBytes(in: 0..<plaintext.count) }
+        return try ItemCodec.jsonDecoder().decode(Payload.self, from: plaintext).items
+    }
+}

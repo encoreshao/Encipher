@@ -37,8 +37,8 @@ public actor VaultSession {
     }
 
     private let database: VaultDatabase
-    private let kdfPolicy: KDFPolicy
-    private let makeKDFParams: @Sendable () throws -> KDFParams
+    let kdfPolicy: KDFPolicy
+    let makeKDFParams: @Sendable () throws -> KDFParams
     let biometrics: BiometricConfiguration?
     var unlocked: Unlocked?
     private var autoLockTask: Task<Void, Never>?
@@ -339,7 +339,7 @@ public actor VaultSession {
         return .item(item)
     }
 
-    private static func checkStrength(_ password: String) throws {
+    static func checkStrength(_ password: String) throws {
         guard password.count >= minimumPasswordLength else {
             throw VaultSessionError.passwordTooShort(minimum: minimumPasswordLength)
         }
