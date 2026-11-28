@@ -24,8 +24,24 @@ enum UserMessage {
                 return "No vault has been created yet."
             case .undecryptableItemsPresent:
                 return "Some items can't be decrypted on this device, so the key can't be rotated yet."
+            case .biometricsUnavailable:
+                return "Face ID or Touch ID isn't available."
+            case .passwordRequired(let reason):
+                return reason.message
             default:
                 break
+            }
+        }
+        if let error = error as? BiometricError {
+            switch error {
+            case .keyInvalidated:
+                return "Your Face ID or Touch ID settings changed. Enter your master password, then turn biometric unlock back on in Settings."
+            case .unavailable:
+                return "Face ID or Touch ID isn't available right now."
+            case .cancelled:
+                return "Cancelled."
+            case .failed(let code):
+                return "Biometric unlock failed (\(code))."
             }
         }
         return error.localizedDescription

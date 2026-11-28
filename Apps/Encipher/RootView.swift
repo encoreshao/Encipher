@@ -17,6 +17,8 @@ struct RootView: View {
                     CreateVaultView()
                 case .locked:
                     UnlockView(
+                        notice: model.biometricStatus.passwordNotice,
+                        biometric: model.biometricOption,
                         unlockWithPassword: { await model.unlock(password: $0) },
                         unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) }
                     )

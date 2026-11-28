@@ -141,14 +141,6 @@ private func login(_ title: String, username: String = "alice", password: String
         try await session.unlock(password: "another long one")
     }
 
-    @Test func unlockWithVaultKeyVerifiesIt() async throws {
-        _ = try await session.createVault(password: password)
-        await session.lock()
-        await #expect(throws: CryptoError.authenticationFailed) {
-            try await session.unlock(vaultKey: SymmetricKey(size: .bits256))
-        }
-    }
-
     @Test func rotationReencryptsItemsAndReplacesRecoveryKey() async throws {
         let oldRecovery = try await session.createVault(password: password)
         let item = try await session.save(login("Bank"))

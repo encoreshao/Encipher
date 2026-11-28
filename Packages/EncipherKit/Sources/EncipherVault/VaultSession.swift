@@ -11,6 +11,8 @@ public enum VaultSessionError: Error, Equatable, Sendable {
     case itemNotFound(UUID)
     case passwordTooShort(minimum: Int)
     case undecryptableItemsPresent
+    case biometricsUnavailable
+    case passwordRequired(PasswordRequiredReason)
 }
 
 /// Owns the vault key and the decrypted items while unlocked; everything is dropped on lock.
@@ -24,18 +26,21 @@ public actor VaultSession {
     public static let minimumPasswordLength = 10
     static let passwordHistoryLimit = 20
 
-    private struct Unlocked {
+    struct Unlocked {
         var header: VaultHeader
         var vaultKey: SymmetricKey
         var items: [UUID: VaultItem]
         var undecryptable: Set<UUID>
         var lastActivity: Date
+        /// When the master password or recovery key was last entered (biometric unlocks carry it over).
+        var lastPasswordUnlockAt: Date
     }
 
     private let database: VaultDatabase
     private let kdfPolicy: KDFPolicy
     private let makeKDFParams: @Sendable () throws -> KDFParams
-    private var unlocked: Unlocked?
+    let biometrics: BiometricConfiguration?
+    var unlocked: Unlocked?
     private var autoLockTask: Task<Void, Never>?
     private let stateContinuation: AsyncStream<State>.Continuation
 
@@ -47,11 +52,13 @@ public actor VaultSession {
         database: VaultDatabase,
         autoLockInterval: TimeInterval? = 300,
         kdfPolicy: KDFPolicy = .production,
+        biometrics: BiometricConfiguration? = nil,
         makeKDFParams: @escaping @Sendable () throws -> KDFParams = { try KDFParams.generateDefault() }
     ) {
         self.database = database
         self.autoLockInterval = autoLockInterval
         self.kdfPolicy = kdfPolicy
+        self.biometrics = biometrics
         self.makeKDFParams = makeKDFParams
         (stateChanges, stateContinuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
@@ -81,7 +88,10 @@ public actor VaultSession {
             password: SecretBytes(password: password), kdfParams: makeKDFParams(), policy: kdfPolicy
         )
         try database.saveHeader(vault.header, now: now)
-        unlocked = Unlocked(header: vault.header, vaultKey: vault.vaultKey, items: [:], undecryptable: [], lastActivity: now)
+        unlocked = Unlocked(
+            header: vault.header, vaultKey: vault.vaultKey, items: [:], undecryptable: [],
+            lastActivity: now, lastPasswordUnlockAt: now
+        )
         stateContinuation.yield(.unlocked)
         return vault.recoveryKey
     }
@@ -89,19 +99,14 @@ public actor VaultSession {
     public func unlock(password: String, now: Date = Date()) throws {
         let header = try currentHeader()
         let key = try VaultKeyring.unlock(header, password: SecretBytes(password: password), policy: kdfPolicy)
-        try open(header: header, key: key, now: now)
+        try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
+        refreshBiometricEnrollment(now: now)
     }
 
     public func unlock(recoveryKey: RecoveryKey, now: Date = Date()) throws {
         let header = try currentHeader()
-        try open(header: header, key: VaultKeyring.unlock(header, recoveryKey: recoveryKey), now: now)
-    }
-
-    /// For the biometric path: the vault key released by the Secure Enclave.
-    public func unlock(vaultKey: SymmetricKey, now: Date = Date()) throws {
-        let header = try currentHeader()
-        try VaultKeyring.verifyVaultKey(vaultKey, against: header)
-        try open(header: header, key: vaultKey, now: now)
+        try open(header: header, key: VaultKeyring.unlock(header, recoveryKey: recoveryKey), now: now, lastPasswordUnlockAt: now)
+        refreshBiometricEnrollment(now: now)
     }
 
     public func lock() {
@@ -214,7 +219,7 @@ public actor VaultSession {
             lock()
             return
         }
-        try open(header: header, key: session.vaultKey, now: session.lastActivity)
+        try open(header: header, key: session.vaultKey, now: session.lastActivity, lastPasswordUnlockAt: session.lastPasswordUnlockAt)
     }
 
     // MARK: Credentials
@@ -255,23 +260,27 @@ public actor VaultSession {
             try ItemCodec.seal($0, vaultID: rotated.header.vaultID, keyVersion: rotated.header.keyVersion, vaultKey: rotated.vaultKey)
         }
         try database.saveRotation(header: rotated.header, items: records, now: now)
-        unlocked = Unlocked(header: rotated.header, vaultKey: rotated.vaultKey, items: session.items, undecryptable: [], lastActivity: now)
+        unlocked = Unlocked(
+            header: rotated.header, vaultKey: rotated.vaultKey, items: session.items, undecryptable: [],
+            lastActivity: now, lastPasswordUnlockAt: now
+        )
+        refreshBiometricEnrollment(now: now)
         return rotated.recoveryKey
     }
 
-    // MARK: Private
+    // MARK: Internal
 
-    private func currentHeader() throws -> VaultHeader {
+    func currentHeader() throws -> VaultHeader {
         guard let header = try database.headers().first else { throw VaultSessionError.noVault }
         return header
     }
 
-    private func requireUnlocked() throws -> Unlocked {
+    func requireUnlocked() throws -> Unlocked {
         guard let unlocked else { throw VaultSessionError.locked }
         return unlocked
     }
 
-    private func open(header: VaultHeader, key: SymmetricKey, now: Date) throws {
+    func open(header: VaultHeader, key: SymmetricKey, now: Date, lastPasswordUnlockAt: Date) throws {
         var items: [UUID: VaultItem] = [:]
         var undecryptable = Set<UUID>()
         for record in try database.items(vaultID: header.vaultID) {
@@ -282,7 +291,10 @@ public actor VaultSession {
             }
         }
         let wasUnlocked = unlocked != nil
-        unlocked = Unlocked(header: header, vaultKey: key, items: items, undecryptable: undecryptable, lastActivity: now)
+        unlocked = Unlocked(
+            header: header, vaultKey: key, items: items, undecryptable: undecryptable,
+            lastActivity: now, lastPasswordUnlockAt: lastPasswordUnlockAt
+        )
         if !wasUnlocked {
             stateContinuation.yield(.unlocked)
         }

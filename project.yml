@@ -31,6 +31,12 @@ targets:
       - path: Apps/Shared
     dependencies:
       - package: EncipherKit
+        product: EncipherCrypto
+      - package: EncipherKit
+        product: EncipherModels
+      - package: EncipherKit
+        product: EncipherStorage
+      - package: EncipherKit
         product: EncipherVault
       - package: EncipherKit
         product: EncipherUtilities
@@ -40,6 +46,7 @@ targets:
     info:
       path: Apps/Encipher/Info.plist
       properties:
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
         CFBundleDisplayName: Encipher
         ITSAppUsesNonExemptEncryption: true
         LSApplicationCategoryType: public.app-category.productivity
@@ -62,12 +69,19 @@ targets:
       - path: Apps/Shared
     dependencies:
       - package: EncipherKit
+        product: EncipherCrypto
+      - package: EncipherKit
+        product: EncipherModels
+      - package: EncipherKit
+        product: EncipherStorage
+      - package: EncipherKit
         product: EncipherVault
       - package: EncipherKit
         product: EncipherAutoFillCore
     info:
       path: Apps/EncipherAutoFill/Info.plist
       properties:
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
         CFBundleDisplayName: Encipher
         NSFaceIDUsageDescription: Unlock your vault with Face ID.
         NSExtension:

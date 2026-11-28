@@ -20,6 +20,7 @@ final class AutoFillModel {
     private(set) var matches: [VaultItem] = []
     private(set) var allLogins: [VaultItem] = []
     private(set) var siteName = ""
+    private(set) var biometricStatus: BiometricStatus = .unavailable
     var searchText = ""
 
     @ObservationIgnored var onSelect: (_ username: String, _ password: String) -> Void = { _, _ in }
@@ -52,6 +53,7 @@ final class AutoFillModel {
             // The extension process is short-lived, so it doesn't run the idle timer.
             let session = try VaultEnvironment.makeSession(autoLockInterval: nil)
             self.session = session
+            biometricStatus = (try? await session.biometricStatus()) ?? .unavailable
             phase = try await session.state() == .noVault ? .noVault : .locked
         } catch {
             phase = .failed(UserMessage.for(error))
@@ -66,6 +68,21 @@ final class AutoFillModel {
         await unlock { try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey)) }
     }
 
+    func unlockWithBiometrics() async -> String? {
+        let message = await unlock { try await $0.unlockWithBiometrics(reason: "Unlock Encipher to fill your password") }
+        if message != nil, let session {
+            biometricStatus = (try? await session.biometricStatus()) ?? .unavailable
+        }
+        return message
+    }
+
+    var biometricOption: BiometricOption? {
+        guard let kind = biometricStatus.availableKind else { return nil }
+        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] in
+            await self?.unlockWithBiometrics()
+        }
+    }
+
     func select(_ item: VaultItem) {
         guard case .login(let login) = item.content else { return }
         onSelect(login.username, login.password)
@@ -75,6 +92,8 @@ final class AutoFillModel {
         guard let session else { return "The vault isn't available." }
         do {
             try await body(session)
+        } catch BiometricError.cancelled {
+            return nil
         } catch {
             return UserMessage.for(error)
         }

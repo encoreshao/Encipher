@@ -1,3 +1,4 @@
+import EncipherCrypto
 import EncipherStorage
 import EncipherVault
 import Foundation
@@ -16,7 +17,24 @@ enum VaultEnvironment {
         }
     }
 
+    /// The keychain group shared by the app and the AutoFill extension. The team prefix is
+    /// injected into Info.plist at build time; unsigned builds fall back to the default group.
+    static var keychainAccessGroup: String? {
+        guard let prefix = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String,
+              !prefix.isEmpty, !prefix.contains("$(")
+        else { return nil }
+        return prefix + "com.ekohe.encipher.shared"
+    }
+
     static func makeSession(autoLockInterval: TimeInterval? = 300) throws -> VaultSession {
-        VaultSession(database: try VaultDatabase(url: databaseURL()), autoLockInterval: autoLockInterval)
+        let group = keychainAccessGroup
+        return VaultSession(
+            database: try VaultDatabase(url: databaseURL()),
+            autoLockInterval: autoLockInterval,
+            biometrics: BiometricConfiguration(
+                wrapper: SecureEnclaveKeyWrapper(accessGroup: group),
+                store: KeychainEnrollmentStore(accessGroup: group)
+            )
+        )
     }
 }

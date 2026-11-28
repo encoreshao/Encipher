@@ -19,6 +19,8 @@ final class AppModel {
     private(set) var phase: Phase = .loading
     private(set) var items: [VaultItem] = []
     private(set) var undecryptableCount = 0
+    private(set) var biometricStatus: BiometricStatus = .unavailable
+    private(set) var availableBiometry: BiometryKind = .none
     var searchText = "" {
         didSet { Task { await refreshItems() } }
     }
@@ -39,6 +41,8 @@ final class AppModel {
             lockTriggers = LockTriggers { [weak self] in
                 Task { await self?.lock() }
             }
+            availableBiometry = session.availableBiometry()
+            await refreshBiometricStatus()
             phase = Self.phase(for: try await session.state())
         } catch {
             phase = .failed(UserMessage.for(error))
@@ -60,6 +64,43 @@ final class AppModel {
 
     func unlock(recoveryKey: String) async -> String? {
         await perform { try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey)) }
+    }
+
+    func unlockWithBiometrics() async -> String? {
+        guard let session else { return nil }
+        do {
+            try await session.unlockWithBiometrics(reason: "Unlock your Encipher vault")
+            return nil
+        } catch BiometricError.cancelled {
+            return nil
+        } catch {
+            await refreshBiometricStatus()
+            return UserMessage.for(error)
+        }
+    }
+
+    func setBiometricsEnabled(_ enabled: Bool) async -> String? {
+        let message = await perform { session in
+            if enabled {
+                try await session.enableBiometrics()
+            } else {
+                try await session.disableBiometrics()
+            }
+        }
+        await refreshBiometricStatus()
+        return message
+    }
+
+    var biometricOption: BiometricOption? {
+        guard let kind = biometricStatus.availableKind else { return nil }
+        #if os(iOS)
+        let autoPrompt = true
+        #else
+        let autoPrompt = false
+        #endif
+        return BiometricOption(kind: kind, autoPrompt: autoPrompt) { [weak self] in
+            await self?.unlockWithBiometrics()
+        }
     }
 
     func lock() async {
@@ -118,6 +159,7 @@ final class AppModel {
         Task { [weak self] in
             for await state in session.stateChanges {
                 guard let self else { return }
+                await self.refreshBiometricStatus()
                 self.phase = Self.phase(for: state)
                 if state == .unlocked {
                     await self.refreshItems()
@@ -128,6 +170,10 @@ final class AppModel {
                 }
             }
         }
+    }
+
+    private func refreshBiometricStatus() async {
+        biometricStatus = (try? await session?.biometricStatus()) ?? .unavailable
     }
 
     private func refreshItems() async {

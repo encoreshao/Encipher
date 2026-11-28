@@ -14,5 +14,13 @@ struct EncipherApp: App {
         .onChange(of: scenePhase) { _, phase in
             model.scenePhaseChanged(phase)
         }
+
+        #if os(macOS)
+        Settings {
+            SettingsView()
+                .environment(model)
+                .frame(width: 440)
+        }
+        #endif
     }
 }

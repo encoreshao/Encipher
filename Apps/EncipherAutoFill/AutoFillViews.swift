@@ -21,6 +21,8 @@ struct AutoFillRootView: View {
                 case .locked:
                     UnlockView(
                         title: "Unlock Encipher",
+                        notice: model.biometricStatus.passwordNotice,
+                        biometric: model.biometricOption,
                         unlockWithPassword: { await model.unlock(password: $0) },
                         unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) }
                     )

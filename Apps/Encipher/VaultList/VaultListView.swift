@@ -6,6 +6,7 @@ struct VaultListView: View {
     @State private var selection: VaultItem.ID?
     @State private var isAdding = false
     @State private var isShowingGenerator = false
+    @State private var isShowingSettings = false
 
     var body: some View {
         @Bindable var model = model
@@ -44,6 +45,11 @@ struct VaultListView: View {
                     Button { Task { await model.lock() } } label: { Label("Lock", systemImage: "lock") }
                         .keyboardShortcut("l", modifiers: [.command, .shift])
                 }
+                #if os(iOS)
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { isShowingSettings = true } label: { Label("Settings", systemImage: "gear") }
+                }
+                #endif
             }
         } detail: {
             if let selection, let item = model.items.first(where: { $0.id == selection }) {
@@ -57,6 +63,16 @@ struct VaultListView: View {
         }
         .sheet(isPresented: $isShowingGenerator) {
             NavigationStack { GeneratorView() }
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            NavigationStack {
+                SettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { isShowingSettings = false }
+                        }
+                    }
+            }
         }
         .onChange(of: selection) { model.recordActivity() }
     }

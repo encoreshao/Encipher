@@ -299,7 +299,8 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 - [x] AEAD with AAD; `VaultHeader` create/unlock/change-password/regenerate-recovery; recovery key (Crockford Base32, 32-bit checksum).
 - [x] Typed `VaultItem` model + `ItemCodec` (seal/open `EncryptedItemRecord`, tombstones).
 - [x] Vault-key rotation (new VK + recovery key, all items re-encrypted in one transaction, other devices lock on reload).
-- [ ] Secure Enclave biometric wrap (iOS + macOS data-protection keychain).
+- [x] Secure Enclave biometric wrap (iOS + macOS data-protection keychain), enrollment in shared keychain group; password re-entry after restart, 14 days, biometric change, or remote key rotation.
+- [ ] Verify Secure Enclave path on a signed device build (simulator has no Secure Enclave).
 - [x] GRDB store in App Group, migrations, suspension handling, outbox (`pendingChange`), tombstone pruning, remote-vs-unsent-edit conflict detection.
 - [x] `VaultSession` actor: create/unlock (password, recovery key, vault key), in-memory search, CRUD with password history, idle auto-lock + state stream, change password, regenerate recovery key.
 - [ ] Wire platform lock triggers (scene phase, screen sleep, protected data) to `VaultSession.lock()` — needs the app target.
@@ -307,7 +308,7 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 
 ### Phase 2: Core UI (Weeks 4–6)
 - [ ] Onboarding (strength meter, recovery key shown + confirm-typed, print via `UIPrintInteractionController` / `NSPrintOperation`).
-- [ ] Unlock (auto biometric prompt, password fallback, 14-day re-entry).
+- [x] Unlock (auto biometric prompt on iOS/AutoFill, button on macOS, password fallback, 14-day re-entry notice); Settings toggle.
 - [ ] `NavigationSplitView` vault list/detail/edit, Recently Deleted, password history.
 - [x] TOTP engine: RFC 4648 Base32, `otpauth://` parser, SHA1/256/512, 6–8 digits, countdown — RFC 6238 vectors pass.
 - [ ] TOTP UI: live code + ring in ItemDetail, QR scan on iOS.
