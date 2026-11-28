@@ -93,6 +93,7 @@ targets:
           NSExtensionAttributes:
             ASCredentialProviderExtensionCapabilities:
               ProvidesPasswords: true
+              ProvidesPasskeys: true
     settings:
       base:
         PRODUCT_NAME: EncipherAutoFill

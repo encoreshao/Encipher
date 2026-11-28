@@ -331,7 +331,9 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 
 ### Phase 4: AutoFill & Passkeys (Weeks 10–12)
 - [ ] Credential provider extension (iOS + macOS), identity-store indexing on every vault change.
-- [ ] Password fill, save-new-login, passkey registration + assertion, OTP fill (iOS 18+).
+- [x] Password fill.
+- [x] Passkeys: ES256 registration ("none" attestation, BE/BS flags, sign count 0) and assertion, verified against python-fido2; passkey identities in the system store; replace on same RP + user handle.
+- [ ] Save-new-login from AutoFill, OTP fill (iOS 18+), passkey `excludeCredentials` (iOS 18+), registered AAGUID so sites can name the provider.
 - [x] PSL domain matcher with per-URL match mode (domain / host / startsWith / never); tests cover subdomains, `co.uk`, `github.io` tenants, wildcard + exception rules, IPs, ports.
 - [ ] Punycode/IDN hosts and app-bundle → domain mapping.
 - [ ] **Exit:** Safari + 3 popular native apps fill passwords and passkeys on iOS and macOS; extension peak memory measured and under budget.

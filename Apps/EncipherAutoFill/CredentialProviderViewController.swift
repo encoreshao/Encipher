@@ -1,4 +1,5 @@
 import AuthenticationServices
+import EncipherAutoFillCore
 import SwiftUI
 
 final class CredentialProviderViewController: ASCredentialProviderViewController {
@@ -12,10 +13,38 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        model.onSelect = { [weak self] username, password in
+        model.onPassword = { [weak self] username, password in
             self?.extensionContext.completeRequest(
                 withSelectedCredential: ASPasswordCredential(user: username, password: password)
             )
+        }
+        model.onPasskeyAssertion = { [weak self] assertion, relyingPartyID, clientDataHash in
+            self?.extensionContext.completeAssertionRequest(using: ASPasskeyAssertionCredential(
+                userHandle: assertion.userHandle,
+                relyingParty: relyingPartyID,
+                signature: assertion.signature,
+                clientDataHash: clientDataHash,
+                authenticatorData: assertion.authenticatorData,
+                credentialID: assertion.credentialID
+            ))
+        }
+        model.onPasskeyRegistration = { [weak self] registration, request, itemID in
+            // Make the new passkey show up as a suggestion straight away.
+            try? await ASCredentialIdentityStore.shared.saveCredentialIdentities([
+                ASPasskeyCredentialIdentity(
+                    relyingPartyIdentifier: request.relyingPartyID,
+                    userName: request.userName,
+                    credentialID: registration.passkey.credentialID,
+                    userHandle: request.userHandle,
+                    recordIdentifier: itemID.uuidString
+                ),
+            ])
+            _ = await self?.extensionContext.completeRegistrationRequest(using: ASPasskeyRegistrationCredential(
+                relyingParty: request.relyingPartyID,
+                clientDataHash: request.clientDataHash,
+                credentialID: registration.passkey.credentialID,
+                attestationObject: registration.attestationObject
+            ))
         }
         model.onCancel = { [weak self] in
             self?.extensionContext.cancelRequest(withError: ASExtensionError(.userCanceled))
@@ -25,11 +54,24 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
     /// The user opened Encipher from the password bar / AutoFill menu.
     override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-        Task { await model.start(serviceIdentifiers: serviceIdentifiers.map(\.identifier)) }
+        start(.password(serviceIdentifiers: serviceIdentifiers.map(\.identifier), itemID: nil))
     }
 
-    /// The user tapped a QuickType suggestion. Without biometric unlock the key isn't available,
-    /// so ask the system to show our UI (it then calls `prepareInterfaceToProvideCredential`).
+    /// A website asked to sign in with a passkey and the user chose Encipher.
+    override func prepareCredentialList(
+        for serviceIdentifiers: [ASCredentialServiceIdentifier],
+        requestParameters: ASPasskeyCredentialRequestParameters
+    ) {
+        start(.passkeyAssertion(
+            relyingPartyID: requestParameters.relyingPartyIdentifier,
+            clientDataHash: requestParameters.clientDataHash,
+            allowedCredentialIDs: requestParameters.allowedCredentials,
+            itemID: nil
+        ))
+    }
+
+    /// The user tapped a QuickType suggestion. The vault key isn't available without UI
+    /// (password or biometric prompt), so ask the system to show ours.
     override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
         extensionContext.cancelRequest(withError: ASExtensionError(.userInteractionRequired))
     }
@@ -37,9 +79,38 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
         let identity = credentialRequest.credentialIdentity
         let itemID = identity.recordIdentifier.flatMap(UUID.init(uuidString:))
-        Task {
-            await model.start(serviceIdentifiers: [identity.serviceIdentifier.identifier], itemID: itemID)
+        if let passkeyRequest = credentialRequest as? ASPasskeyCredentialRequest,
+           let passkeyIdentity = passkeyRequest.credentialIdentity as? ASPasskeyCredentialIdentity {
+            start(.passkeyAssertion(
+                relyingPartyID: passkeyIdentity.relyingPartyIdentifier,
+                clientDataHash: passkeyRequest.clientDataHash,
+                allowedCredentialIDs: [passkeyIdentity.credentialID],
+                itemID: itemID
+            ))
+        } else {
+            start(.password(serviceIdentifiers: [identity.serviceIdentifier.identifier], itemID: itemID))
         }
+    }
+
+    /// A website asked to create a passkey and the user chose Encipher.
+    override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
+        guard let request = registrationRequest as? ASPasskeyCredentialRequest,
+              let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity
+        else {
+            extensionContext.cancelRequest(withError: ASExtensionError(.failed))
+            return
+        }
+        start(.passkeyRegistration(AutoFillModel.PasskeyRegistrationRequest(
+            relyingPartyID: identity.relyingPartyIdentifier,
+            userName: identity.userName,
+            userHandle: identity.userHandle,
+            clientDataHash: request.clientDataHash,
+            supportedAlgorithms: request.supportedAlgorithms.map(\.rawValue)
+        )))
+    }
+
+    private func start(_ request: AutoFillModel.Request) {
+        Task { await model.start(request) }
     }
 
     private func embed(_ rootView: some View) {

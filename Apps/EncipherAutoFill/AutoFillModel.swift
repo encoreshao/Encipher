@@ -8,27 +8,47 @@ import Observation
 @MainActor
 @Observable
 final class AutoFillModel {
+    struct PasskeyRegistrationRequest {
+        let relyingPartyID: String
+        let userName: String
+        let userHandle: Data
+        let clientDataHash: Data
+        let supportedAlgorithms: [Int]
+    }
+
+    enum Request {
+        /// `itemID` is set when the user picked a specific QuickType suggestion.
+        case password(serviceIdentifiers: [String], itemID: UUID?)
+        /// `allowedCredentialIDs` empty means any passkey for the relying party.
+        case passkeyAssertion(relyingPartyID: String, clientDataHash: Data, allowedCredentialIDs: [Data], itemID: UUID?)
+        case passkeyRegistration(PasskeyRegistrationRequest)
+    }
+
     enum Phase {
         case loading
         case noVault
         case locked
-        case unlocked
+        case choosingLogin
+        case choosingPasskey
+        case confirmingPasskey(PasskeyRegistrationRequest)
         case failed(String)
     }
 
     private(set) var phase: Phase = .loading
     private(set) var matches: [VaultItem] = []
     private(set) var allLogins: [VaultItem] = []
+    private(set) var passkeys: [VaultItem] = []
     private(set) var siteName = ""
     private(set) var biometricStatus: BiometricStatus = .unavailable
     var searchText = ""
 
-    @ObservationIgnored var onSelect: (_ username: String, _ password: String) -> Void = { _, _ in }
+    @ObservationIgnored var onPassword: (_ username: String, _ password: String) -> Void = { _, _ in }
+    @ObservationIgnored var onPasskeyAssertion: (PasskeyAuthenticator.Assertion, _ relyingPartyID: String, _ clientDataHash: Data) -> Void = { _, _, _ in }
+    @ObservationIgnored var onPasskeyRegistration: (PasskeyAuthenticator.Registration, PasskeyRegistrationRequest, _ itemID: UUID) async -> Void = { _, _, _ in }
     @ObservationIgnored var onCancel: () -> Void = {}
 
     @ObservationIgnored private var session: VaultSession?
-    @ObservationIgnored private var serviceIdentifiers: [String] = []
-    @ObservationIgnored private var requestedItemID: UUID?
+    @ObservationIgnored private var request: Request = .password(serviceIdentifiers: [], itemID: nil)
     @ObservationIgnored private let matcher = PublicSuffixList.bundled.map(DomainMatcher.init(suffixList:))
 
     var otherLogins: [VaultItem] {
@@ -44,11 +64,23 @@ final class AutoFillModel {
         }
     }
 
-    /// `itemID` is set when the user picked a specific QuickType suggestion.
-    func start(serviceIdentifiers: [String], itemID: UUID? = nil) async {
-        self.serviceIdentifiers = serviceIdentifiers
-        requestedItemID = itemID
-        siteName = serviceIdentifiers.first.map { matcher?.registrableDomain(of: $0) ?? $0 } ?? ""
+    var biometricOption: BiometricOption? {
+        guard let kind = biometricStatus.availableKind else { return nil }
+        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] in
+            await self?.unlockWithBiometrics()
+        }
+    }
+
+    func start(_ request: Request) async {
+        self.request = request
+        switch request {
+        case .password(let identifiers, _):
+            siteName = identifiers.first.map { matcher?.registrableDomain(of: $0) ?? $0 } ?? ""
+        case .passkeyAssertion(let relyingPartyID, _, _, _):
+            siteName = relyingPartyID
+        case .passkeyRegistration(let registration):
+            siteName = registration.relyingPartyID
+        }
         do {
             // The extension process is short-lived, so it doesn't run the idle timer.
             let session = try VaultEnvironment.makeSession(autoLockInterval: nil)
@@ -60,6 +92,8 @@ final class AutoFillModel {
         }
     }
 
+    // MARK: Unlock
+
     func unlock(password: String) async -> String? {
         await unlock { try await $0.unlock(password: password) }
     }
@@ -69,23 +103,11 @@ final class AutoFillModel {
     }
 
     func unlockWithBiometrics() async -> String? {
-        let message = await unlock { try await $0.unlockWithBiometrics(reason: "Unlock Encipher to fill your password") }
+        let message = await unlock { try await $0.unlockWithBiometrics(reason: "Unlock Encipher to sign in") }
         if message != nil, let session {
             biometricStatus = (try? await session.biometricStatus()) ?? .unavailable
         }
         return message
-    }
-
-    var biometricOption: BiometricOption? {
-        guard let kind = biometricStatus.availableKind else { return nil }
-        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] in
-            await self?.unlockWithBiometrics()
-        }
-    }
-
-    func select(_ item: VaultItem) {
-        guard case .login(let login) = item.content else { return }
-        onSelect(login.username, login.password)
     }
 
     private func unlock(_ body: (VaultSession) async throws -> Void) async -> String? {
@@ -97,21 +119,85 @@ final class AutoFillModel {
         } catch {
             return UserMessage.for(error)
         }
-        let items = (try? await session.items()) ?? []
-        let logins = items.filter { if case .login = $0.content { true } else { false } }
-
-        if let requestedItemID, let item = logins.first(where: { $0.id == requestedItemID }) {
-            select(item)
-            return nil
-        }
-
-        var seen = Set<UUID>()
-        matches = serviceIdentifiers
-            .flatMap { matcher?.logins(in: logins, matching: $0) ?? [] }
-            .filter { seen.insert($0.id).inserted }
-        allLogins = logins
-        phase = .unlocked
+        await didUnlock(items: (try? await session.items()) ?? [])
         return nil
+    }
+
+    private func didUnlock(items: [VaultItem]) async {
+        switch request {
+        case .password(let identifiers, let itemID):
+            let logins = items.filter { if case .login = $0.content { true } else { false } }
+            if let itemID, let item = logins.first(where: { $0.id == itemID }) {
+                select(item)
+                return
+            }
+            var seen = Set<UUID>()
+            matches = identifiers
+                .flatMap { matcher?.logins(in: logins, matching: $0) ?? [] }
+                .filter { seen.insert($0.id).inserted }
+            allLogins = logins
+            phase = .choosingLogin
+
+        case .passkeyAssertion(let relyingPartyID, _, let allowed, let itemID):
+            // Relying party IDs come from the browser's verified origin, so exact matching is safe.
+            passkeys = items.filter { item in
+                guard case .passkey(let passkey) = item.content else { return false }
+                return passkey.relyingPartyID == relyingPartyID && (allowed.isEmpty || allowed.contains(passkey.credentialID))
+            }
+            if let itemID, let item = passkeys.first(where: { $0.id == itemID }) {
+                select(item)
+                return
+            }
+            phase = .choosingPasskey
+
+        case .passkeyRegistration(let registration):
+            phase = .confirmingPasskey(registration)
+        }
+    }
+
+    // MARK: Actions
+
+    func select(_ item: VaultItem) {
+        switch (item.content, request) {
+        case (.login(let login), .password):
+            onPassword(login.username, login.password)
+        case (.passkey(let passkey), .passkeyAssertion(_, let clientDataHash, _, _)):
+            do {
+                let assertion = try PasskeyAuthenticator.assert(passkey, clientDataHash: clientDataHash)
+                onPasskeyAssertion(assertion, passkey.relyingPartyID, clientDataHash)
+            } catch {
+                phase = .failed("This passkey is damaged and can't be used.")
+            }
+        default:
+            break
+        }
+    }
+
+    /// Creates the passkey and stores it as a vault item. A passkey for the same account on
+    /// the same site is replaced, as WebAuthn expects.
+    func savePasskey(_ registration: PasskeyRegistrationRequest) async -> String? {
+        guard let session else { return "The vault isn't available." }
+        do {
+            let created = try PasskeyAuthenticator.register(
+                relyingPartyID: registration.relyingPartyID,
+                userName: registration.userName,
+                userHandle: registration.userHandle,
+                supportedAlgorithms: registration.supportedAlgorithms
+            )
+            let existing = try await session.items().first { item in
+                guard case .passkey(let passkey) = item.content else { return false }
+                return passkey.relyingPartyID == registration.relyingPartyID && passkey.userHandle == registration.userHandle
+            }
+            var item = existing ?? VaultItem(title: registration.relyingPartyID, content: .passkey(created.passkey))
+            item.content = .passkey(created.passkey)
+            let saved = try await session.save(item)
+            await onPasskeyRegistration(created, registration, saved.id)
+            return nil
+        } catch PasskeyError.unsupportedAlgorithm {
+            return "This website asked for a passkey type Encipher doesn't support."
+        } catch {
+            return UserMessage.for(error)
+        }
     }
 
     private static func username(of item: VaultItem) -> String {

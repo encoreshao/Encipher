@@ -26,8 +26,12 @@ struct AutoFillRootView: View {
                         unlockWithPassword: { await model.unlock(password: $0) },
                         unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) }
                     )
-                case .unlocked:
+                case .choosingLogin:
                     CredentialListView(model: model)
+                case .choosingPasskey:
+                    PasskeyListView(model: model)
+                case .confirmingPasskey(let request):
+                    PasskeyRegistrationView(model: model, request: request)
                 }
             }
             .toolbar {

@@ -2,8 +2,9 @@ import AuthenticationServices
 import EncipherAutoFillCore
 import EncipherModels
 
-/// Publishes (domain, username) pairs to the system so QuickType can suggest logins while
-/// the vault is locked. Passwords are never included; filling still goes through the extension.
+/// Publishes (domain, username) pairs and passkey identities to the system so QuickType can
+/// suggest them while the vault is locked. Secrets are never included; filling and signing
+/// still go through the extension.
 struct CredentialIdentityIndexer {
     func update(with items: [VaultItem]) async {
         let store = ASCredentialIdentityStore.shared
@@ -12,6 +13,16 @@ struct CredentialIdentityIndexer {
 
         var identities: [any ASCredentialIdentity] = []
         for item in items {
+            if case .passkey(let passkey) = item.content {
+                identities.append(ASPasskeyCredentialIdentity(
+                    relyingPartyIdentifier: passkey.relyingPartyID,
+                    userName: passkey.username,
+                    credentialID: passkey.credentialID,
+                    userHandle: passkey.userHandle,
+                    recordIdentifier: item.id.uuidString
+                ))
+                continue
+            }
             guard case .login(let login) = item.content, !login.password.isEmpty else { continue }
             var domains = Set<String>()
             for url in login.urls where url.matchMode != .never {
