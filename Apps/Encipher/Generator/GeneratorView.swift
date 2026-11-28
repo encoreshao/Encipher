@@ -9,10 +9,6 @@ struct GeneratorView: View {
         var id: Self { self }
     }
 
-    /// When set, a "Use" button hands the generated value back (e.g. to the item editor).
-    var onUse: ((String) -> Void)?
-
-    @Environment(\.dismiss) private var dismiss
     @State private var mode = Mode.characters
     @State private var characters = CharacterOptions()
     @State private var passphrase = PassphraseOptions()
@@ -75,27 +71,10 @@ struct GeneratorView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Generator")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(onUse == nil ? "Done" : "Cancel") { dismiss() }
-            }
-            if let onUse {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Use") {
-                        if let value = result?.value { onUse(value) }
-                        dismiss()
-                    }
-                    .disabled(result == nil)
-                }
-            }
-        }
         .onAppear(perform: generate)
         .onChange(of: mode) { generate() }
         .onChange(of: characters) { generate() }
         .onChange(of: passphrase) { generate() }
-        #if os(macOS)
-        .frame(minWidth: 420, minHeight: 460)
-        #endif
     }
 
     private func generate() {

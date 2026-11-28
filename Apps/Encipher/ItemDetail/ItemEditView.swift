@@ -2,6 +2,7 @@ import EncipherModels
 import EncipherUtilities
 import SwiftUI
 
+/// Shown in place of the item's page (or in the detail pane for a new item), not as a sheet.
 /// Creates logins and secure notes; for other item types only the title and notes are editable for now.
 struct ItemEditView: View {
     enum Kind: String, CaseIterable, Identifiable {
@@ -13,9 +14,10 @@ struct ItemEditView: View {
     }
 
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
 
     private let original: VaultItem?
+    /// Called with the saved item's ID, or nil when the user cancels.
+    private let onFinish: (VaultItem.ID?) -> Void
     private let originalTOTPInput: String
     @State private var kind: Kind
     @State private var title: String
@@ -25,11 +27,12 @@ struct ItemEditView: View {
     @State private var totpInput: String
     @State private var notes: String
     @State private var error: String?
-    @State private var isShowingGenerator = false
+    @State private var isPasswordRevealed = false
     @State private var isSaving = false
 
-    init(item: VaultItem?) {
+    init(item: VaultItem?, onFinish: @escaping (VaultItem.ID?) -> Void) {
         original = item
+        self.onFinish = onFinish
         var kind = Kind.login
         var username = ""
         var password = ""
@@ -59,58 +62,52 @@ struct ItemEditView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if original == nil {
-                    Picker("Type", selection: $kind) {
-                        Text(Kind.login.rawValue).tag(Kind.login)
-                        Text(Kind.secureNote.rawValue).tag(Kind.secureNote)
-                    }
-                    .pickerStyle(.segmented)
+        Form {
+            if original == nil {
+                Picker("Type", selection: $kind) {
+                    Text(Kind.login.rawValue).tag(Kind.login)
+                    Text(Kind.secureNote.rawValue).tag(Kind.secureNote)
                 }
-
-                Section {
-                    TextField("Title", text: $title)
-                        .accessibilityIdentifier("item.title")
-                }
-
-                if kind == .login {
-                    loginFields
-                }
-
-                Section("Notes") {
-                    TextEditor(text: $notes)
-                        .frame(minHeight: 80)
-                        .accessibilityIdentifier("item.notes")
-                }
-
-                if let error {
-                    Text(error).foregroundStyle(.red)
-                }
+                .pickerStyle(.segmented)
             }
-            .formStyle(.grouped)
-            .navigationTitle(original == nil ? "New Item" : "Edit Item")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { Task { await save() } }
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
-                }
+
+            Section {
+                TextField("Title", text: $title)
+                    .accessibilityIdentifier("item.title")
             }
-            .sheet(isPresented: $isShowingGenerator) {
-                NavigationStack {
-                    GeneratorView { password = $0 }
-                }
+
+            if kind == .login {
+                loginFields
+            }
+
+            Section("Notes") {
+                TextEditor(text: $notes)
+                    .frame(minHeight: 80)
+                    .accessibilityIdentifier("item.notes")
+            }
+
+            if let error {
+                Text(error).foregroundStyle(.red)
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 460, minHeight: 560)
+        .formStyle(.grouped)
+        .navigationTitle(original == nil ? "New Item" : "Edit Item")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        // Leaving mid-edit would silently drop changes; Cancel and Save are the ways out.
+        .navigationBarBackButtonHidden(true)
         #endif
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { onFinish(nil) }
+                    .keyboardShortcut(.cancelAction)
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { Task { await save() } }
+                    .keyboardShortcut("s")
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+            }
+        }
     }
 
     @ViewBuilder
@@ -120,15 +117,34 @@ struct ItemEditView: View {
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("item.username")
             HStack {
-                SecureField("Password", text: $password)
-                    .accessibilityIdentifier("item.password")
+                Group {
+                    if isPasswordRevealed {
+                        TextField("Password", text: $password)
+                            .font(.body.monospaced())
+                            .autocorrectionDisabled()
+                    } else {
+                        SecureField("Password", text: $password)
+                    }
+                }
+                .accessibilityIdentifier("item.password")
                 Button {
-                    isShowingGenerator = true
+                    isPasswordRevealed.toggle()
+                } label: {
+                    Image(systemName: isPasswordRevealed ? "eye.slash" : "eye")
+                }
+                .buttonStyle(.borderless)
+                .help(isPasswordRevealed ? "Hide" : "Reveal")
+                .accessibilityLabel(isPasswordRevealed ? "Hide Password" : "Reveal Password")
+                Button {
+                    if let generated = try? PasswordGenerator.characters(CharacterOptions()).value {
+                        password = generated
+                        isPasswordRevealed = true
+                    }
                 } label: {
                     Image(systemName: "dice")
                 }
                 .buttonStyle(.borderless)
-                .help("Generate a password")
+                .help("Generate a strong password")
                 .accessibilityLabel("Generate Password")
             }
         }
@@ -151,7 +167,9 @@ struct ItemEditView: View {
 
         Section {
             TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
+                #if os(iOS)
                 .font(.body.monospaced())
+                #endif
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("item.totp")
         } header: {
@@ -199,7 +217,7 @@ struct ItemEditView: View {
         error = await model.save(item)
         isSaving = false
         if error == nil {
-            dismiss()
+            onFinish(item.id)
         }
     }
 

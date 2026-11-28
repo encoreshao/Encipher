@@ -44,6 +44,17 @@ extension XCTestCase {
         #endif
     }
 
+    /// On iPhone the detail is a pushed page; go back to the list. On macOS both are visible.
+    @MainActor
+    func showList(in app: XCUIApplication) {
+        #if os(iOS)
+        let back = app.navigationBars.buttons["Encipher"]
+        if back.waitForExistence(timeout: 2) {
+            back.tap()
+        }
+        #endif
+    }
+
     /// Clears a field by deleting characters rather than select-all, which iOS text fields lack.
     @MainActor
     func replaceText(in element: XCUIElement, with text: String, currentLength: Int) {

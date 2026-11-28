@@ -10,6 +10,14 @@ struct ItemDetailView: View {
     @State private var error: String?
 
     var body: some View {
+        if isEditing {
+            ItemEditView(item: item) { _ in isEditing = false }
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         Form {
             content
 
@@ -45,6 +53,7 @@ struct ItemDetailView: View {
         .toolbar {
             ToolbarItem {
                 Button("Edit") { isEditing = true }
+                    .keyboardShortcut("e")
             }
             ToolbarItem {
                 Button(role: .destructive) {
@@ -60,9 +69,6 @@ struct ItemDetailView: View {
             }
         } message: {
             Text("It will be removed from all your devices.")
-        }
-        .sheet(isPresented: $isEditing) {
-            ItemEditView(item: item)
         }
     }
 

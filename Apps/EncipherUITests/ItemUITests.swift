@@ -17,9 +17,7 @@ final class ItemUITests: XCTestCase {
         let app = launchFreshApp()
         createVault(in: app)
         addLogin(in: app)
-
-        press(app.staticTexts["GitHub"].firstMatch)
-        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10), "Saving should open the new item")
         checkDetail(in: app)
 
         rejectInvalidOneTimeCode(in: app)
@@ -57,8 +55,7 @@ final class ItemUITests: XCTestCase {
         #endif
         notes.typeText("Backup codes are in the safe")
         snapshot(app, "1-new-login-filled")
-        saveAndWaitForSheetToClose(in: app)
-        XCTAssertTrue(app.staticTexts["GitHub"].waitForExistence(timeout: 10))
+        saveAndWaitForEditorToClose(in: app)
     }
 
     @MainActor
@@ -100,7 +97,7 @@ final class ItemUITests: XCTestCase {
         replaceText(in: app.textFields["item.totp"], with: "", currentLength: "not a key!".count)
         replaceText(in: app.textFields["item.title"], with: "GitHub Work", currentLength: "GitHub".count)
         replaceText(in: app.secureTextFields["item.password"], with: changedPassword, currentLength: originalPassword.count)
-        saveAndWaitForSheetToClose(in: app)
+        saveAndWaitForEditorToClose(in: app)
 
         XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["GitHub Work"].firstMatch.waitForExistence(timeout: 5))
@@ -130,12 +127,9 @@ final class ItemUITests: XCTestCase {
         press(app.buttons["Edit"])
         XCTAssertTrue(app.buttons["Generate Password"].waitForExistence(timeout: 5))
         press(app.buttons["Generate Password"])
-        let use = app.buttons["Use"]
-        XCTAssertTrue(use.waitForExistence(timeout: 5))
-        snapshot(app, "6-generator")
-        press(use)
-        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
-        saveAndWaitForSheetToClose(in: app)
+        XCTAssertTrue(app.textFields["item.password"].waitForExistence(timeout: 5), "Generated password should be shown")
+        snapshot(app, "6-generated-password")
+        saveAndWaitForEditorToClose(in: app)
 
         XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10))
         press(rowButton("Reveal", row: "Password", in: app))
@@ -157,9 +151,9 @@ final class ItemUITests: XCTestCase {
     }
 
     @MainActor
-    private func saveAndWaitForSheetToClose(in app: XCUIApplication) {
+    private func saveAndWaitForEditorToClose(in app: XCUIApplication) {
         press(app.buttons["Save"])
-        XCTAssertTrue(app.textFields["item.title"].waitForNonExistence(timeout: 15), "Edit sheet didn't close after saving")
+        XCTAssertTrue(app.textFields["item.title"].waitForNonExistence(timeout: 15), "Editor didn't close after saving")
     }
 
     /// Rows built with LabeledContent prefix their label onto each child ("Username, octocat"),

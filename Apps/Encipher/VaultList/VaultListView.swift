@@ -1,12 +1,18 @@
 import EncipherModels
 import SwiftUI
 
+/// What the detail pane (a pushed page on iPhone) shows. Adding, editing and the generator
+/// all live here rather than in sheets.
+enum VaultDestination: Hashable {
+    case item(VaultItem.ID)
+    case newItem
+    case generator
+    case settings
+}
+
 struct VaultListView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: VaultItem.ID?
-    @State private var isAdding = false
-    @State private var isShowingGenerator = false
-    @State private var isShowingSettings = false
+    @State private var selection: VaultDestination?
 
     var body: some View {
         @Bindable var model = model
@@ -23,7 +29,7 @@ struct VaultListView: View {
                     .foregroundStyle(.orange)
                 }
                 ForEach(model.items) { item in
-                    ItemRow(item: item).tag(item.id)
+                    ItemRow(item: item).tag(VaultDestination.item(item.id))
                 }
             }
             .navigationTitle("Encipher")
@@ -42,50 +48,57 @@ struct VaultListView: View {
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 400)
             #endif
         } detail: {
-            if let selection, let item = model.allItems.first(where: { $0.id == selection }) {
-                ItemDetailView(item: item)
-            } else {
-                ContentUnavailableView("Select an Item", systemImage: "lock.rectangle.stack")
-            }
+            detail
         }
         #if os(macOS)
         // Attached to the whole split view so the actions sit in the window toolbar rather than
         // the narrow sidebar section, where macOS hides them behind an overflow button.
         .toolbar { actions }
         #endif
-        .sheet(isPresented: $isAdding) {
-            ItemEditView(item: nil)
-        }
-        .sheet(isPresented: $isShowingGenerator) {
-            NavigationStack { GeneratorView() }
-        }
-        .sheet(isPresented: $isShowingSettings) {
-            NavigationStack {
-                SettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { isShowingSettings = false }
-                        }
-                    }
-            }
-        }
         .onChange(of: selection) { model.recordActivity() }
         // Deleted here or on another device: on iPhone this pops back to the list instead of an empty page.
         .onChange(of: model.allItems.map(\.id)) { _, ids in
-            if let selection, !ids.contains(selection) {
-                self.selection = nil
+            if case .item(let id)? = selection, !ids.contains(id) {
+                selection = nil
             }
         }
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        switch selection {
+        case .item(let id)?:
+            if let item = model.allItems.first(where: { $0.id == id }) {
+                ItemDetailView(item: item)
+                    .id(id)
+            } else {
+                placeholder
+            }
+        case .newItem?:
+            ItemEditView(item: nil) { savedID in
+                selection = savedID.map(VaultDestination.item)
+            }
+        case .generator?:
+            GeneratorView()
+        case .settings?:
+            SettingsView()
+        case nil:
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
+        ContentUnavailableView("Select an Item", systemImage: "lock.rectangle.stack")
     }
 
     @ToolbarContentBuilder
     private var actions: some ToolbarContent {
         ToolbarItem {
-            Button { isAdding = true } label: { Label("New Item", systemImage: "plus") }
+            Button { selection = .newItem } label: { Label("New Item", systemImage: "plus") }
                 .keyboardShortcut("n")
         }
         ToolbarItem {
-            Button { isShowingGenerator = true } label: { Label("Password Generator", systemImage: "dice") }
+            Button { selection = .generator } label: { Label("Password Generator", systemImage: "dice") }
         }
         ToolbarItem {
             Button { Task { await model.lock() } } label: { Label("Lock", systemImage: "lock") }
@@ -93,7 +106,7 @@ struct VaultListView: View {
         }
         #if os(iOS)
         ToolbarItem(placement: .topBarLeading) {
-            Button { isShowingSettings = true } label: { Label("Settings", systemImage: "gear") }
+            Button { selection = .settings } label: { Label("Settings", systemImage: "gear") }
         }
         #endif
     }

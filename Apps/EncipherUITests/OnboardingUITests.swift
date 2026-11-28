@@ -28,6 +28,8 @@ final class OnboardingUITests: XCTestCase {
         snapshot(app, "4-new-login")
         press(app.buttons["Save"])
 
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10), "Saving should open the new item")
+        showList(in: app)
         XCTAssertTrue(app.staticTexts["GitHub"].waitForExistence(timeout: 10))
         snapshot(app, "5-vault-with-item")
 
