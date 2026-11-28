@@ -38,6 +38,14 @@ final class AppModel {
 
     static let autoLockDefaultsKey = "autoLockSeconds"
 
+    #if os(macOS)
+    private(set) var quickAccessShortcut = UserDefaults.standard.string(forKey: QuickAccessShortcut.defaultsKey)
+        .flatMap(QuickAccessShortcut.init(rawValue:)) ?? .default
+    /// The chosen shortcut is already taken by another app.
+    private(set) var quickAccessShortcutUnavailable = false
+    @ObservationIgnored private var quickAccessPanel: QuickAccessPanel?
+    #endif
+
     @ObservationIgnored private var session: VaultSession?
     @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
@@ -54,6 +62,11 @@ final class AppModel {
             lockTriggers = LockTriggers { [weak self] in
                 Task { await self?.lock() }
             }
+            #if os(macOS)
+            let panel = QuickAccessPanel(model: self)
+            quickAccessPanel = panel
+            quickAccessShortcutUnavailable = !panel.register(quickAccessShortcut)
+            #endif
             availableBiometry = session.availableBiometry()
             await refreshBiometricStatus()
 
@@ -209,6 +222,22 @@ final class AppModel {
             await self.uploadLocalChanges()
         }
     }
+
+    /// Search for the quick-access window, independent of the main list's search field.
+    func quickSearch(_ query: String) async -> [VaultItem] {
+        guard let session else { return [] }
+        await session.recordActivity()
+        let matches = (try? await session.search(query)) ?? []
+        return Array(matches.filter { if case .login = $0.content { true } else { false } }.prefix(30))
+    }
+
+    #if os(macOS)
+    func setQuickAccessShortcut(_ shortcut: QuickAccessShortcut) {
+        quickAccessShortcut = shortcut
+        UserDefaults.standard.set(shortcut.rawValue, forKey: QuickAccessShortcut.defaultsKey)
+        quickAccessShortcutUnavailable = !(quickAccessPanel?.register(shortcut) ?? true)
+    }
+    #endif
 
     func importItems(_ items: [VaultItem]) async throws -> ImportSummary {
         guard let session else { throw VaultSessionError.locked }

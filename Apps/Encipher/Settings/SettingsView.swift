@@ -10,8 +10,13 @@ struct SettingsView: View {
         var id: Self { self }
     }
 
+    static let showMenuBarExtraKey = "showMenuBarExtra"
+
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    #if os(macOS)
+    @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
+    #endif
     @State private var error: String?
     @State private var isWorking = false
     @State private var isChangingPassword = false
@@ -67,6 +72,27 @@ struct SettingsView: View {
                 Text("Rotate the vault key if your master password or a device may have been exposed. Every item is re-encrypted, you get a new recovery key, and your other devices must unlock with the master password again.")
             }
             .disabled(!isUnlocked)
+
+            #if os(macOS)
+            Section {
+                Toggle("Show in menu bar", isOn: $showsMenuBarExtra)
+                Picker("Keyboard shortcut", selection: Binding(
+                    get: { model.quickAccessShortcut },
+                    set: { model.setQuickAccessShortcut($0) }
+                )) {
+                    ForEach(QuickAccessShortcut.allCases) { Text($0.label).tag($0) }
+                }
+                if model.quickAccessShortcutUnavailable {
+                    Text("Another app already uses this shortcut. Choose a different one.")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+            } header: {
+                Text("Quick Access")
+            } footer: {
+                Text("Search and copy logins from any app without opening the main window.")
+            }
+            #endif
 
             Section {
                 Button("Import Passwords…") { isImporting = true }

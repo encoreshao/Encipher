@@ -4,6 +4,9 @@ import SwiftUI
 struct EncipherApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    #if os(macOS)
+    @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
+    #endif
 
     var body: some Scene {
         WindowGroup {
@@ -16,6 +19,13 @@ struct EncipherApp: App {
         }
 
         #if os(macOS)
+        MenuBarExtra("Encipher", systemImage: "key.horizontal.fill", isInserted: $showsMenuBarExtra) {
+            QuickAccessView()
+                .environment(model)
+                .task { await model.start() }
+        }
+        .menuBarExtraStyle(.window)
+
         Settings {
             SettingsView()
                 .environment(model)

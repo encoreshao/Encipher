@@ -314,7 +314,7 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 - [ ] TOTP UI: live code + ring in ItemDetail, QR scan on iOS.
 - [x] Generator engine (CSPRNG via `SecRandomCopyBytes` with rejection sampling; EFF large wordlist bundled).
 - [ ] Generator UI sheet.
-- [ ] macOS `MenuBarExtra` + **user-configurable** global shortcut (default must not collide with Safari's ⌘⇧L).
+- [x] macOS `MenuBarExtra` quick-access window + Spotlight-style panel on a global shortcut (Carbon hotkey, sandbox-safe; presets, default ⌥⌘\, conflict detection).
 - [ ] **Exit:** full local lifecycle on both platforms; VoiceOver pass on all screens.
 
 ### Phase 3: Sync (Weeks 7–9)
