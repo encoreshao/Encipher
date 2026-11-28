@@ -1,6 +1,7 @@
 import EncipherAutoFillCore
 import EncipherCrypto
 import EncipherModels
+import EncipherUtilities
 import EncipherVault
 import Foundation
 import Observation
@@ -22,6 +23,8 @@ final class AutoFillModel {
         /// `allowedCredentialIDs` empty means any passkey for the relying party.
         case passkeyAssertion(relyingPartyID: String, clientDataHash: Data, allowedCredentialIDs: [Data], itemID: UUID?)
         case passkeyRegistration(PasskeyRegistrationRequest)
+        /// A site asked for a verification code (iOS 18 / macOS 15).
+        case oneTimeCode(serviceIdentifiers: [String], itemID: UUID?)
     }
 
     enum Phase {
@@ -46,6 +49,7 @@ final class AutoFillModel {
 
     @ObservationIgnored var onPassword: (_ username: String, _ password: String) -> Void = { _, _ in }
     @ObservationIgnored var onPasskeyAssertion: (PasskeyAuthenticator.Assertion, _ relyingPartyID: String, _ clientDataHash: Data) -> Void = { _, _, _ in }
+    @ObservationIgnored var onOneTimeCode: (_ code: String) -> Void = { _ in }
     @ObservationIgnored var onPasskeyRegistration: (PasskeyAuthenticator.Registration, PasskeyRegistrationRequest, _ itemID: UUID) async -> Void = { _, _, _ in }
     @ObservationIgnored var onCancel: () -> Void = {}
 
@@ -82,6 +86,8 @@ final class AutoFillModel {
             siteName = relyingPartyID
         case .passkeyRegistration(let registration):
             siteName = registration.relyingPartyID
+        case .oneTimeCode(let identifiers, _):
+            siteName = identifiers.first.map { matcher?.registrableDomain(of: $0) ?? $0 } ?? ""
         }
         do {
             // The extension process is short-lived, so it doesn't run the idle timer.
@@ -127,8 +133,12 @@ final class AutoFillModel {
 
     private func didUnlock(items: [VaultItem]) async {
         switch request {
-        case .password(let identifiers, let itemID):
-            let logins = items.filter { if case .login = $0.content { true } else { false } }
+        case .password(let identifiers, let itemID), .oneTimeCode(let identifiers, let itemID):
+            let wantsCode = if case .oneTimeCode = request { true } else { false }
+            let logins = items.filter { item in
+                guard case .login(let login) = item.content else { return false }
+                return !wantsCode || login.totp != nil
+            }
             if let itemID, let item = logins.first(where: { $0.id == itemID }) {
                 select(item)
                 return
@@ -174,9 +184,37 @@ final class AutoFillModel {
             } catch {
                 phase = .failed("This passkey is damaged and can't be used.")
             }
+        case (.login(let login), .oneTimeCode):
+            guard let totp = login.totp, let code = try? TOTP.code(for: totp, at: .now) else { return }
+            onOneTimeCode(code)
         default:
             break
         }
+    }
+
+    /// Only password requests for a known site can create a login from here.
+    var canCreateLogin: Bool {
+        if case .password(let identifiers, _) = request { !identifiers.isEmpty } else { false }
+    }
+
+    var newLoginWebsite: String {
+        if case .password(let identifiers, _) = request { identifiers.first ?? "" } else { "" }
+    }
+
+    /// Saves a new login for the requesting site and fills it straight away.
+    func createLogin(username: String, password: String) async -> String? {
+        guard let session else { return "The vault isn't available." }
+        let item = VaultItem(
+            title: siteName.isEmpty ? newLoginWebsite : siteName,
+            content: .login(Login(username: username, password: password, urls: [LoginURL(newLoginWebsite)]))
+        )
+        do {
+            try await session.save(item)
+        } catch {
+            return UserMessage.for(error)
+        }
+        onPassword(username, password)
+        return nil
     }
 
     /// Creates the passkey and stores it as a vault item. A passkey for the same account on

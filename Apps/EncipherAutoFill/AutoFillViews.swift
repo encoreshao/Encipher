@@ -45,9 +45,17 @@ struct AutoFillRootView: View {
 
 private struct CredentialListView: View {
     @Bindable var model: AutoFillModel
+    @State private var isCreatingLogin = false
 
     var body: some View {
         List {
+            if model.canCreateLogin {
+                Button {
+                    isCreatingLogin = true
+                } label: {
+                    Label("New Login for \(model.siteName)", systemImage: "plus.circle")
+                }
+            }
             if !model.matches.isEmpty {
                 Section("For \(model.siteName)") {
                     ForEach(model.matches) { row($0) }
@@ -59,6 +67,9 @@ private struct CredentialListView: View {
         }
         .searchable(text: $model.searchText)
         .navigationTitle("Choose a Login")
+        .sheet(isPresented: $isCreatingLogin) {
+            NewLoginView(model: model)
+        }
     }
 
     private func row(_ item: VaultItem) -> some View {

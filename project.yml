@@ -88,6 +88,8 @@ targets:
         product: EncipherVault
       - package: EncipherKit
         product: EncipherAutoFillCore
+      - package: EncipherKit
+        product: EncipherUtilities
     info:
       path: Apps/EncipherAutoFill/Info.plist
       properties:
@@ -101,6 +103,7 @@ targets:
             ASCredentialProviderExtensionCapabilities:
               ProvidesPasswords: true
               ProvidesPasskeys: true
+              ProvidesOneTimeCodes: true
     settings:
       base:
         PRODUCT_NAME: EncipherAutoFill

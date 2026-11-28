@@ -18,6 +18,11 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 withSelectedCredential: ASPasswordCredential(user: username, password: password)
             )
         }
+        model.onOneTimeCode = { [weak self] code in
+            if #available(iOS 18.0, macOS 15.0, *) {
+                self?.extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code))
+            }
+        }
         model.onPasskeyAssertion = { [weak self] assertion, relyingPartyID, clientDataHash in
             self?.extensionContext.completeAssertionRequest(using: ASPasskeyAssertionCredential(
                 userHandle: assertion.userHandle,
@@ -70,6 +75,12 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         ))
     }
 
+    /// A site asked for a verification code and the user chose Encipher.
+    @available(iOS 18.0, macOS 15.0, *)
+    override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        start(.oneTimeCode(serviceIdentifiers: serviceIdentifiers.map(\.identifier), itemID: nil))
+    }
+
     /// The user tapped a QuickType suggestion. The vault key isn't available without UI
     /// (password or biometric prompt), so ask the system to show ours.
     override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
@@ -87,6 +98,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
                 allowedCredentialIDs: [passkeyIdentity.credentialID],
                 itemID: itemID
             ))
+        } else if #available(iOS 18.0, macOS 15.0, *), credentialRequest.type == .oneTimeCode {
+            start(.oneTimeCode(serviceIdentifiers: [identity.serviceIdentifier.identifier], itemID: itemID))
         } else {
             start(.password(serviceIdentifiers: [identity.serviceIdentifier.identifier], itemID: itemID))
         }

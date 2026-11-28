@@ -23,15 +23,23 @@ struct CredentialIdentityIndexer {
                 ))
                 continue
             }
-            guard case .login(let login) = item.content, !login.password.isEmpty else { continue }
+            guard case .login(let login) = item.content else { continue }
             var domains = Set<String>()
             for url in login.urls where url.matchMode != .never {
                 guard let domain = matcher.registrableDomain(of: url.value), domains.insert(domain).inserted else { continue }
-                identities.append(ASPasswordCredentialIdentity(
-                    serviceIdentifier: ASCredentialServiceIdentifier(identifier: domain, type: .domain),
-                    user: login.username,
-                    recordIdentifier: item.id.uuidString
-                ))
+                let service = ASCredentialServiceIdentifier(identifier: domain, type: .domain)
+                if !login.password.isEmpty {
+                    identities.append(ASPasswordCredentialIdentity(
+                        serviceIdentifier: service, user: login.username, recordIdentifier: item.id.uuidString
+                    ))
+                }
+                if login.totp != nil, #available(iOS 18.0, macOS 15.0, *) {
+                    identities.append(ASOneTimeCodeCredentialIdentity(
+                        serviceIdentifier: service,
+                        label: login.username.isEmpty ? item.title : login.username,
+                        recordIdentifier: item.id.uuidString
+                    ))
+                }
             }
         }
         try? await store.replaceCredentialIdentities(identities)
