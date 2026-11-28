@@ -1,6 +1,7 @@
 import EncipherCrypto
 import EncipherModels
 import EncipherStorage
+import EncipherSync
 import EncipherVault
 import Observation
 import SwiftUI
@@ -10,6 +11,8 @@ import SwiftUI
 final class AppModel {
     enum Phase: Equatable {
         case loading
+        /// Fresh install with iCloud: looking for an existing vault before offering to create one.
+        case checkingICloud
         case noVault
         case locked
         case unlocked
@@ -21,6 +24,10 @@ final class AppModel {
     private(set) var undecryptableCount = 0
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
+    /// nil when sync isn't available in this build.
+    private(set) var syncStatus: SyncCoordinator.Status?
+    /// The initial iCloud check didn't finish, so an existing vault might not have been found.
+    private(set) var iCloudCheckFailed = false
     var searchText = "" {
         didSet { Task { await refreshItems() } }
     }
@@ -28,13 +35,15 @@ final class AppModel {
     var pendingRecoveryKey: String?
 
     @ObservationIgnored private var session: VaultSession?
+    @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
     @ObservationIgnored private let indexer = CredentialIdentityIndexer()
 
     func start() async {
         guard session == nil else { return }
         do {
-            let session = try VaultEnvironment.makeSession()
+            let database = try VaultEnvironment.makeDatabase()
+            let session = VaultEnvironment.makeSession(database: database)
             self.session = session
             listen(to: session)
             await session.startAutoLockMonitor()
@@ -43,7 +52,18 @@ final class AppModel {
             }
             availableBiometry = session.availableBiometry()
             await refreshBiometricStatus()
-            phase = Self.phase(for: try await session.state())
+
+            if VaultEnvironment.isCloudSyncAvailable {
+                await startSync(database: database)
+            }
+
+            var state = try await session.state()
+            if state == .noVault, let sync {
+                phase = .checkingICloud
+                iCloudCheckFailed = !(await Self.fetch(sync, timeout: .seconds(15)))
+                state = try await session.state()
+            }
+            phase = Self.phase(for: state)
         } catch {
             phase = .failed(UserMessage.for(error))
         }
@@ -55,6 +75,7 @@ final class AppModel {
         await perform { session in
             let recoveryKey = try await session.createVault(password: password)
             self.pendingRecoveryKey = recoveryKey.displayString
+            await self.uploadLocalChanges()
         }
     }
 
@@ -112,17 +133,20 @@ final class AppModel {
     }
 
     func scenePhaseChanged(_ phase: ScenePhase) {
-        #if os(iOS)
         switch phase {
         case .background:
+            #if os(iOS)
             Task { await lock() }
             VaultDatabase.suspend()
+            #endif
         case .active:
+            #if os(iOS)
             VaultDatabase.resume()
+            #endif
+            Task { try? await sync?.fetchChanges() }
         default:
             break
         }
-        #endif
     }
 
     // MARK: Items
@@ -132,6 +156,7 @@ final class AppModel {
             try await session.save(item)
             await self.refreshItems()
             await self.reindex()
+            await self.uploadLocalChanges()
         }
     }
 
@@ -140,6 +165,77 @@ final class AppModel {
             try await session.delete(id: id)
             await self.refreshItems()
             await self.reindex()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    // MARK: Sync
+
+    var syncDescription: String {
+        switch syncStatus {
+        case nil: "Off. iCloud sync needs a signed build."
+        case .starting?: "Starting…"
+        case .syncing?: "Syncing…"
+        case .upToDate?: "Up to date"
+        case .noAccount?: "Sign in to iCloud to sync this vault."
+        case .failed(let message)?: "Problem: \(message)"
+        }
+    }
+
+    private func startSync(database: VaultDatabase) async {
+        let sync = SyncCoordinator(
+            containerIdentifier: VaultEnvironment.cloudKitContainerIdentifier,
+            database: database,
+            onRemoteChange: { [weak self] in await self?.remoteChangesArrived() },
+            onStatus: { [weak self] status in await self?.setSyncStatus(status) }
+        )
+        self.sync = sync
+        await sync.start()
+        #if os(iOS)
+        UIApplication.shared.registerForRemoteNotifications()
+        #else
+        NSApplication.shared.registerForRemoteNotifications()
+        #endif
+    }
+
+    private func setSyncStatus(_ status: SyncCoordinator.Status) {
+        syncStatus = status
+    }
+
+    private func uploadLocalChanges() async {
+        await sync?.queueLocalChanges()
+    }
+
+    /// Another device changed the vault. If unlocked, reload (which also merges any parked
+    /// conflicts); if a vault appeared on a fresh install, move to the lock screen.
+    private func remoteChangesArrived() async {
+        guard let session else { return }
+        switch try? await session.state() {
+        case .unlocked?:
+            try? await session.reload()
+            await refreshItems()
+            await reindex()
+            await uploadLocalChanges()
+        case .locked?:
+            if phase == .noVault || phase == .checkingICloud {
+                phase = .locked
+            }
+        default:
+            break
+        }
+        await refreshBiometricStatus()
+    }
+
+    private static func fetch(_ sync: SyncCoordinator, timeout: Duration) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { (try? await sync.fetchChanges()) != nil }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return false
+            }
+            let finished = await group.next() ?? false
+            group.cancelAll()
+            return finished
         }
     }
 
@@ -164,6 +260,8 @@ final class AppModel {
                 if state == .unlocked {
                     await self.refreshItems()
                     await self.reindex()
+                    // Unlocking merges conflicts parked by sync; upload the results.
+                    await self.uploadLocalChanges()
                 } else {
                     self.items = []
                     self.undecryptableCount = 0

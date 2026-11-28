@@ -13,6 +13,8 @@ struct RootView: View {
                 switch model.phase {
                 case .loading:
                     ProgressView()
+                case .checkingICloud:
+                    ProgressView("Looking for your vault in iCloud…")
                 case .noVault:
                     CreateVaultView()
                 case .locked:

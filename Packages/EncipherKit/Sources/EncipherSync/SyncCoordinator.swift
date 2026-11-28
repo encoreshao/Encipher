@@ -1,0 +1,176 @@
+import CloudKit
+import EncipherStorage
+import Foundation
+import os
+
+/// Runs `CKSyncEngine` against the user's private CloudKit database. Only the main app runs
+/// this; the AutoFill extension writes to the local pending-change queue, which is drained here.
+public actor SyncCoordinator: CKSyncEngineDelegate {
+    public enum Status: Equatable, Sendable {
+        case starting
+        case syncing
+        case upToDate
+        case noAccount
+        case failed(String)
+    }
+
+    private static let logger = Logger(subsystem: "com.ekohe.encipher", category: "sync")
+
+    private let containerIdentifier: String
+    private let database: VaultDatabase
+    private let handler: SyncChangeHandler
+    private let onRemoteChange: @Sendable () async -> Void
+    private let onStatus: @Sendable (Status) async -> Void
+    private var engine: CKSyncEngine?
+    /// Pending local changes each in-flight upload will satisfy, keyed by record.
+    private var inFlight: [CKRecord.ID: PendingChange] = [:]
+
+    public init(
+        containerIdentifier: String,
+        database: VaultDatabase,
+        onRemoteChange: @escaping @Sendable () async -> Void,
+        onStatus: @escaping @Sendable (Status) async -> Void
+    ) {
+        self.containerIdentifier = containerIdentifier
+        self.database = database
+        handler = SyncChangeHandler(database: database)
+        self.onRemoteChange = onRemoteChange
+        self.onStatus = onStatus
+    }
+
+    public func start() async {
+        guard engine == nil else { return }
+        await onStatus(.starting)
+        let state = (try? database.loadSyncState()).flatMap {
+            try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
+        }
+        let container = CKContainer(identifier: containerIdentifier)
+        engine = CKSyncEngine(CKSyncEngine.Configuration(
+            database: container.privateCloudDatabase,
+            stateSerialization: state,
+            delegate: self
+        ))
+        queueLocalChanges()
+    }
+
+    /// Hands everything in the local pending-change queue to the engine; it uploads soon after.
+    public func queueLocalChanges() {
+        guard let engine, let uploads = try? handler.pendingUploads() else { return }
+        engine.state.add(pendingDatabaseChanges: uploads.zones.map { .saveZone(CKRecordZone(zoneID: $0)) })
+        engine.state.add(pendingRecordZoneChanges: uploads.records.map { .saveRecord($0) })
+    }
+
+    public func fetchChanges() async throws {
+        try await engine?.fetchChanges()
+    }
+
+    public func sendChanges() async throws {
+        try await engine?.sendChanges()
+    }
+
+    // MARK: CKSyncEngineDelegate
+
+    public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        switch event {
+        case .stateUpdate(let update):
+            try? database.saveSyncState(JSONEncoder().encode(update.stateSerialization))
+
+        case .accountChange(let change):
+            await handleAccountChange(change, engine: syncEngine)
+
+        case .fetchedRecordZoneChanges(let changes):
+            do {
+                if try handler.applyFetched(changes.modifications.map(\.record)) {
+                    await onRemoteChange()
+                }
+            } catch {
+                Self.logger.error("Applying fetched changes failed: \(error.localizedDescription, privacy: .public)")
+            }
+
+        case .sentRecordZoneChanges(let sent):
+            await handleSent(sent, engine: syncEngine)
+
+        case .willFetchChanges, .willSendChanges:
+            await onStatus(.syncing)
+
+        case .didFetchChanges, .didSendChanges:
+            await onStatus(.upToDate)
+
+        default:
+            break
+        }
+    }
+
+    public func nextRecordZoneChangeBatch(
+        _ context: CKSyncEngine.SendChangesContext,
+        syncEngine: CKSyncEngine
+    ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        let changes = syncEngine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
+        var records: [CKRecord.ID: CKRecord] = [:]
+        for change in changes {
+            guard case .saveRecord(let recordID) = change else { continue }
+            if let record = try? handler.recordToSend(recordID) {
+                records[recordID] = record
+                inFlight[recordID] = try? handler.pendingChange(for: recordID)
+            }
+        }
+        let prepared = records
+        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { prepared[$0] }
+    }
+
+    // MARK: Private
+
+    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange, engine: CKSyncEngine) async {
+        switch change.changeType {
+        case .signIn:
+            try? database.enqueueAllRecords()
+            queueLocalChanges()
+        case .signOut, .switchAccounts:
+            // Keep the local vault; its server metadata belongs to the previous account.
+            try? database.resetSyncMetadata()
+            inFlight.removeAll()
+            await onStatus(.noAccount)
+        @unknown default:
+            break
+        }
+    }
+
+    private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) async {
+        for record in sent.savedRecords {
+            try? handler.didSave(record, satisfying: inFlight.removeValue(forKey: record.recordID))
+        }
+
+        var retryRecords: [CKSyncEngine.PendingRecordZoneChange] = []
+        var newZones: [CKSyncEngine.PendingDatabaseChange] = []
+        var remoteChanged = false
+
+        for failure in sent.failedRecordSaves {
+            let recordID = failure.record.recordID
+            inFlight[recordID] = nil
+            switch failure.error.code {
+            case .serverRecordChanged:
+                guard let serverRecord = failure.error.serverRecord,
+                      let outcome = try? handler.serverRecordChanged(serverRecord)
+                else { continue }
+                // A header takes the server version now; an item is parked and merged at next unlock.
+                if outcome == .settled { remoteChanged = true }
+            case .zoneNotFound:
+                newZones.append(.saveZone(CKRecordZone(zoneID: recordID.zoneID)))
+                retryRecords.append(.saveRecord(recordID))
+            case .unknownItem:
+                try? handler.forgetServerRecord(recordID)
+                retryRecords.append(.saveRecord(recordID))
+            case .networkFailure, .networkUnavailable, .zoneBusy, .serviceUnavailable,
+                 .notAuthenticated, .operationCancelled, .requestRateLimited:
+                break // The engine retries these itself.
+            default:
+                Self.logger.error("Upload failed: \(failure.error.localizedDescription, privacy: .public)")
+                await onStatus(.failed(failure.error.localizedDescription))
+            }
+        }
+
+        if !newZones.isEmpty { engine.state.add(pendingDatabaseChanges: newZones) }
+        if !retryRecords.isEmpty { engine.state.add(pendingRecordZoneChanges: retryRecords) }
+        if remoteChanged { await onRemoteChange() }
+    }
+}

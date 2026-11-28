@@ -319,9 +319,14 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 
 ### Phase 3: Sync (Weeks 7–9)
 *Moved before AutoFill: it decides the record format everything else depends on.*
-- [ ] `CKSyncEngine` with per-vault zones, state persistence, system-fields archiving.
-- [ ] Conflict resolver (§4.2), tombstone policy (§4.3), account-change handling (§4.4).
-- [ ] Outbox drain + `BGAppRefreshTask`.
+- [x] `CKSyncEngine` with per-vault zones, state persistence, system-fields archiving, echo suppression.
+- [x] Conflict resolver (§4.2): server-changed items parked and merged on unlock (newer wins, loser's password to history, edit beats delete); header conflicts server-wins.
+- [x] Account sign-out/switch keeps local data and resets sync metadata; sign-in re-uploads everything.
+- [x] Fresh install checks iCloud for an existing vault before offering to create one.
+- [x] Outbox drain (pending-change queue → engine) on launch, after local edits and after unlock.
+- [ ] `BGAppRefreshTask`; resume the database when a push arrives while backgrounded.
+- [ ] Remote zone deletion ("reset vault" on another device) — currently ignored; needs a confirm-then-delete flow.
+- [ ] Server-side tombstone pruning (local pruning exists).
 - [ ] **Exit:** scripted multi-device tests: concurrent edits, offline edit then reconnect, delete-vs-edit, account switch, airplane mode for 2 days. No item or password lost in any case.
 
 ### Phase 4: AutoFill & Passkeys (Weeks 10–12)

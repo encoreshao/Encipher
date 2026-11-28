@@ -25,6 +25,14 @@ struct CreateVaultView: View {
                 Text("Use at least \(minimumLength) characters. Encipher can't reset this password: if you forget it, only your recovery key can open the vault.")
             }
 
+            if model.iCloudCheckFailed {
+                Label(
+                    "Couldn't reach iCloud to check for an existing vault. If you already use Encipher on another device, connect to the internet and reopen the app instead of creating a new vault.",
+                    systemImage: "icloud.slash"
+                )
+                .foregroundStyle(.orange)
+            }
+
             if !confirmation.isEmpty && password != confirmation {
                 Text("The passwords don't match.")
                     .foregroundStyle(.orange)

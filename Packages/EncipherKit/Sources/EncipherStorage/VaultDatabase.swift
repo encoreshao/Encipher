@@ -23,6 +23,12 @@ public struct PendingChange: Equatable, Sendable {
     public let recordID: UUID
 }
 
+public struct ItemConflict: Equatable, Sendable {
+    /// nil if the item no longer exists locally.
+    public let local: EncryptedItemRecord?
+    public let server: EncryptedItemRecord
+}
+
 public enum RemoteApplyResult: Equatable, Sendable {
     case applied
     /// The local copy has unsent edits; the sync layer must merge instead of overwriting.
@@ -110,6 +116,17 @@ public final class VaultDatabase: Sendable {
             try db.create(table: SyncStateRow.databaseTableName) { t in
                 t.primaryKey("id", .integer)
                 t.column("data", .blob).notNull()
+            }
+        }
+        migrator.registerMigration("v2-item-conflicts") { db in
+            try db.create(table: ConflictRow.databaseTableName) { t in
+                t.primaryKey("itemID", .text)
+                t.column("vaultID", .text).notNull()
+                t.column("keyVersion", .integer).notNull()
+                t.column("formatVersion", .integer).notNull()
+                t.column("payload", .blob).notNull()
+                t.column("isDeleted", .boolean).notNull()
+                t.column("ckSystemFields", .blob)
             }
         }
         return migrator
@@ -206,7 +223,7 @@ public final class VaultDatabase: Sendable {
     }
 
     /// Store the server's system fields after a successful upload.
-    public func updateItemSystemFields(itemID: UUID, ckSystemFields: Data) throws {
+    public func updateItemSystemFields(itemID: UUID, ckSystemFields: Data?) throws {
         try writer.write { db in
             try db.execute(
                 sql: "UPDATE item SET ckSystemFields = ? WHERE itemID = ?",
@@ -247,7 +264,97 @@ public final class VaultDatabase: Sendable {
         }
     }
 
+    // MARK: Sync conflicts
+
+    /// Parks the server's version of an item that conflicts with an unsent local edit,
+    /// until the vault is unlocked and the two can be decrypted and merged.
+    public func saveConflict(serverVersion record: EncryptedItemRecord) throws {
+        try writer.write { db in
+            try ConflictRow(record).save(db)
+        }
+    }
+
+    public func hasConflict(itemID: UUID) throws -> Bool {
+        try writer.read { db in try ConflictRow.exists(db, key: itemID.uuidString) }
+    }
+
+    public func conflicts(vaultID: UUID) throws -> [ItemConflict] {
+        try writer.read { db in
+            try ConflictRow.filter(Column("vaultID") == vaultID.uuidString).fetchAll(db).map { row in
+                let server = try row.toRecord()
+                let local = try ItemRow.fetchOne(db, key: row.itemID)?.toRecord()
+                return ItemConflict(local: local, server: server)
+            }
+        }
+    }
+
+    /// Stores the merged item on top of the server's change tag (so the upload succeeds),
+    /// queues it for upload and clears the conflict, all in one transaction.
+    public func resolveConflict(itemID: UUID, resolved: EncryptedItemRecord, now: Date = Date()) throws {
+        try writer.write { db in
+            guard let conflict = try ConflictRow.fetchOne(db, key: itemID.uuidString) else { return }
+            let existingDeletedAt = try ItemRow.fetchOne(db, key: itemID.uuidString)?.deletedAt
+            var row = ItemRow(resolved, deletedAt: resolved.isDeleted ? (existingDeletedAt ?? now) : nil)
+            row.ckSystemFields = conflict.ckSystemFields
+            try row.save(db)
+            try Self.enqueue(db, vaultID: resolved.vaultID, kind: .item, recordID: itemID, now: now)
+            _ = try ConflictRow.deleteOne(db, key: itemID.uuidString)
+        }
+    }
+
+    // MARK: Sync metadata
+
+    public func headerSystemFields(vaultID: UUID) throws -> Data? {
+        try writer.read { db in try HeaderRow.fetchOne(db, key: vaultID.uuidString)?.ckSystemFields }
+    }
+
+    public func updateHeaderSystemFields(vaultID: UUID, ckSystemFields: Data?) throws {
+        try writer.write { db in
+            try db.execute(
+                sql: "UPDATE vaultHeader SET ckSystemFields = ? WHERE vaultID = ?",
+                arguments: [ckSystemFields, vaultID.uuidString]
+            )
+        }
+    }
+
+    /// After signing out of iCloud or switching accounts: server change tags and sync state
+    /// belong to the old account. Local data is kept.
+    public func resetSyncMetadata() throws {
+        try writer.write { db in
+            try db.execute(sql: "UPDATE item SET ckSystemFields = NULL")
+            try db.execute(sql: "UPDATE vaultHeader SET ckSystemFields = NULL")
+            try db.execute(sql: "DELETE FROM syncState")
+            try db.execute(sql: "DELETE FROM itemConflict")
+        }
+    }
+
+    /// Queues every header and item (including tombstones) for upload, e.g. to a newly signed-in account.
+    public func enqueueAllRecords(now: Date = Date()) throws {
+        try writer.write { db in
+            for header in try HeaderRow.fetchAll(db) {
+                guard let vaultID = UUID(uuidString: header.vaultID) else { continue }
+                try Self.enqueue(db, vaultID: vaultID, kind: .header, recordID: vaultID, now: now)
+            }
+            for item in try ItemRow.fetchAll(db) {
+                let record = try item.toRecord()
+                try Self.enqueue(db, vaultID: record.vaultID, kind: .item, recordID: record.itemID, now: now)
+            }
+        }
+    }
+
     // MARK: Pending changes
+
+    public func pendingChange(kind: PendingChangeKind, recordID: UUID) throws -> PendingChange? {
+        try pendingChanges().last { $0.kind == kind && $0.recordID == recordID }
+    }
+
+    public func discardPendingChanges(kind: PendingChangeKind, recordID: UUID) throws {
+        try writer.write { db in
+            _ = try PendingChangeRow
+                .filter(Column("kind") == kind.rawValue && Column("recordID") == recordID.uuidString)
+                .deleteAll(db)
+        }
+    }
 
     public func pendingChanges() throws -> [PendingChange] {
         try writer.read { db in

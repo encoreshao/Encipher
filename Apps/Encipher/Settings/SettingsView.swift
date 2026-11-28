@@ -34,6 +34,14 @@ struct SettingsView: View {
                 Text("Your master password is still needed after a restart, at least every 14 days, and whenever the Face ID or fingerprints on this device change.")
             }
 
+            Section {
+                LabeledContent("Status", value: model.syncDescription)
+            } header: {
+                Text("iCloud Sync")
+            } footer: {
+                Text("Your vault syncs end-to-end encrypted through your private iCloud database. Apple can't read it.")
+            }
+
             if let error {
                 Text(error).foregroundStyle(.red)
             }

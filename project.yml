@@ -42,12 +42,15 @@ targets:
         product: EncipherUtilities
       - package: EncipherKit
         product: EncipherAutoFillCore
+      - package: EncipherKit
+        product: EncipherSync
       - target: EncipherAutoFill
     info:
       path: Apps/Encipher/Info.plist
       properties:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         CFBundleDisplayName: Encipher
+        UIBackgroundModes: [remote-notification]
         ITSAppUsesNonExemptEncryption: true
         LSApplicationCategoryType: public.app-category.productivity
         NSFaceIDUsageDescription: Unlock your vault with Face ID.

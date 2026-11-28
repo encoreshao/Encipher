@@ -26,10 +26,25 @@ enum VaultEnvironment {
         return prefix + "com.ekohe.encipher.shared"
     }
 
+    static let cloudKitContainerIdentifier = "iCloud.com.ekohe.encipher"
+
+    /// CloudKit needs a signed build with the iCloud entitlement; the team prefix resolves only when signed.
+    static var isCloudSyncAvailable: Bool {
+        keychainAccessGroup != nil
+    }
+
+    static func makeDatabase() throws -> VaultDatabase {
+        try VaultDatabase(url: databaseURL())
+    }
+
     static func makeSession(autoLockInterval: TimeInterval? = 300) throws -> VaultSession {
+        makeSession(database: try makeDatabase(), autoLockInterval: autoLockInterval)
+    }
+
+    static func makeSession(database: VaultDatabase, autoLockInterval: TimeInterval? = 300) -> VaultSession {
         let group = keychainAccessGroup
         return VaultSession(
-            database: try VaultDatabase(url: databaseURL()),
+            database: database,
             autoLockInterval: autoLockInterval,
             biometrics: BiometricConfiguration(
                 wrapper: SecureEnclaveKeyWrapper(accessGroup: group),

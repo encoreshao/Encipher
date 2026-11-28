@@ -50,6 +50,38 @@ struct ItemRow: Codable, FetchableRecord, PersistableRecord {
     }
 }
 
+struct ConflictRow: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "itemConflict"
+
+    var itemID: String
+    var vaultID: String
+    var keyVersion: Int
+    var formatVersion: Int
+    var payload: Data
+    var isDeleted: Bool
+    var ckSystemFields: Data?
+
+    init(_ record: EncryptedItemRecord) {
+        itemID = record.itemID.uuidString
+        vaultID = record.vaultID.uuidString
+        keyVersion = record.keyVersion
+        formatVersion = record.formatVersion
+        payload = record.payload
+        isDeleted = record.isDeleted
+        ckSystemFields = record.ckSystemFields
+    }
+
+    func toRecord() throws -> EncryptedItemRecord {
+        guard let itemUUID = UUID(uuidString: itemID), let vaultUUID = UUID(uuidString: vaultID) else {
+            throw StorageError.corruptRow(itemID)
+        }
+        return EncryptedItemRecord(
+            itemID: itemUUID, vaultID: vaultUUID, keyVersion: keyVersion, formatVersion: formatVersion,
+            payload: payload, isDeleted: isDeleted, ckSystemFields: ckSystemFields
+        )
+    }
+}
+
 struct PendingChangeRow: Codable, FetchableRecord, MutablePersistableRecord {
     static let databaseTableName = "pendingChange"
 

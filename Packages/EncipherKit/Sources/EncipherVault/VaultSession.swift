@@ -281,6 +281,7 @@ public actor VaultSession {
     }
 
     func open(header: VaultHeader, key: SymmetricKey, now: Date, lastPasswordUnlockAt: Date) throws {
+        try resolveSyncConflicts(header: header, key: key, now: now)
         var items: [UUID: VaultItem] = [:]
         var undecryptable = Set<UUID>()
         for record in try database.items(vaultID: header.vaultID) {
@@ -298,6 +299,41 @@ public actor VaultSession {
         if !wasUnlocked {
             stateContinuation.yield(.unlocked)
         }
+    }
+
+    private enum DecryptedVersion {
+        case item(VaultItem)
+        case deleted
+
+        var item: VaultItem? {
+            if case .item(let item) = self { item } else { nil }
+        }
+    }
+
+    /// Merges items edited both here and on another device. Needs the vault key, so it runs
+    /// whenever the vault is opened. Versions this key can't read are left for later.
+    private func resolveSyncConflicts(header: VaultHeader, key: SymmetricKey, now: Date) throws {
+        for conflict in try database.conflicts(vaultID: header.vaultID) {
+            guard let remote = Self.decrypt(conflict.server, header: header, key: key) else { continue }
+            let local: DecryptedVersion
+            if let localRecord = conflict.local {
+                guard let decrypted = Self.decrypt(localRecord, header: header, key: key) else { continue }
+                local = decrypted
+            } else {
+                local = .deleted
+            }
+            let itemID = conflict.server.itemID
+            let resolved = try ItemMerger.merge(local: local.item, remote: remote.item).map {
+                try ItemCodec.seal($0, vaultID: header.vaultID, keyVersion: header.keyVersion, vaultKey: key)
+            } ?? .tombstone(itemID: itemID, vaultID: header.vaultID, keyVersion: header.keyVersion)
+            try database.resolveConflict(itemID: itemID, resolved: resolved, now: now)
+        }
+    }
+
+    private static func decrypt(_ record: EncryptedItemRecord, header: VaultHeader, key: SymmetricKey) -> DecryptedVersion? {
+        if record.isDeleted { return .deleted }
+        guard record.keyVersion == header.keyVersion, let item = try? ItemCodec.open(record, vaultKey: key) else { return nil }
+        return .item(item)
     }
 
     private static func checkStrength(_ password: String) throws {
