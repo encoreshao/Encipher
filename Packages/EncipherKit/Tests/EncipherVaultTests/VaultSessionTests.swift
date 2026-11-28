@@ -1,0 +1,195 @@
+import CryptoKit
+import EncipherCrypto
+import EncipherModels
+import EncipherStorage
+import Foundation
+import Testing
+@testable import EncipherVault
+
+private let fastPolicy = KDFPolicy(opsRange: 1...10, memRange: (8 * 1024 * 1024)...(128 * 1024 * 1024))
+private let password = "correct horse battery"
+
+private func makeSession(_ db: VaultDatabase, autoLock: TimeInterval? = 300) -> VaultSession {
+    VaultSession(database: db, autoLockInterval: autoLock, kdfPolicy: fastPolicy) {
+        KDFParams(salt: withUnsafeBytes(of: UUID().uuid) { Data($0) }, opsLimit: 1, memLimitBytes: 8 * 1024 * 1024)
+    }
+}
+
+private func login(_ title: String, username: String = "alice", password: String = "pw1", url: String = "example.com") -> VaultItem {
+    VaultItem(title: title, content: .login(Login(username: username, password: password, urls: [LoginURL(url)])))
+}
+
+@Suite struct VaultSessionTests {
+    let db: VaultDatabase
+    let session: VaultSession
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    init() throws {
+        db = try VaultDatabase.inMemory()
+        session = makeSession(db)
+    }
+
+    @Test func lifecycleFromNoVaultToLockedAndBack() async throws {
+        #expect(try await session.state() == .noVault)
+        _ = try await session.createVault(password: password)
+        #expect(try await session.state() == .unlocked)
+        await session.lock()
+        #expect(try await session.state() == .locked)
+        await #expect(throws: VaultSessionError.locked) { try await session.items() }
+        try await session.unlock(password: password)
+        #expect(try await session.state() == .unlocked)
+    }
+
+    @Test func rejectsShortPasswordAndSecondVault() async throws {
+        await #expect(throws: VaultSessionError.passwordTooShort(minimum: 10)) {
+            try await session.createVault(password: "short")
+        }
+        _ = try await session.createVault(password: password)
+        await #expect(throws: VaultSessionError.vaultAlreadyExists) {
+            try await session.createVault(password: password)
+        }
+    }
+
+    @Test func wrongPasswordStaysLocked() async throws {
+        _ = try await session.createVault(password: password)
+        await session.lock()
+        await #expect(throws: CryptoError.authenticationFailed) { try await session.unlock(password: "wrong password!") }
+        #expect(try await session.state() == .locked)
+    }
+
+    @Test func itemsPersistAndDecryptInAFreshSession() async throws {
+        _ = try await session.createVault(password: password)
+        let saved = try await session.save(login("Bank"))
+        let other = makeSession(db)
+        try await other.unlock(password: password)
+        #expect(try await other.items() == [saved])
+    }
+
+    @Test func recoveryKeyUnlocks() async throws {
+        let recovery = try await session.createVault(password: password)
+        await session.lock()
+        try await session.unlock(recoveryKey: RecoveryKey(displayString: recovery.displayString))
+        #expect(try await session.state() == .unlocked)
+    }
+
+    @Test func passwordChangeGoesToHistoryAndKeepsCreatedAt() async throws {
+        _ = try await session.createVault(password: password)
+        var item = try await session.save(login("Bank", password: "old"), now: t0)
+        let createdAt = item.createdAt
+        item.content = .login(Login(username: "alice", password: "new", urls: ["example.com"]))
+        item.createdAt = t0.addingTimeInterval(-9999)
+        let updated = try await session.save(item, now: t0.addingTimeInterval(60))
+
+        #expect(updated.createdAt == createdAt)
+        #expect(updated.modifiedAt == t0.addingTimeInterval(60))
+        #expect(updated.passwordHistory == [PasswordHistoryEntry(password: "old", retiredAt: t0.addingTimeInterval(60))])
+    }
+
+    @Test func deleteRemovesFromListAndQueuesTombstone() async throws {
+        _ = try await session.createVault(password: password)
+        let item = try await session.save(login("Bank"))
+        try await session.delete(id: item.id)
+        #expect(try await session.items().isEmpty)
+        #expect(try db.items(vaultID: db.headers()[0].vaultID, includeDeleted: true).first?.isDeleted == true)
+    }
+
+    @Test func searchMatchesAllTermsAcrossFieldsIgnoringCaseAndAccents() async throws {
+        _ = try await session.createVault(password: password)
+        try await session.save(login("Café Bank", username: "alice", url: "bank.example"))
+        try await session.save(login("Mail", username: "bob", url: "mail.example"))
+        try await session.save(VaultItem(title: "Work card", content: .card(Card(cardholderName: "Alice Smith", number: "4111"))))
+
+        #expect(try await session.search("cafe").map(\.title) == ["Café Bank"])
+        #expect(try await session.search("ALICE").map(\.title) == ["Café Bank", "Work card"])
+        #expect(try await session.search("alice bank").map(\.title) == ["Café Bank"])
+        #expect(try await session.search("mail.example").map(\.title) == ["Mail"])
+        #expect(try await session.search("  ").count == 3)
+    }
+
+    @Test func autoLocksAfterIdleIntervalAndActivityExtendsIt() async throws {
+        let session = makeSession(db, autoLock: 60)
+        _ = try await session.createVault(password: password, now: t0)
+        #expect(await session.enforceAutoLock(now: t0.addingTimeInterval(59)) == false)
+        await session.recordActivity(now: t0.addingTimeInterval(50))
+        #expect(await session.enforceAutoLock(now: t0.addingTimeInterval(100)) == false)
+        #expect(await session.enforceAutoLock(now: t0.addingTimeInterval(110)) == true)
+        #expect(try await session.state() == .locked)
+    }
+
+    @Test func autoLockDisabledWhenIntervalIsNil() async throws {
+        let session = makeSession(db, autoLock: nil)
+        _ = try await session.createVault(password: password, now: t0)
+        #expect(await session.enforceAutoLock(now: t0.addingTimeInterval(1_000_000)) == false)
+    }
+
+    @Test func publishesStateChanges() async throws {
+        _ = try await session.createVault(password: password)
+        var iterator = session.stateChanges.makeAsyncIterator()
+        #expect(await iterator.next() == .unlocked)
+        await session.lock()
+        #expect(await iterator.next() == .locked)
+    }
+
+    @Test func changePasswordRequiresCurrentPassword() async throws {
+        _ = try await session.createVault(password: password)
+        await #expect(throws: CryptoError.authenticationFailed) {
+            try await session.changePassword(current: "not the password", new: "another long one")
+        }
+        try await session.changePassword(current: password, new: "another long one")
+        await session.lock()
+        await #expect(throws: CryptoError.authenticationFailed) { try await session.unlock(password: password) }
+        try await session.unlock(password: "another long one")
+    }
+
+    @Test func unlockWithVaultKeyVerifiesIt() async throws {
+        _ = try await session.createVault(password: password)
+        await session.lock()
+        await #expect(throws: CryptoError.authenticationFailed) {
+            try await session.unlock(vaultKey: SymmetricKey(size: .bits256))
+        }
+    }
+
+    @Test func rotationReencryptsItemsAndReplacesRecoveryKey() async throws {
+        let oldRecovery = try await session.createVault(password: password)
+        let item = try await session.save(login("Bank"))
+        let newRecovery = try await session.rotateVaultKey(password: password)
+
+        #expect(try db.items(vaultID: db.headers()[0].vaultID).allSatisfy { $0.keyVersion == 2 })
+        #expect(try await session.items() == [item])
+
+        await session.lock()
+        await #expect(throws: CryptoError.authenticationFailed) { try await session.unlock(recoveryKey: oldRecovery) }
+        try await session.unlock(recoveryKey: newRecovery)
+        #expect(try await session.items() == [item])
+    }
+
+    @Test func rotationOnAnotherDeviceLocksThisSessionOnReload() async throws {
+        _ = try await session.createVault(password: password)
+        try await session.save(login("Bank"))
+        let otherDevice = makeSession(db)
+        try await otherDevice.unlock(password: password)
+        _ = try await otherDevice.rotateVaultKey(password: password)
+
+        try await session.reload()
+        #expect(try await session.state() == .locked)
+        try await session.unlock(password: password)
+        #expect(try await session.items().map(\.title) == ["Bank"])
+    }
+
+    @Test func corruptRecordIsReportedNotFatal() async throws {
+        _ = try await session.createVault(password: password)
+        try await session.save(login("Good"))
+        let vaultID = try db.headers()[0].vaultID
+        let badID = UUID()
+        _ = try db.applyRemoteItem(EncryptedItemRecord(
+            itemID: badID, vaultID: vaultID, keyVersion: 1, formatVersion: 1, payload: Data(repeating: 0, count: 40), isDeleted: false
+        ))
+
+        try await session.reload()
+        #expect(try await session.items().map(\.title) == ["Good"])
+        #expect(try await session.undecryptableItemIDs() == [badID])
+        await #expect(throws: VaultSessionError.undecryptableItemsPresent) {
+            try await session.rotateVaultKey(password: password)
+        }
+    }
+}

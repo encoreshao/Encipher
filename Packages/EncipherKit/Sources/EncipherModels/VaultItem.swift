@@ -1,0 +1,179 @@
+import Foundation
+
+public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
+    public let id: UUID
+    public var title: String
+    public var content: ItemContent
+    public var tags: [String]
+    public var isFavorite: Bool
+    public var notes: String
+    public var customFields: [CustomField]
+    public var passwordHistory: [PasswordHistoryEntry]
+    public var createdAt: Date
+    public var modifiedAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        content: ItemContent,
+        tags: [String] = [],
+        isFavorite: Bool = false,
+        notes: String = "",
+        customFields: [CustomField] = [],
+        passwordHistory: [PasswordHistoryEntry] = [],
+        createdAt: Date = Date(),
+        modifiedAt: Date = Date()
+    ) {
+        self.id = id
+        self.title = title
+        self.content = content
+        self.tags = tags
+        self.isFavorite = isFavorite
+        self.notes = notes
+        self.customFields = customFields
+        self.passwordHistory = passwordHistory
+        self.createdAt = createdAt
+        self.modifiedAt = modifiedAt
+    }
+}
+
+extension Date {
+    /// Item dates are stored as whole milliseconds; rounding before saving makes a
+    /// decrypted item compare equal to the one that was saved.
+    public var roundedToMilliseconds: Date {
+        Date(timeIntervalSince1970: (timeIntervalSince1970 * 1000).rounded() / 1000)
+    }
+}
+
+public enum ItemContent: Codable, Equatable, Sendable {
+    case login(Login)
+    case passkey(PasskeyRecord)
+    case secureNote
+    case card(Card)
+    case identity(Identity)
+}
+
+public enum URLMatchMode: String, Codable, Sendable {
+    /// Same registrable domain (eTLD+1): accounts.google.com ↔ google.com.
+    case domain
+    /// Same host and port.
+    case host
+    /// Candidate URL starts with the stored URL.
+    case startsWith
+    /// Never offered for AutoFill.
+    case never
+}
+
+public struct LoginURL: Codable, Equatable, Sendable, ExpressibleByStringLiteral {
+    public var value: String
+    /// nil means the default, `.domain`.
+    public var matchMode: URLMatchMode?
+
+    public init(_ value: String, matchMode: URLMatchMode? = nil) {
+        self.value = value
+        self.matchMode = matchMode
+    }
+
+    public init(stringLiteral value: String) {
+        self.init(value)
+    }
+}
+
+public struct Login: Codable, Equatable, Sendable {
+    public var username: String
+    public var password: String
+    public var urls: [LoginURL]
+    public var totp: TOTPConfig?
+
+    public init(username: String, password: String, urls: [LoginURL] = [], totp: TOTPConfig? = nil) {
+        self.username = username
+        self.password = password
+        self.urls = urls
+        self.totp = totp
+    }
+}
+
+public struct PasskeyRecord: Codable, Equatable, Sendable {
+    public var relyingPartyID: String
+    public var credentialID: Data
+    public var userHandle: Data
+    public var username: String
+    /// P-256 private key, raw representation.
+    public var privateKey: Data
+
+    public init(relyingPartyID: String, credentialID: Data, userHandle: Data, username: String, privateKey: Data) {
+        self.relyingPartyID = relyingPartyID
+        self.credentialID = credentialID
+        self.userHandle = userHandle
+        self.username = username
+        self.privateKey = privateKey
+    }
+}
+
+public struct Card: Codable, Equatable, Sendable {
+    public var cardholderName: String
+    public var number: String
+    public var expiryMonth: Int?
+    public var expiryYear: Int?
+    public var securityCode: String
+
+    public init(cardholderName: String, number: String, expiryMonth: Int? = nil, expiryYear: Int? = nil, securityCode: String = "") {
+        self.cardholderName = cardholderName
+        self.number = number
+        self.expiryMonth = expiryMonth
+        self.expiryYear = expiryYear
+        self.securityCode = securityCode
+    }
+}
+
+public struct Identity: Codable, Equatable, Sendable {
+    public var fullName: String
+    public var email: String
+    public var phone: String
+    public var address: String
+
+    public init(fullName: String, email: String = "", phone: String = "", address: String = "") {
+        self.fullName = fullName
+        self.email = email
+        self.phone = phone
+        self.address = address
+    }
+}
+
+public struct TOTPConfig: Codable, Equatable, Sendable {
+    public enum Algorithm: String, Codable, Sendable { case sha1, sha256, sha512 }
+
+    public var secret: Data
+    public var algorithm: Algorithm
+    public var digits: Int
+    public var period: Int
+
+    public init(secret: Data, algorithm: Algorithm = .sha1, digits: Int = 6, period: Int = 30) {
+        self.secret = secret
+        self.algorithm = algorithm
+        self.digits = digits
+        self.period = period
+    }
+}
+
+public struct CustomField: Codable, Equatable, Sendable {
+    public var label: String
+    public var value: String
+    public var isConcealed: Bool
+
+    public init(label: String, value: String, isConcealed: Bool = false) {
+        self.label = label
+        self.value = value
+        self.isConcealed = isConcealed
+    }
+}
+
+public struct PasswordHistoryEntry: Codable, Equatable, Sendable {
+    public var password: String
+    public var retiredAt: Date
+
+    public init(password: String, retiredAt: Date) {
+        self.password = password
+        self.retiredAt = retiredAt
+    }
+}

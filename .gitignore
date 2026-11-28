@@ -1,0 +1,17 @@
+.DS_Store
+
+# SwiftPM
+.build/
+.swiftpm/
+
+# Xcode
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+build/
+
+# Local secrets / signing
+*.p12
+*.mobileprovision
+*.env
