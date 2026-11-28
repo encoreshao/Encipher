@@ -8,6 +8,13 @@ struct RecoveryKeyView: View {
 
     @State private var isConfirmed = false
 
+    private var keyRows: [String] {
+        let groups = recoveryKey.split(separator: "-").map(String.init)
+        return stride(from: 0, to: groups.count, by: 4).map {
+            groups[$0..<min($0 + 4, groups.count)].joined(separator: "-")
+        }
+    }
+
     var body: some View {
         VStack(spacing: 20) {
             Image(systemName: "key.fill")
@@ -19,10 +26,18 @@ struct RecoveryKeyView: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
 
-            Text(recoveryKey)
-                .font(.system(.title3, design: .monospaced))
-                .padding()
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+            VStack(spacing: 6) {
+                ForEach(Array(keyRows.enumerated()), id: \.offset) { _, row in
+                    Text(row)
+                }
+            }
+            .font(.system(.title3, design: .monospaced))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .padding()
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(recoveryKey)
 
             Toggle("I've written down my recovery key", isOn: $isConfirmed)
 

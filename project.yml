@@ -69,7 +69,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Apps/Encipher/Encipher-iOS.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/Encipher/Encipher-macOS.entitlements
         ENABLE_HARDENED_RUNTIME: YES
-    scheme: {}
+    scheme:
+      testTargets: [EncipherUITests]
 
   EncipherAutoFill:
     type: app-extension
@@ -111,3 +112,15 @@ targets:
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Apps/EncipherAutoFill/EncipherAutoFill-iOS.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/EncipherAutoFill/EncipherAutoFill-macOS.entitlements
         ENABLE_HARDENED_RUNTIME: YES
+
+  EncipherUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/EncipherUITests
+    dependencies:
+      - target: Encipher
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ekohe.encipher.uitests
+        TEST_TARGET_NAME: Encipher

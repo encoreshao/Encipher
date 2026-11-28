@@ -10,12 +10,22 @@ enum VaultEnvironment {
         } catch {
             #if DEBUG
             // Unsigned local builds have no App Group container; keep them usable for UI work.
-            return URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
+            _ = resetDebugVaultForUITests
+            return debugDatabaseURL
             #else
             throw error
             #endif
         }
     }
+
+    #if DEBUG
+    private static let debugDatabaseURL = URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
+
+    private static let resetDebugVaultForUITests: Void = {
+        guard ProcessInfo.processInfo.arguments.contains("-resetVaultForUITests") else { return }
+        try? FileManager.default.removeItem(at: debugDatabaseURL.deletingLastPathComponent())
+    }()
+    #endif
 
     /// The keychain group shared by the app and the AutoFill extension. The team prefix is
     /// injected into Info.plist at build time; unsigned builds fall back to the default group.
