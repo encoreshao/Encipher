@@ -21,6 +21,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     private let handler: SyncChangeHandler
     private let onRemoteChange: @Sendable () async -> Void
     private let onStatus: @Sendable (Status) async -> Void
+    private let onVaultRemoved: @Sendable (UUID) async -> Void
     private var engine: CKSyncEngine?
     /// Pending local changes each in-flight upload will satisfy, keyed by record.
     private var inFlight: [CKRecord.ID: PendingChange] = [:]
@@ -29,13 +30,15 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
         containerIdentifier: String,
         database: VaultDatabase,
         onRemoteChange: @escaping @Sendable () async -> Void,
-        onStatus: @escaping @Sendable (Status) async -> Void
+        onStatus: @escaping @Sendable (Status) async -> Void,
+        onVaultRemoved: @escaping @Sendable (UUID) async -> Void
     ) {
         self.containerIdentifier = containerIdentifier
         self.database = database
         handler = SyncChangeHandler(database: database)
         self.onRemoteChange = onRemoteChange
         self.onStatus = onStatus
+        self.onVaultRemoved = onVaultRemoved
     }
 
     public func start() async {
@@ -68,6 +71,17 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
         try await engine?.sendChanges()
     }
 
+    /// Keep a vault whose iCloud zone was removed: upload it again from this device.
+    public func reupload(vaultID: UUID) {
+        try? database.prepareReupload(vaultID: vaultID)
+        queueLocalChanges()
+    }
+
+    /// Delete a vault's zone (and every record in it) from iCloud.
+    public func deleteFromICloud(vaultID: UUID) {
+        engine?.state.add(pendingDatabaseChanges: [.deleteZone(SyncRecordMapper.zoneID(vaultID: vaultID))])
+    }
+
     // MARK: CKSyncEngineDelegate
 
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
@@ -85,6 +99,17 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
                 }
             } catch {
                 Self.logger.error("Applying fetched changes failed: \(error.localizedDescription, privacy: .private)")
+            }
+
+        case .fetchedDatabaseChanges(let changes):
+            for deletion in changes.deletions {
+                guard let vaultID = SyncRecordMapper.vaultID(zoneID: deletion.zoneID) else { continue }
+                if deletion.reason == .encryptedDataReset {
+                    // iCloud reset its encryption keys; our data is still valid, so put it back.
+                    reupload(vaultID: vaultID)
+                } else {
+                    await onVaultRemoved(vaultID)
+                }
             }
 
         case .sentRecordZoneChanges(let sent):

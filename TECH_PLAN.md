@@ -324,8 +324,9 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 - [x] Account sign-out/switch keeps local data and resets sync metadata; sign-in re-uploads everything.
 - [x] Fresh install checks iCloud for an existing vault before offering to create one.
 - [x] Outbox drain (pending-change queue → engine) on launch, after local edits and after unlock.
-- [ ] `BGAppRefreshTask`; resume the database when a push arrives while backgrounded.
-- [ ] Remote zone deletion ("reset vault" on another device) — currently ignored; needs a confirm-then-delete flow.
+- [x] Background sync on iOS: CloudKit push handling and `BGAppRefreshTask`, resuming the suspended database for the work.
+- [x] Vault removed from iCloud: re-upload automatically after an iCloud encryption reset; otherwise ask to keep (re-upload) or delete locally.
+- [x] "Another vault found": combine this device's offline-created vault into the iCloud vault and remove the extra one everywhere.
 - [ ] Server-side tombstone pruning (local pruning exists).
 - [ ] **Exit:** scripted multi-device tests: concurrent edits, offline edit then reconnect, delete-vs-edit, account switch, airplane mode for 2 days. No item or password lost in any case.
 
@@ -426,5 +427,5 @@ Also added: Apple privacy manifests (UserDefaults CA92.1, system boot time 35F9.
 - A malicious server can always deny service (delete records, withhold changes); integrity and confidentiality are the goals, not availability.
 - macOS Universal Clipboard can still carry a copied secret to nearby devices for up to 30 s (no `localOnly` on macOS).
 - Swift `String`/`SymmetricKey` copies of secrets can't be reliably zeroed (§2.4).
-- An unpinned fresh install offered "Create Vault" while iCloud is unreachable can still create a second vault; it warns, but an explicit "another vault found" flow is pending.
+- A fresh install offered "Create Vault" while iCloud is unreachable can still create a second vault; it warns, and the "Combine Vaults" flow merges it once the iCloud vault arrives.
 - macOS doesn't lock on app deactivation (idle timer, sleep and screen lock only).

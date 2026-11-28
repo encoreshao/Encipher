@@ -50,7 +50,8 @@ targets:
       properties:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         CFBundleDisplayName: Encipher
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [remote-notification, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.ekohe.encipher.refresh]
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.ekohe.encipher.backup
             UTTypeDescription: Encipher Backup

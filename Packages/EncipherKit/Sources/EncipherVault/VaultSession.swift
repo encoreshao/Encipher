@@ -333,6 +333,47 @@ public actor VaultSession {
         return header
     }
 
+    public func vaultID() -> UUID? {
+        try? currentHeader().vaultID
+    }
+
+    /// Vaults on this device other than its own (e.g. the iCloud vault arriving after this
+    /// device created one while offline).
+    public func otherVaultIDs() throws -> [UUID] {
+        let own = try? currentHeader().vaultID
+        return try database.headers().map(\.vaultID).filter { $0 != own }
+    }
+
+    /// The vault was deleted from iCloud and the user chose not to keep it: remove it here.
+    public func deleteLocalVault() throws {
+        let header = try currentHeader()
+        try? disableBiometrics()
+        lock()
+        try database.deleteVault(header.vaultID)
+    }
+
+    /// Moves every item into another vault found on this device (normally the one the user's
+    /// other devices use), switches to it, and removes this device's vault. Returns what was
+    /// imported and the ID of the removed vault, so its iCloud zone can be deleted too.
+    public func combine(into otherVaultID: UUID, password: String, now: Date = Date()) throws -> (summary: ImportSummary, removedVaultID: UUID) {
+        let session = try requireUnlocked()
+        guard otherVaultID != session.header.vaultID, let target = try database.header(vaultID: otherVaultID) else {
+            throw VaultSessionError.noVault
+        }
+        let key = try VaultKeyring.unlock(target, password: SecretBytes(password: password), policy: kdfPolicy)
+        let carried = Array(session.items.values)
+        let removedVaultID = session.header.vaultID
+
+        try database.pinVault(otherVaultID)
+        try database.confirmHeader(vaultID: otherVaultID)
+        try open(header: target, key: key, now: now, lastPasswordUnlockAt: now)
+        let summary = try importItems(carried, now: now)
+        // The biometric enrollment wrapped the old vault's key.
+        try? disableBiometrics()
+        try database.deleteVault(removedVaultID)
+        return (summary, removedVaultID)
+    }
+
     /// Remote changes received but not yet applied because they couldn't be verified with
     /// this device's key (forged, corrupted, or sealed with a key rotated elsewhere).
     public func unverifiedRemoteChangeCount() throws -> Int {

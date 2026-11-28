@@ -366,3 +366,73 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
         #expect(try deviceB.headers().count == 2)
     }
 }
+
+@Suite struct VaultLifecycleSyncTests {
+    let deviceA: VaultDatabase
+    let deviceB: VaultDatabase
+    let sessionA: VaultSession
+    let sessionB: VaultSession
+
+    init() throws {
+        deviceA = try VaultDatabase.inMemory()
+        deviceB = try VaultDatabase.inMemory()
+        sessionA = makeSession(deviceA)
+        sessionB = makeSession(deviceB)
+    }
+
+    @Test func offlineVaultIsCombinedIntoTheICloudVault() async throws {
+        _ = try await sessionA.createVault(password: password)
+        try await sessionA.save(login("Bank", password: "pw"))
+        let iCloudVault = try deviceA.headers()[0].vaultID
+
+        // Device B was set up offline and made its own vault before the iCloud one arrived.
+        _ = try await sessionB.createVault(password: "offline password")
+        try await sessionB.save(VaultItem(title: "Notes", content: .secureNote, notes: "hello"))
+        try SyncChangeHandler(database: deviceB).applyFetched(outgoingRecords(from: deviceA))
+        #expect(try await sessionB.otherVaultIDs() == [iCloudVault])
+
+        await #expect(throws: CryptoError.authenticationFailed) {
+            try await sessionB.combine(into: iCloudVault, password: "wrong password!")
+        }
+        #expect(try deviceB.headers().count == 2)
+
+        let result = try await sessionB.combine(into: iCloudVault, password: password)
+        #expect(result.summary.imported == 1)
+        #expect(await sessionB.vaultID() == iCloudVault)
+        #expect(try await sessionB.items().map(\.title) == ["Bank", "Notes"])
+        #expect(try deviceB.headers().map(\.vaultID) == [iCloudVault])
+        #expect(try deviceB.pendingChanges().allSatisfy { $0.vaultID == iCloudVault })
+
+        await sessionB.lock()
+        try await sessionB.unlock(password: password)
+    }
+
+    @Test func deletingTheLocalVaultRemovesEverything() async throws {
+        _ = try await sessionA.createVault(password: password)
+        try await sessionA.save(login("Bank", password: "pw"))
+        let vaultID = try deviceA.headers()[0].vaultID
+
+        try await sessionA.deleteLocalVault()
+        #expect(try await sessionA.state() == .noVault)
+        #expect(try deviceA.items(vaultID: vaultID, includeDeleted: true).isEmpty)
+        #expect(try deviceA.pendingChanges().isEmpty)
+        #expect(try deviceA.pinnedVaultID() == nil)
+    }
+
+    @Test func reuploadForgetsServerMetadataAndQueuesEverything() async throws {
+        _ = try await sessionA.createVault(password: password)
+        let bank = try await sessionA.save(login("Bank", password: "pw"))
+        let handler = SyncChangeHandler(database: deviceA)
+        for record in try outgoingRecords(from: deviceA) {
+            try handler.didSave(record, satisfying: handler.pendingChange(for: record.recordID))
+        }
+        let vaultID = try deviceA.headers()[0].vaultID
+        #expect(try deviceA.pendingChanges().isEmpty)
+
+        try deviceA.prepareReupload(vaultID: vaultID)
+        #expect(try deviceA.item(itemID: bank.id)?.ckSystemFields == nil)
+        #expect(try deviceA.headerSystemFields(vaultID: vaultID) == nil)
+        #expect(try Set(deviceA.pendingChanges().map(\.recordID)) == [vaultID, bank.id])
+        #expect(try handler.pendingUploads().zones == [SyncRecordMapper.zoneID(vaultID: vaultID)])
+    }
+}

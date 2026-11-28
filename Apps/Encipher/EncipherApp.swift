@@ -1,8 +1,26 @@
 import SwiftUI
 
+#if os(iOS)
+/// Push notifications from CloudKit arrive here; SwiftUI has no scene-level hook for them.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    var onRemoteNotification: (@MainActor () async -> Void)?
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        await onRemoteNotification?()
+        return .newData
+    }
+}
+#endif
+
 @main
 struct EncipherApp: App {
     @State private var model = AppModel()
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    #endif
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
     @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
@@ -12,11 +30,22 @@ struct EncipherApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .task { await model.start() }
+                .task {
+                    #if os(iOS)
+                    appDelegate.onRemoteNotification = { [model] in await model.backgroundRefresh() }
+                    #endif
+                    await model.start()
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             model.scenePhaseChanged(phase)
         }
+        #if os(iOS)
+        .backgroundTask(.appRefresh(AppModel.backgroundRefreshTaskID)) { [model] in
+            await model.backgroundRefresh()
+            await model.scheduleBackgroundRefresh()
+        }
+        #endif
 
         #if os(macOS)
         MenuBarExtra("Encipher", systemImage: "key.horizontal.fill", isInserted: $showsMenuBarExtra) {

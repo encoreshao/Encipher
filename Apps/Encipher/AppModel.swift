@@ -5,6 +5,9 @@ import EncipherSync
 import EncipherVault
 import Observation
 import SwiftUI
+#if os(iOS)
+import BackgroundTasks
+#endif
 
 @MainActor
 @Observable
@@ -30,6 +33,12 @@ final class AppModel {
     private(set) var syncStatus: SyncCoordinator.Status?
     /// The initial iCloud check didn't finish, so an existing vault might not have been found.
     private(set) var iCloudCheckFailed = false
+    /// This device's vault was deleted from iCloud (by another device or in iCloud settings).
+    var vaultRemovedFromICloud = false
+    /// A different vault arrived from iCloud, e.g. after this device created its own offline.
+    private(set) var otherVaultID: UUID?
+
+    static let backgroundRefreshTaskID = "com.ekohe.encipher.refresh"
     var searchText = "" {
         didSet { Task { await refreshItems() } }
     }
@@ -80,10 +89,11 @@ final class AppModel {
             var state = try await session.state()
             if state == .noVault, let sync {
                 phase = .checkingICloud
-                iCloudCheckFailed = !(await Self.fetch(sync, timeout: .seconds(15)))
+                iCloudCheckFailed = !(await Self.run(timeout: .seconds(15)) { try await sync.fetchChanges() })
                 state = try await session.state()
             }
             phase = Self.phase(for: state)
+            await refreshOtherVault()
         } catch {
             phase = .failed(UserMessage.for(error))
         }
@@ -195,6 +205,7 @@ final class AppModel {
             #if os(iOS)
             Task { await lock() }
             VaultDatabase.suspend()
+            scheduleBackgroundRefresh()
             #endif
         case .active:
             #if os(iOS)
@@ -283,7 +294,8 @@ final class AppModel {
             containerIdentifier: VaultEnvironment.cloudKitContainerIdentifier,
             database: database,
             onRemoteChange: { [weak self] in await self?.remoteChangesArrived() },
-            onStatus: { [weak self] status in await self?.setSyncStatus(status) }
+            onStatus: { [weak self] status in await self?.setSyncStatus(status) },
+            onVaultRemoved: { [weak self] vaultID in await self?.vaultRemoved(vaultID) }
         )
         self.sync = sync
         await sync.start()
@@ -296,6 +308,72 @@ final class AppModel {
 
     private func setSyncStatus(_ status: SyncCoordinator.Status) {
         syncStatus = status
+    }
+
+    private func vaultRemoved(_ vaultID: UUID) async {
+        if await session?.vaultID() == vaultID {
+            vaultRemovedFromICloud = true
+        }
+    }
+
+    func keepVaultAndUploadAgain() async {
+        vaultRemovedFromICloud = false
+        guard let vaultID = await session?.vaultID() else { return }
+        await sync?.reupload(vaultID: vaultID)
+    }
+
+    func deleteVaultFromThisDevice() async {
+        vaultRemovedFromICloud = false
+        do {
+            try await session?.deleteLocalVault()
+            items = []
+            phase = .noVault
+        } catch {
+            phase = .failed(UserMessage.for(error))
+        }
+    }
+
+    func combineIntoOtherVault(password: String) async -> String? {
+        guard let otherVaultID else { return nil }
+        return await perform { session in
+            let result = try await session.combine(into: otherVaultID, password: password)
+            await self.sync?.deleteFromICloud(vaultID: result.removedVaultID)
+            self.otherVaultID = nil
+            await self.refreshItems()
+            await self.reindex()
+            await self.refreshBiometricStatus()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    private func refreshOtherVault() async {
+        otherVaultID = (try? await session?.otherVaultIDs())?.first
+    }
+
+    /// Push notification or scheduled refresh while in the background: briefly resume the
+    /// database (it's suspended in the background on iOS), sync, and suspend it again.
+    func backgroundRefresh() async {
+        guard let sync else { return }
+        #if os(iOS)
+        VaultDatabase.resume()
+        #endif
+        _ = await Self.run(timeout: .seconds(25)) {
+            try await sync.fetchChanges()
+            try await sync.sendChanges()
+        }
+        #if os(iOS)
+        if UIApplication.shared.applicationState != .active {
+            VaultDatabase.suspend()
+        }
+        #endif
+    }
+
+    func scheduleBackgroundRefresh() {
+        #if os(iOS)
+        let request = BGAppRefreshTaskRequest(identifier: Self.backgroundRefreshTaskID)
+        request.earliestBeginDate = .now.addingTimeInterval(15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+        #endif
     }
 
     private func uploadLocalChanges() async {
@@ -320,11 +398,13 @@ final class AppModel {
             break
         }
         await refreshBiometricStatus()
+        await refreshOtherVault()
     }
 
-    private static func fetch(_ sync: SyncCoordinator, timeout: Duration) async -> Bool {
+    /// Whether `operation` finished (without throwing) before the timeout.
+    private static func run(timeout: Duration, _ operation: @escaping @Sendable () async throws -> Void) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
-            group.addTask { (try? await sync.fetchChanges()) != nil }
+            group.addTask { (try? await operation()) != nil }
             group.addTask {
                 try? await Task.sleep(for: timeout)
                 return false

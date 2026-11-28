@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        @Bindable var model = model
         Group {
             if let recoveryKey = model.pendingRecoveryKey {
                 RecoveryKeyView(recoveryKey: recoveryKey) {
@@ -35,6 +36,13 @@ struct RootView: View {
                     )
                 }
             }
+        }
+        // No "later" option: iCloud reports the deletion once, so the choice has to be made now.
+        .alert("Your Vault Was Removed from iCloud", isPresented: $model.vaultRemovedFromICloud) {
+            Button("Keep and Upload Again") { Task { await model.keepVaultAndUploadAgain() } }
+            Button("Delete from This Device", role: .destructive) { Task { await model.deleteVaultFromThisDevice() } }
+        } message: {
+            Text("Another device or iCloud settings deleted this vault's data from iCloud. This device still has a full copy. Upload it again to keep syncing, or delete it here too. Deleting can't be undone unless you have a backup.")
         }
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 480)

@@ -418,6 +418,32 @@ public final class VaultDatabase: Sendable {
         }
     }
 
+    /// The vault's iCloud zone disappeared but this device keeps the vault: forget the server
+    /// metadata for it and queue everything to be uploaded again.
+    public func prepareReupload(vaultID: UUID, now: Date = Date()) throws {
+        try writer.write { db in
+            let id = vaultID.uuidString
+            try db.execute(sql: "UPDATE item SET ckSystemFields = NULL WHERE vaultID = ?", arguments: [id])
+            try db.execute(sql: "UPDATE vaultHeader SET ckSystemFields = NULL WHERE vaultID = ?", arguments: [id])
+            try db.execute(sql: "DELETE FROM itemConflict WHERE vaultID = ?", arguments: [id])
+            try Self.enqueue(db, vaultID: vaultID, kind: .header, recordID: vaultID, now: now)
+            for item in try ItemRow.filter(Column("vaultID") == id).fetchAll(db) {
+                try Self.enqueue(db, vaultID: vaultID, kind: .item, recordID: try item.toRecord().itemID, now: now)
+            }
+        }
+    }
+
+    /// Removes a vault and everything belonging to it from this device.
+    public func deleteVault(_ vaultID: UUID) throws {
+        try writer.write { db in
+            let id = vaultID.uuidString
+            for table in ["item", "itemConflict", "pendingChange", "vaultHeader"] {
+                try db.execute(sql: "DELETE FROM \(table) WHERE vaultID = ?", arguments: [id])
+            }
+            try db.execute(sql: "DELETE FROM localState WHERE key = 'pinnedVaultID' AND value = ?", arguments: [id])
+        }
+    }
+
     /// Queues every header and item (including tombstones) for upload, e.g. to a newly signed-in account.
     public func enqueueAllRecords(now: Date = Date()) throws {
         try writer.write { db in

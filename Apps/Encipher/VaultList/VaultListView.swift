@@ -12,6 +12,9 @@ struct VaultListView: View {
         @Bindable var model = model
         NavigationSplitView {
             List(selection: $selection) {
+                if model.otherVaultID != nil {
+                    OtherVaultNotice()
+                }
                 if model.undecryptableCount > 0 {
                     Label(
                         "\(model.undecryptableCount) item(s) couldn't be decrypted on this device",
