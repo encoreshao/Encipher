@@ -16,37 +16,37 @@ struct ImportView: View {
     @State private var isTrashed = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let summary {
-                    resultSection(summary)
-                } else if let preview {
-                    previewSection(preview)
-                } else {
-                    Section {
-                        Button("Choose CSV File…") { isPickingFile = true }
-                    } footer: {
-                        Text("Export a CSV file from Chrome, Edge, Safari or Apple Passwords, Firefox, Bitwarden or 1Password, then choose it here.")
-                    }
-                }
-                if let error {
-                    Text(error).foregroundStyle(.red)
+        Form {
+            if let summary {
+                resultSection(summary)
+            } else if let preview {
+                previewSection(preview)
+            } else {
+                Section {
+                    Button("Choose CSV File…") { isPickingFile = true }
+                } footer: {
+                    Text("Export a CSV file from Chrome, Edge, Safari or Apple Passwords, Firefox, Bitwarden or 1Password, then choose it here.")
                 }
             }
-            .formStyle(.grouped)
-            .navigationTitle("Import Passwords")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(summary == nil ? "Cancel" : "Done") { dismiss() }
-                }
-            }
-            .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
-                load(result)
+            if let error {
+                Text(error).foregroundStyle(.red)
             }
         }
-        #if os(macOS)
-        .frame(minWidth: 440, minHeight: 360)
+        .formStyle(.grouped)
+        .navigationTitle("Import Passwords")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
+        .toolbar {
+            if summary != nil {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
+            load(result)
+        }
     }
 
     private func previewSection(_ preview: PasswordImport) -> some View {

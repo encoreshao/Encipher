@@ -17,11 +17,21 @@ struct OtherVaultNotice: View {
         }
         .padding(.vertical, 4)
         .sheet(isPresented: $isCombining) {
-            ConfirmWithPasswordSheet(
-                title: "Combine Vaults",
-                explanation: "Enter the master password of the vault from iCloud. This device's items will be moved into it and this device's separate vault removed, here and in iCloud.",
-                actionLabel: "Combine"
-            ) { await model.combineIntoOtherVault(password: $0) }
+            NavigationStack {
+                ConfirmWithPasswordView(
+                    title: "Combine Vaults",
+                    explanation: "Enter the master password of the vault from iCloud. This device's items will be moved into it and this device's separate vault removed, here and in iCloud.",
+                    actionLabel: "Combine"
+                ) { await model.combineIntoOtherVault(password: $0) }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { isCombining = false }
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 420, minHeight: 280)
+            #endif
         }
     }
 }

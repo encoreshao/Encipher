@@ -65,9 +65,9 @@ struct EncipherApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView()
+            NavigationStack { SettingsView() }
                 .environment(model)
-                .frame(width: 440)
+                .frame(width: 480, height: 560)
         }
         #endif
     }

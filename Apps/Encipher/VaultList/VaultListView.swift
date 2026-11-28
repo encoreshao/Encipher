@@ -81,7 +81,7 @@ struct VaultListView: View {
         case .generator?:
             GeneratorView()
         case .settings?:
-            SettingsView()
+            NavigationStack { SettingsView() }
         case nil:
             placeholder
         }

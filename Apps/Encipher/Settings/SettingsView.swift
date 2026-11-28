@@ -3,27 +3,15 @@ import EncipherVault
 import SwiftUI
 
 struct SettingsView: View {
-    private enum CredentialAction: Identifiable {
-        case newRecoveryKey
-        case rotateVaultKey
-
-        var id: Self { self }
-    }
-
     static let showMenuBarExtraKey = "showMenuBarExtra"
 
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     #if os(macOS)
+    @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
     #endif
     @State private var error: String?
     @State private var isWorking = false
-    @State private var isChangingPassword = false
-    @State private var isImporting = false
-    @State private var isExportingBackup = false
-    @State private var isRestoringBackup = false
-    @State private var credentialAction: CredentialAction?
 
     private var isUnlocked: Bool { model.phase == .unlocked }
 
@@ -65,9 +53,21 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Change Master Password…") { isChangingPassword = true }
-                Button("Create New Recovery Key…") { credentialAction = .newRecoveryKey }
-                Button("Rotate Vault Key…") { credentialAction = .rotateVaultKey }
+                NavigationLink("Change Master Password") { ChangePasswordView() }
+                NavigationLink("Create New Recovery Key") {
+                    ConfirmWithPasswordView(
+                        title: "New Recovery Key",
+                        explanation: "Your current recovery key will stop working. Write down the new one when it appears.",
+                        actionLabel: "Create"
+                    ) { await model.regenerateRecoveryKey(password: $0) }
+                }
+                NavigationLink("Rotate Vault Key") {
+                    ConfirmWithPasswordView(
+                        title: "Rotate Vault Key",
+                        explanation: "Re-encrypts every item with a new key and issues a new recovery key. Your other devices will ask for the master password.",
+                        actionLabel: "Rotate"
+                    ) { await model.rotateVaultKey(password: $0) }
+                }
             } header: {
                 Text("Master Password & Recovery")
             } footer: {
@@ -97,7 +97,7 @@ struct SettingsView: View {
             #endif
 
             Section {
-                Button("Import Passwords…") { isImporting = true }
+                NavigationLink("Import Passwords") { ImportView() }
                     .disabled(!isUnlocked)
             } header: {
                 Text("Import")
@@ -106,8 +106,8 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Export Encrypted Backup…") { isExportingBackup = true }
-                Button("Restore from Backup…") { isRestoringBackup = true }
+                NavigationLink("Export Encrypted Backup") { ExportBackupView() }
+                NavigationLink("Restore from Backup") { RestoreBackupView() }
             } header: {
                 Text("Backup")
             } footer: {
@@ -136,38 +136,12 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Settings")
-        .sheet(isPresented: $isChangingPassword) {
-            ChangePasswordSheet().environment(model)
-        }
-        .sheet(isPresented: $isImporting) {
-            ImportView().environment(model)
-        }
-        .sheet(isPresented: $isExportingBackup) {
-            ExportBackupSheet().environment(model)
-        }
-        .sheet(isPresented: $isRestoringBackup) {
-            RestoreBackupSheet().environment(model)
-        }
-        .sheet(item: $credentialAction) { action in
-            switch action {
-            case .newRecoveryKey:
-                ConfirmWithPasswordSheet(
-                    title: "New Recovery Key",
-                    explanation: "Your current recovery key will stop working. Write down the new one when it appears.",
-                    actionLabel: "Create"
-                ) { await model.regenerateRecoveryKey(password: $0) }
-            case .rotateVaultKey:
-                ConfirmWithPasswordSheet(
-                    title: "Rotate Vault Key",
-                    explanation: "Re-encrypts every item with a new key and issues a new recovery key. Your other devices will ask for the master password.",
-                    actionLabel: "Rotate"
-                ) { await model.rotateVaultKey(password: $0) }
-            }
-        }
-        // A new recovery key is shown in the main window; get out of the way.
+        #if os(macOS)
+        // A new recovery key is shown in the main window; close the Settings window.
         .onChange(of: model.pendingRecoveryKey) { _, key in
             if key != nil { dismiss() }
         }
+        #endif
     }
 
     private func setBiometrics(_ enabled: Bool) async {
