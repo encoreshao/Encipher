@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var error: String?
     @State private var isWorking = false
     @State private var isChangingPassword = false
+    @State private var isImporting = false
     @State private var credentialAction: CredentialAction?
 
     private var isUnlocked: Bool { model.phase == .unlocked }
@@ -68,6 +69,15 @@ struct SettingsView: View {
             .disabled(!isUnlocked)
 
             Section {
+                Button("Import Passwords…") { isImporting = true }
+                    .disabled(!isUnlocked)
+            } header: {
+                Text("Import")
+            } footer: {
+                Text("Bring in logins from Chrome, Safari, Firefox, Bitwarden or 1Password.")
+            }
+
+            Section {
                 LabeledContent("Status", value: model.syncDescription)
             } header: {
                 Text("iCloud Sync")
@@ -83,6 +93,9 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .sheet(isPresented: $isChangingPassword) {
             ChangePasswordSheet().environment(model)
+        }
+        .sheet(isPresented: $isImporting) {
+            ImportView().environment(model)
         }
         .sheet(item: $credentialAction) { action in
             switch action {

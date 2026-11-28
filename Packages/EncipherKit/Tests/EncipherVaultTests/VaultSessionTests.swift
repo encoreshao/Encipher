@@ -141,6 +141,20 @@ private func login(_ title: String, username: String = "alice", password: String
         try await session.unlock(password: "another long one")
     }
 
+    @Test func importSkipsItemsAlreadyInVaultAndRepeatsInFile() async throws {
+        _ = try await session.createVault(password: password)
+        try await session.save(login("Bank", username: "alice", password: "pw1", url: "bank.example"))
+
+        let summary = try await session.importItems([
+            login("Bank (imported)", username: "alice", password: "pw1", url: "BANK.example"),
+            login("Mail", username: "bob", password: "pw2", url: "mail.example"),
+            login("Mail again", username: "bob", password: "pw2", url: "mail.example"),
+            VaultItem(title: "Note", content: .secureNote, notes: "hello"),
+        ])
+        #expect(summary == ImportSummary(imported: 2, duplicates: 2))
+        #expect(try await session.items().map(\.title) == ["Bank", "Mail", "Note"])
+    }
+
     @Test func regeneratingRecoveryKeyNeedsPasswordAndRevokesOldKey() async throws {
         let oldRecovery = try await session.createVault(password: password)
         await #expect(throws: CryptoError.authenticationFailed) {

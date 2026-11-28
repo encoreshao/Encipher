@@ -210,6 +210,15 @@ final class AppModel {
         }
     }
 
+    func importItems(_ items: [VaultItem]) async throws -> ImportSummary {
+        guard let session else { throw VaultSessionError.locked }
+        let summary = try await session.importItems(items)
+        await refreshItems()
+        await reindex()
+        await uploadLocalChanges()
+        return summary
+    }
+
     // MARK: Sync
 
     var syncDescription: String {

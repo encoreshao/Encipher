@@ -339,7 +339,8 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 - [ ] **Exit:** Safari + 3 popular native apps fill passwords and passkeys on iOS and macOS; extension peak memory measured and under budget.
 
 ### Phase 5: Import/Export & Hardening (Week 13)
-- [ ] Import: 1Password (`.1pux`/CSV), Bitwarden (JSON/CSV), Chrome/Safari CSV. Warn that the CSV is plaintext and offer to move it to Trash.
+- [x] CSV import: Chrome/Edge, Apple Passwords/Safari, Firefox, Bitwarden, 1Password, generic (columns matched by name); one-time codes, notes, favourites, folders/tags; duplicates skipped; plaintext warning + move to Trash.
+- [ ] Richer formats: 1Password `.1pux`, Bitwarden JSON (cards, identities, custom fields, passkeys).
 - [ ] Export: versioned encrypted backup format (documented, its own password + Argon2id); plaintext CSV only behind re-authentication.
 - [ ] Internal security review against this doc; plan an external audit before public 1.0 marketing claims.
 
