@@ -1,0 +1,87 @@
+import EncipherModels
+import EncipherUtilities
+import SwiftUI
+
+struct CopyRow: View {
+    let label: String
+    let value: String
+    var isSecret = false
+
+    @State private var isRevealed = false
+
+    var body: some View {
+        LabeledContent(label) {
+            HStack {
+                Text(isSecret && !isRevealed ? String(repeating: "•", count: 10) : value)
+                    .font(isSecret ? .body.monospaced() : .body)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if isSecret {
+                    Button {
+                        isRevealed.toggle()
+                    } label: {
+                        Image(systemName: isRevealed ? "eye.slash" : "eye")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(isRevealed ? "Hide" : "Reveal")
+                }
+                Button {
+                    Clipboard.copySecret(value)
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .buttonStyle(.borderless)
+                .help("Copy")
+            }
+        }
+    }
+}
+
+struct TOTPRow: View {
+    let config: TOTPConfig
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let code = (try? TOTP.code(for: config, at: context.date)) ?? "------"
+            let remaining = TOTP.secondsRemaining(for: config, at: context.date)
+            LabeledContent("One-Time Code") {
+                HStack {
+                    Text(Self.grouped(code))
+                        .font(.title3.monospacedDigit())
+                    CountdownRing(remaining: remaining, period: config.period)
+                    Button {
+                        Clipboard.copySecret(code)
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Copy")
+                }
+            }
+        }
+    }
+
+    static func grouped(_ code: String) -> String {
+        guard code.count == 6 else { return code }
+        return "\(code.prefix(3)) \(code.suffix(3))"
+    }
+}
+
+private struct CountdownRing: View {
+    let remaining: Int
+    let period: Int
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: 3)
+            Circle()
+                .trim(from: 0, to: Double(remaining) / Double(max(period, 1)))
+                .stroke(remaining <= 5 ? Color.red : Color.accentColor, lineWidth: 3)
+                .rotationEffect(.degrees(-90))
+            Text("\(remaining)")
+                .font(.caption2.monospacedDigit())
+        }
+        .frame(width: 26, height: 26)
+        .accessibilityLabel("\(remaining) seconds remaining")
+    }
+}

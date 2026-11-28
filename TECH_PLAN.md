@@ -258,26 +258,26 @@ If "share among" means sharing items with family or teammates, it needs public-k
 
 ```text
 Encipher/
-├── Encipher.xcodeproj               # multiplatform app + extension targets
-├── EncipherApp/
-│   ├── App/                         # entry, scenes, MenuBarExtra (macOS)
-│   ├── Features/
-│   │   ├── Onboarding/              # master password, recovery key (print sheet, never saved to disk)
-│   │   ├── Unlock/
-│   │   ├── VaultList/               # search, categories, favourites, Recently Deleted
+├── project.yml                      # XcodeGen spec → Encipher.xcodeproj (generated, not committed)
+├── Config/Base.xcconfig             # includes git-ignored Signing.local.xcconfig (DEVELOPMENT_TEAM)
+├── Apps/
+│   ├── Encipher/                    # app target (iOS + macOS)
+│   │   ├── Onboarding/              # create vault, recovery key
+│   │   ├── VaultList/               # search, list
 │   │   ├── ItemDetail/              # view/copy/edit, TOTP ring, password history
 │   │   ├── Generator/
-│   │   └── Settings/                # auto-lock, sync status, import/export, rotate key
-├── EncipherAutoFill/                # ASCredentialProviderExtension (iOS + macOS)
-├── Packages/EncipherKit/            # local SPM package
-│   ├── Sources/EncipherCrypto/      # KDF, AEAD, SE wrap, Keychain, RecoveryKey
-│   ├── Sources/EncipherModels/
-│   ├── Sources/EncipherStorage/     # GRDB repo, migrations, outbox
-│   ├── Sources/EncipherSync/        # CKSyncEngine delegate, conflict resolver
-│   ├── Sources/EncipherAutoFillCore/# DomainMatcher + PSL, identity store indexer
-│   ├── Sources/EncipherUtilities/   # TOTP, generator, clipboard
-│   └── Tests/                       # per-module tests
-└── EncipherUITests/
+│   │   └── Services/                # clipboard, lock triggers, credential identity indexer
+│   ├── EncipherAutoFill/            # ASCredentialProviderExtension (iOS + macOS)
+│   └── Shared/                      # compiled into both: unlock view, vault environment
+└── Packages/EncipherKit/            # local SPM package
+    ├── Sources/EncipherCrypto/      # KDF, AEAD, recovery key, vault keyring
+    ├── Sources/EncipherModels/      # items, encrypted record codec
+    ├── Sources/EncipherStorage/     # GRDB store, migrations, pending changes
+    ├── Sources/EncipherVault/       # VaultSession (unlock, CRUD, search, auto-lock, rotation)
+    ├── Sources/EncipherUtilities/   # TOTP, Base32, otpauth, generator
+    ├── Sources/EncipherAutoFillCore/# Public Suffix List, domain matcher
+    ├── Sources/EncipherSync/        # (Phase 3) CKSyncEngine delegate, conflict resolver
+    └── Tests/
 ```
 
 Splitting EncipherKit into modules keeps the extension binary small (it doesn't need `EncipherSync`).

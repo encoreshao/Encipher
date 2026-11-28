@@ -1,0 +1,4 @@
+// Put your team in Config/Signing.local.xcconfig (git-ignored):
+//   DEVELOPMENT_TEAM = ABCDE12345
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"

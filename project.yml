@@ -1,0 +1,85 @@
+name: Encipher
+
+options:
+  bundleIdPrefix: com.ekohe
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+packages:
+  EncipherKit:
+    path: Packages/EncipherKit
+
+targets:
+  Encipher:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Apps/Encipher
+      - path: Apps/Shared
+    dependencies:
+      - package: EncipherKit
+        product: EncipherVault
+      - package: EncipherKit
+        product: EncipherUtilities
+      - package: EncipherKit
+        product: EncipherAutoFillCore
+      - target: EncipherAutoFill
+    info:
+      path: Apps/Encipher/Info.plist
+      properties:
+        CFBundleDisplayName: Encipher
+        ITSAppUsesNonExemptEncryption: true
+        LSApplicationCategoryType: public.app-category.productivity
+        NSFaceIDUsageDescription: Unlock your vault with Face ID.
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_NAME: Encipher
+        PRODUCT_BUNDLE_IDENTIFIER: com.ekohe.encipher
+        CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Apps/Encipher/Encipher-iOS.entitlements
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/Encipher/Encipher-macOS.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+    scheme: {}
+
+  EncipherAutoFill:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Apps/EncipherAutoFill
+      - path: Apps/Shared
+    dependencies:
+      - package: EncipherKit
+        product: EncipherVault
+      - package: EncipherKit
+        product: EncipherAutoFillCore
+    info:
+      path: Apps/EncipherAutoFill/Info.plist
+      properties:
+        CFBundleDisplayName: Encipher
+        NSFaceIDUsageDescription: Unlock your vault with Face ID.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).CredentialProviderViewController
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+    settings:
+      base:
+        PRODUCT_NAME: EncipherAutoFill
+        PRODUCT_BUNDLE_IDENTIFIER: com.ekohe.encipher.autofill
+        CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Apps/EncipherAutoFill/EncipherAutoFill-iOS.entitlements
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/EncipherAutoFill/EncipherAutoFill-macOS.entitlements
+        ENABLE_HARDENED_RUNTIME: YES

@@ -1,0 +1,102 @@
+import EncipherModels
+import SwiftUI
+
+struct VaultListView: View {
+    @Environment(AppModel.self) private var model
+    @State private var selection: VaultItem.ID?
+    @State private var isAdding = false
+    @State private var isShowingGenerator = false
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationSplitView {
+            List(selection: $selection) {
+                if model.undecryptableCount > 0 {
+                    Label(
+                        "\(model.undecryptableCount) item(s) couldn't be decrypted on this device",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .foregroundStyle(.orange)
+                }
+                ForEach(model.items) { item in
+                    ItemRow(item: item).tag(item.id)
+                }
+            }
+            .navigationTitle("Encipher")
+            .searchable(text: $model.searchText)
+            .overlay {
+                if model.items.isEmpty {
+                    ContentUnavailableView(
+                        model.searchText.isEmpty ? "No Items" : "No Results",
+                        systemImage: "key"
+                    )
+                }
+            }
+            .toolbar {
+                ToolbarItem {
+                    Button { isAdding = true } label: { Label("New Item", systemImage: "plus") }
+                        .keyboardShortcut("n")
+                }
+                ToolbarItem {
+                    Button { isShowingGenerator = true } label: { Label("Password Generator", systemImage: "dice") }
+                }
+                ToolbarItem {
+                    Button { Task { await model.lock() } } label: { Label("Lock", systemImage: "lock") }
+                        .keyboardShortcut("l", modifiers: [.command, .shift])
+                }
+            }
+        } detail: {
+            if let selection, let item = model.items.first(where: { $0.id == selection }) {
+                ItemDetailView(item: item)
+            } else {
+                ContentUnavailableView("Select an Item", systemImage: "lock.rectangle.stack")
+            }
+        }
+        .sheet(isPresented: $isAdding) {
+            ItemEditView(item: nil)
+        }
+        .sheet(isPresented: $isShowingGenerator) {
+            NavigationStack { GeneratorView() }
+        }
+        .onChange(of: selection) { model.recordActivity() }
+    }
+}
+
+private struct ItemRow: View {
+    let item: VaultItem
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading) {
+                Text(item.title)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+    }
+
+    private var subtitle: String? {
+        switch item.content {
+        case .login(let login): login.username.isEmpty ? nil : login.username
+        case .passkey(let passkey): passkey.username
+        case .card(let card): card.cardholderName
+        case .identity(let identity): identity.email.isEmpty ? nil : identity.email
+        case .secureNote: nil
+        }
+    }
+
+    private var symbol: String {
+        switch item.content {
+        case .login: "key"
+        case .passkey: "person.badge.key"
+        case .card: "creditcard"
+        case .identity: "person.text.rectangle"
+        case .secureNote: "note.text"
+        }
+    }
+}
