@@ -40,6 +40,8 @@ final class AutoFillModel {
     private(set) var passkeys: [VaultItem] = []
     private(set) var siteName = ""
     private(set) var biometricStatus: BiometricStatus = .unavailable
+    /// The site already has a passkey for this account in the vault; saving replaces it.
+    private(set) var registrationReplacesExisting = false
     var searchText = ""
 
     @ObservationIgnored var onPassword: (_ username: String, _ password: String) -> Void = { _, _ in }
@@ -151,6 +153,10 @@ final class AutoFillModel {
             phase = .choosingPasskey
 
         case .passkeyRegistration(let registration):
+            registrationReplacesExisting = items.contains { item in
+                guard case .passkey(let passkey) = item.content else { return false }
+                return passkey.relyingPartyID == registration.relyingPartyID && passkey.userHandle == registration.userHandle
+            }
             phase = .confirmingPasskey(registration)
         }
     }

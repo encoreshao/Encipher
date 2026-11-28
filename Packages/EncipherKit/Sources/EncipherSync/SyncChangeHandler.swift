@@ -9,8 +9,10 @@ public struct SyncChangeHandler: Sendable {
     public enum ConflictOutcome: Equatable, Sendable {
         /// Nothing left to send for this record.
         case settled
-        /// Parked until the vault is unlocked and the two versions can be merged.
+        /// Parked until the vault is unlocked and the two versions can be verified and merged.
         case awaitingMerge
+        /// The server holds an older version; send ours again on top of its change tag.
+        case resend
     }
 
     let database: VaultDatabase
@@ -21,22 +23,19 @@ public struct SyncChangeHandler: Sendable {
 
     // MARK: Fetch
 
-    /// Applies records fetched from the server. Returns whether anything changed locally.
+    /// Takes in records fetched from the server. Items are never applied directly: they wait
+    /// in the inbox until the vault is unlocked and they can be decrypted, authenticated and
+    /// checked against the local revision. Returns whether anything was received.
     @discardableResult
     public func applyFetched(_ records: [CKRecord]) throws -> Bool {
         var changed = false
         for record in records {
             if try isEcho(record) { continue }
             if let header = SyncRecordMapper.header(from: record) {
-                try applyServerHeader(header, record: record)
-                changed = true
+                if try applyServerHeader(header, record: record) != .resend { changed = true }
             } else if let item = SyncRecordMapper.item(from: record) {
-                switch try database.applyRemoteItem(item) {
-                case .applied:
-                    changed = true
-                case .conflict:
-                    try database.saveConflict(serverVersion: item)
-                }
+                try database.saveConflict(serverVersion: item)
+                changed = true
             }
         }
         return changed
@@ -89,8 +88,7 @@ public struct SyncChangeHandler: Sendable {
     /// The server rejected an upload because another device changed the record first.
     public func serverRecordChanged(_ serverRecord: CKRecord) throws -> ConflictOutcome {
         if let header = SyncRecordMapper.header(from: serverRecord) {
-            try applyServerHeader(header, record: serverRecord)
-            return .settled
+            return try applyServerHeader(header, record: serverRecord)
         }
         guard let server = SyncRecordMapper.item(from: serverRecord) else { return .settled }
         if let local = try database.item(itemID: server.itemID),
@@ -144,10 +142,28 @@ public struct SyncChangeHandler: Sendable {
         return SyncRecordMapper.changeTag(of: localFields) == serverTag
     }
 
-    /// Header conflicts: the server wins. If the vault key was rotated elsewhere, the session
-    /// notices on reload and asks for the password.
-    private func applyServerHeader(_ header: VaultHeader, record: CKRecord) throws {
-        try database.discardPendingChanges(kind: .header, recordID: header.vaultID)
-        try database.applyRemoteHeader(header, ckSystemFields: SyncRecordMapper.systemFields(of: record))
+    /// Headers never go backwards: an older one (stale, or replayed by the server) is refused
+    /// and ours is sent again. A newer one, or a concurrent change at the same revision, is
+    /// taken; the session verifies it with the vault key at the next unlock and falls back to
+    /// the previous header if it doesn't check out.
+    private func applyServerHeader(_ remote: VaultHeader, record: CKRecord) throws -> ConflictOutcome {
+        let systemFields = SyncRecordMapper.systemFields(of: record)
+        if let local = try database.header(vaultID: remote.vaultID) {
+            if local.isNewer(than: remote) {
+                try database.updateHeaderSystemFields(vaultID: remote.vaultID, ckSystemFields: systemFields)
+                if try database.pendingChange(kind: .header, recordID: remote.vaultID) == nil {
+                    try database.saveHeader(local)
+                }
+                return .resend
+            }
+            if local == remote {
+                try database.updateHeaderSystemFields(vaultID: remote.vaultID, ckSystemFields: systemFields)
+                try database.discardPendingChanges(kind: .header, recordID: remote.vaultID)
+                return .settled
+            }
+        }
+        try database.discardPendingChanges(kind: .header, recordID: remote.vaultID)
+        try database.applyRemoteHeader(remote, ckSystemFields: systemFields)
+        return .settled
     }
 }

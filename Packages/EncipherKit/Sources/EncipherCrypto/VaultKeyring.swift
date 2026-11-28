@@ -8,12 +8,27 @@ public struct VaultHeader: Codable, Equatable, Sendable {
     public let vaultID: UUID
     public let formatVersion: Int
     public let keyVersion: Int
+    /// Increases with every change (password, recovery key, rotation). Lets devices refuse
+    /// an older header replayed by the sync server.
+    public let revision: Int
     public let kdf: KDFParams
     public let passwordWrappedVK: Data
     public let recoveryWrappedVK: Data
-    /// HMAC of a fixed label under the vault key. Lets a holder of the key confirm it
-    /// belongs to this header without needing the password or recovery key.
+    /// HMAC under the vault key over every other field. Proves the header was produced by
+    /// someone holding the vault key and that no field was swapped or replayed from another header.
     public let vaultKeyCheck: Data
+
+    /// Structural sanity for headers arriving from storage or the network.
+    public var isWellFormed: Bool {
+        let range = 1...Int(UInt32.max)
+        return range.contains(formatVersion) && range.contains(keyVersion) && range.contains(revision)
+            && kdf.salt.count == KDFParams.saltLength && vaultKeyCheck.count == 32
+    }
+
+    /// Ordering used to reject rollbacks: key rotations first, then other changes.
+    public func isNewer(than other: VaultHeader) -> Bool {
+        (keyVersion, revision) > (other.keyVersion, other.revision)
+    }
 }
 
 public struct NewVault: Sendable {
@@ -32,18 +47,10 @@ public enum VaultKeyring {
         let vaultKey = SymmetricKey(size: .bits256)
         let recoveryKey = try RecoveryKey.generate()
         let params = try kdfParams ?? KDFParams.generateDefault()
-        let keyVersion = 1
-        let format = VaultHeader.currentFormatVersion
-
-        let mek = try PasswordKDF.deriveKey(password: password, params: params, policy: policy)
-        let header = VaultHeader(
-            vaultID: vaultID,
-            formatVersion: format,
-            keyVersion: keyVersion,
-            kdf: params,
-            passwordWrappedVK: try wrap(vaultKey, with: mek, aad: .passwordWrap(vaultID: vaultID, keyVersion: keyVersion, formatVersion: format)),
-            recoveryWrappedVK: try wrap(vaultKey, with: recoveryKey.wrappingKey(vaultID: vaultID), aad: .recoveryWrap(vaultID: vaultID, keyVersion: keyVersion, formatVersion: format)),
-            vaultKeyCheck: keyCheck(vaultKey, vaultID: vaultID, keyVersion: keyVersion)
+        let header = try makeHeader(
+            vaultID: vaultID, keyVersion: 1, revision: 1, kdf: params,
+            password: .wrap(with: PasswordKDF.deriveKey(password: password, params: params, policy: policy)),
+            recovery: .wrap(with: recoveryKey), vaultKey: vaultKey
         )
         return NewVault(header: header, vaultKey: vaultKey, recoveryKey: recoveryKey)
     }
@@ -55,14 +62,18 @@ public enum VaultKeyring {
     ) throws -> SymmetricKey {
         try checkFormat(header)
         let mek = try PasswordKDF.deriveKey(password: password, params: header.kdf, policy: policy)
-        let vaultKey = try unwrap(header.passwordWrappedVK, with: mek, aad: passwordAAD(header))
+        let vaultKey = try unwrap(header.passwordWrappedVK, with: mek, aad: passwordAAD(header.vaultID, header.keyVersion, header.kdf))
         try verify(vaultKey, against: header)
         return vaultKey
     }
 
     public static func unlock(_ header: VaultHeader, recoveryKey: RecoveryKey) throws -> SymmetricKey {
         try checkFormat(header)
-        let vaultKey = try unwrap(header.recoveryWrappedVK, with: recoveryKey.wrappingKey(vaultID: header.vaultID), aad: recoveryAAD(header))
+        let vaultKey = try unwrap(
+            header.recoveryWrappedVK,
+            with: recoveryKey.wrappingKey(vaultID: header.vaultID),
+            aad: recoveryAAD(header.vaultID, header.keyVersion)
+        )
         try verify(vaultKey, against: header)
         return vaultKey
     }
@@ -79,18 +90,14 @@ public enum VaultKeyring {
         try checkFormat(header)
         try verify(vaultKey, against: header)
         let params = try newKDFParams ?? KDFParams.generateDefault()
-        let mek = try PasswordKDF.deriveKey(password: newPassword, params: params, policy: policy)
-        return VaultHeader(
-            vaultID: header.vaultID,
-            formatVersion: header.formatVersion,
-            keyVersion: header.keyVersion,
-            kdf: params,
-            passwordWrappedVK: try wrap(vaultKey, with: mek, aad: passwordAAD(header)),
-            recoveryWrappedVK: header.recoveryWrappedVK,
-            vaultKeyCheck: header.vaultKeyCheck
+        return try makeHeader(
+            vaultID: header.vaultID, keyVersion: header.keyVersion, revision: header.revision + 1, kdf: params,
+            password: .wrap(with: PasswordKDF.deriveKey(password: newPassword, params: params, policy: policy)),
+            recovery: .keep(header.recoveryWrappedVK), vaultKey: vaultKey
         )
     }
 
+    /// Issues a new recovery key; the old one stops working. The password wrap is kept as is.
     public static func regenerateRecoveryKey(
         _ header: VaultHeader,
         vaultKey: SymmetricKey
@@ -98,14 +105,10 @@ public enum VaultKeyring {
         try checkFormat(header)
         try verify(vaultKey, against: header)
         let recoveryKey = try RecoveryKey.generate()
-        let updated = VaultHeader(
-            vaultID: header.vaultID,
-            formatVersion: header.formatVersion,
-            keyVersion: header.keyVersion,
-            kdf: header.kdf,
-            passwordWrappedVK: header.passwordWrappedVK,
-            recoveryWrappedVK: try wrap(vaultKey, with: recoveryKey.wrappingKey(vaultID: header.vaultID), aad: recoveryAAD(header)),
-            vaultKeyCheck: header.vaultKeyCheck
+        let updated = try makeHeader(
+            vaultID: header.vaultID, keyVersion: header.keyVersion, revision: header.revision + 1, kdf: header.kdf,
+            password: .keep(header.passwordWrappedVK),
+            recovery: .wrap(with: recoveryKey), vaultKey: vaultKey
         )
         return (updated, recoveryKey)
     }
@@ -126,54 +129,92 @@ public enum VaultKeyring {
         let vaultKey = SymmetricKey(size: .bits256)
         let recoveryKey = try RecoveryKey.generate()
         let params = try newKDFParams ?? KDFParams.generateDefault()
-        let keyVersion = header.keyVersion + 1
-        let format = header.formatVersion
-        let mek = try PasswordKDF.deriveKey(password: password, params: params, policy: policy)
-        let rotated = VaultHeader(
-            vaultID: header.vaultID,
-            formatVersion: format,
-            keyVersion: keyVersion,
-            kdf: params,
-            passwordWrappedVK: try wrap(vaultKey, with: mek, aad: .passwordWrap(vaultID: header.vaultID, keyVersion: keyVersion, formatVersion: format)),
-            recoveryWrappedVK: try wrap(vaultKey, with: recoveryKey.wrappingKey(vaultID: header.vaultID), aad: .recoveryWrap(vaultID: header.vaultID, keyVersion: keyVersion, formatVersion: format)),
-            vaultKeyCheck: keyCheck(vaultKey, vaultID: header.vaultID, keyVersion: keyVersion)
+        let rotated = try makeHeader(
+            vaultID: header.vaultID, keyVersion: header.keyVersion + 1, revision: header.revision + 1, kdf: params,
+            password: .wrap(with: PasswordKDF.deriveKey(password: password, params: params, policy: policy)),
+            recovery: .wrap(with: recoveryKey), vaultKey: vaultKey
         )
         return NewVault(header: rotated, vaultKey: vaultKey, recoveryKey: recoveryKey)
     }
 
-    /// Confirms a key obtained another way (e.g. biometric unwrap) belongs to this header.
+    /// Confirms a key obtained another way (e.g. biometric unwrap) belongs to this header,
+    /// and that the header itself is authentic.
     public static func verifyVaultKey(_ vaultKey: SymmetricKey, against header: VaultHeader) throws {
         try checkFormat(header)
         try verify(vaultKey, against: header)
+    }
+
+    // MARK: Private
+
+    private enum Wrap<Key> {
+        case wrap(with: Key)
+        case keep(Data)
+    }
+
+    private static func makeHeader(
+        vaultID: UUID,
+        keyVersion: Int,
+        revision: Int,
+        kdf: KDFParams,
+        password: Wrap<SymmetricKey>,
+        recovery: Wrap<RecoveryKey>,
+        vaultKey: SymmetricKey
+    ) throws -> VaultHeader {
+        let format = VaultHeader.currentFormatVersion
+        let passwordWrap = switch password {
+        case .wrap(let key): try wrap(vaultKey, with: key, aad: passwordAAD(vaultID, keyVersion, kdf))
+        case .keep(let wrapped): wrapped
+        }
+        let recoveryWrap = switch recovery {
+        case .wrap(let key): try wrap(vaultKey, with: key.wrappingKey(vaultID: vaultID), aad: recoveryAAD(vaultID, keyVersion))
+        case .keep(let wrapped): wrapped
+        }
+        let unsigned = VaultHeader(
+            vaultID: vaultID, formatVersion: format, keyVersion: keyVersion, revision: revision, kdf: kdf,
+            passwordWrappedVK: passwordWrap, recoveryWrappedVK: recoveryWrap, vaultKeyCheck: Data()
+        )
+        return VaultHeader(
+            vaultID: vaultID, formatVersion: format, keyVersion: keyVersion, revision: revision, kdf: kdf,
+            passwordWrappedVK: passwordWrap, recoveryWrappedVK: recoveryWrap,
+            vaultKeyCheck: Data(HMAC<SHA256>.authenticationCode(for: authenticatedBytes(unsigned), using: vaultKey))
+        )
     }
 
     private static func checkFormat(_ header: VaultHeader) throws {
         guard header.formatVersion == VaultHeader.currentFormatVersion else {
             throw CryptoError.unsupportedFormatVersion(header.formatVersion)
         }
+        guard header.isWellFormed else { throw CryptoError.authenticationFailed }
     }
 
     private static func verify(_ vaultKey: SymmetricKey, against header: VaultHeader) throws {
-        let label = keyCheckLabel(vaultID: header.vaultID, keyVersion: header.keyVersion)
-        guard HMAC<SHA256>.isValidAuthenticationCode(header.vaultKeyCheck, authenticating: label, using: vaultKey) else {
+        guard HMAC<SHA256>.isValidAuthenticationCode(header.vaultKeyCheck, authenticating: authenticatedBytes(header), using: vaultKey) else {
             throw CryptoError.authenticationFailed
         }
     }
 
-    private static func keyCheck(_ vaultKey: SymmetricKey, vaultID: UUID, keyVersion: Int) -> Data {
-        Data(HMAC<SHA256>.authenticationCode(for: keyCheckLabel(vaultID: vaultID, keyVersion: keyVersion), using: vaultKey))
+    /// Every header field except the check itself, length-prefixed where variable.
+    private static func authenticatedBytes(_ header: VaultHeader) -> Data {
+        var data = Data("encipher.header.v1".utf8)
+        data.append(0)
+        data.append(contentsOf: header.vaultID.bytes)
+        data.append(contentsOf: UInt32(clamping: header.formatVersion).bigEndianBytes)
+        data.append(contentsOf: UInt32(clamping: header.keyVersion).bigEndianBytes)
+        data.append(contentsOf: UInt32(clamping: header.revision).bigEndianBytes)
+        data.append(header.kdf.encodedForAssociatedData)
+        for blob in [header.passwordWrappedVK, header.recoveryWrappedVK] {
+            data.append(contentsOf: UInt32(clamping: blob.count).bigEndianBytes)
+            data.append(blob)
+        }
+        return data
     }
 
-    private static func keyCheckLabel(vaultID: UUID, keyVersion: Int) -> Data {
-        Data("encipher.vk-check".utf8) + Data(vaultID.bytes) + Data(UInt32(keyVersion).bigEndianBytes)
+    private static func passwordAAD(_ vaultID: UUID, _ keyVersion: Int, _ kdf: KDFParams) -> AssociatedData {
+        .passwordWrap(vaultID: vaultID, keyVersion: keyVersion, formatVersion: VaultHeader.currentFormatVersion, kdf: kdf)
     }
 
-    private static func passwordAAD(_ header: VaultHeader) -> AssociatedData {
-        .passwordWrap(vaultID: header.vaultID, keyVersion: header.keyVersion, formatVersion: header.formatVersion)
-    }
-
-    private static func recoveryAAD(_ header: VaultHeader) -> AssociatedData {
-        .recoveryWrap(vaultID: header.vaultID, keyVersion: header.keyVersion, formatVersion: header.formatVersion)
+    private static func recoveryAAD(_ vaultID: UUID, _ keyVersion: Int) -> AssociatedData {
+        .recoveryWrap(vaultID: vaultID, keyVersion: keyVersion, formatVersion: VaultHeader.currentFormatVersion)
     }
 
     private static func wrap(_ key: SymmetricKey, with wrappingKey: SymmetricKey, aad: AssociatedData) throws -> Data {

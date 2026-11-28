@@ -64,6 +64,7 @@ The plaintext is JSON: `{ "items": [ … ] }`. Each item:
 | `customFields` | array of `{label, value, isConcealed}` |
 | `passwordHistory` | array of `{password, retiredAt}` |
 | `createdAt`, `modifiedAt`, `retiredAt` | integer milliseconds since 1970 UTC |
+| `revision` | integer, increases with every saved change |
 
 `content` has a single key naming the item type, holding its fields under `_0`:
 

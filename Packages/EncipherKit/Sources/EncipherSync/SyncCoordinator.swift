@@ -84,7 +84,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
                     await onRemoteChange()
                 }
             } catch {
-                Self.logger.error("Applying fetched changes failed: \(error.localizedDescription, privacy: .public)")
+                Self.logger.error("Applying fetched changes failed: \(error.localizedDescription, privacy: .private)")
             }
 
         case .sentRecordZoneChanges(let sent):
@@ -152,8 +152,10 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
                 guard let serverRecord = failure.error.serverRecord,
                       let outcome = try? handler.serverRecordChanged(serverRecord)
                 else { continue }
-                // A header takes the server version now; an item is parked and merged at next unlock.
-                if outcome == .settled { remoteChanged = true }
+                switch outcome {
+                case .settled, .awaitingMerge: remoteChanged = true
+                case .resend: retryRecords.append(.saveRecord(recordID))
+                }
             case .zoneNotFound:
                 newZones.append(.saveZone(CKRecordZone(zoneID: recordID.zoneID)))
                 retryRecords.append(.saveRecord(recordID))
@@ -164,7 +166,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
                  .notAuthenticated, .operationCancelled, .requestRateLimited:
                 break // The engine retries these itself.
             default:
-                Self.logger.error("Upload failed: \(failure.error.localizedDescription, privacy: .public)")
+                Self.logger.error("Upload failed: CKError \(failure.error.code.rawValue, privacy: .public): \(failure.error.localizedDescription, privacy: .private)")
                 await onStatus(.failed(failure.error.localizedDescription))
             }
         }

@@ -117,6 +117,13 @@ struct SettingsView: View {
 
             Section {
                 LabeledContent("Status", value: model.syncDescription)
+                if model.unverifiedRemoteChangeCount > 0 {
+                    Label(
+                        "\(model.unverifiedRemoteChangeCount) change(s) from iCloud couldn't be verified and were not applied.",
+                        systemImage: "exclamationmark.shield"
+                    )
+                    .foregroundStyle(.orange)
+                }
             } header: {
                 Text("iCloud Sync")
             } footer: {

@@ -343,7 +343,8 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 - [ ] Richer formats: 1Password `.1pux`, Bitwarden JSON (cards, identities, custom fields, passkeys).
 - [x] Encrypted backup export/restore: versioned, documented format (docs/BACKUP_FORMAT.md) with its own password + Argon2id, envelope bound as AAD; export requires the master password; restore never overwrites; independent reference decryptor (docs/decrypt_backup.py) verified against real backups.
 - [ ] Plaintext CSV export (only if users ask; behind master-password re-authentication).
-- [ ] Internal security review against this doc; plan an external audit before public 1.0 marketing claims.
+- [x] Internal security review (independent reviewer, 2026-11-28) — see §11.
+- [ ] External audit before public 1.0 marketing claims.
 
 ### Phase 6: Release (Week 14)
 - [ ] Export compliance: `ITSAppUsesNonExemptEncryption = YES`; uses standard algorithms → expected to qualify for the mass-market exemption — confirm in App Store Connect's questionnaire and with counsel (France distribution may need documentation).
@@ -398,3 +399,32 @@ Timeline assumes one experienced iOS/macOS engineer. The original 10 weeks did n
 21. "100% coverage" replaced with known-answer vectors + fail-closed tests, which say more about crypto correctness.
 22. Timeline 10 → 14 weeks to cover passkeys, sync edge cases, and security review.
 23. Export-compliance line softened: `YES` is correct, but the exemption is to be confirmed, not assumed.
+
+---
+
+## 11. Security Review (2026-11-28)
+
+Independent review against an untrusted-iCloud threat model. All findings below were confirmed in code; fixes are covered by tests (`MaliciousServerTests` reproduces each sync attack through real CloudKit record mapping).
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| Synced header could be replaced by an older one (rollback of password change / recovery key / rotation) | High | Header `revision`; `vaultKeyCheck` is an HMAC over every header field; older headers refused and ours re-sent; newer unverified headers kept with the previous trusted header as fallback, verified at unlock/reload; old password refused after a genuine change elsewhere |
+| Server-supplied version numbers converted with `UInt32(_:)` could crash every unlock | High | Range validation on all records from the server; non-trapping conversions in AAD |
+| Unauthenticated tombstones, item replay, one forged record blocking key rotation | High | Item `revision`; tombstones are AEAD-sealed `{revision, deletedAt}`; deleted flag bound in AAD; fetched items wait in an inbox and are applied only after verification (newer accepted, older refused and ours re-uploaded, concurrent edits merged); unverifiable changes stay quarantined and are reported in Settings |
+| `startsWith` URL match fooled by `https://bank.com.evil.com` | Medium | Same scheme/host/port plus path boundary; https logins never offered on http |
+| Decoy vault injected through sync | Medium | Device pins its vault ID on create/first unlock |
+| KDF settings not bound into the password wrap | Medium | Bound in password-wrap AAD and in the header HMAC |
+| macOS clipboard outliving the session | Medium | Cleared (if still ours) on lock and on quit |
+| Unbounded import/backup file sizes | Low | 20 MB CSV / 50 MB backup limits, checked before reading |
+| Silent passkey replacement | Low | Confirmation says "Replace Passkey" |
+| Error descriptions logged as public | Low | Logged private; only CloudKit error codes public |
+| Tombstones never pruned | Low | Pruned after 90 days on open; re-sealed on key rotation |
+
+Also added: Apple privacy manifests (UserDefaults CA92.1, system boot time 35F9.1) and an iOS app-switcher cover.
+
+**Accepted / open:**
+- A malicious server can always deny service (delete records, withhold changes); integrity and confidentiality are the goals, not availability.
+- macOS Universal Clipboard can still carry a copied secret to nearby devices for up to 30 s (no `localOnly` on macOS).
+- Swift `String`/`SymmetricKey` copies of secrets can't be reliably zeroed (§2.4).
+- An unpinned fresh install offered "Create Vault" while iCloud is unreachable can still create a second vault; it warns, but an explicit "another vault found" flow is pending.
+- macOS doesn't lock on app deactivation (idle timer, sleep and screen lock only).

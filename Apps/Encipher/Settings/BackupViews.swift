@@ -175,10 +175,13 @@ struct RestoreBackupSheet: View {
             let url = try result.get()
             let hasAccess = url.startAccessingSecurityScopedResource()
             defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+            if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > VaultBackup.maximumFileSize {
+                throw VaultBackupError.tooLarge
+            }
             data = try Data(contentsOf: url)
             fileName = url.lastPathComponent
         } catch {
-            self.error = error.localizedDescription
+            self.error = UserMessage.for(error)
         }
     }
 

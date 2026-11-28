@@ -118,6 +118,9 @@ private func login(_ item: VaultItem) -> Login? {
             try importing("first,last\nA,B\n")
         }
         #expect(throws: PasswordImportError.empty) { try importing("") }
+        #expect(throws: PasswordImportError.tooLarge) {
+            try PasswordImporter.importCSV(Data(count: PasswordImporter.maximumFileSize + 1))
+        }
         #expect(throws: PasswordImportError.notText) {
             try PasswordImporter.importCSV(Data([0xFF, 0xFE, 0xFD]))
         }

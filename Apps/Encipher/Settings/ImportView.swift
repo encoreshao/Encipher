@@ -99,10 +99,14 @@ struct ImportView: View {
             let url = try result.get()
             let hasAccess = url.startAccessingSecurityScopedResource()
             defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+            if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > PasswordImporter.maximumFileSize {
+                throw PasswordImportError.tooLarge
+            }
             preview = try PasswordImporter.importCSV(Data(contentsOf: url))
             fileURL = url
         } catch let failure as PasswordImportError {
             error = switch failure {
+            case .tooLarge: "That file is too large to be a password export."
             case .notText: "That file isn't a text CSV file."
             case .empty: "That file is empty."
             case .unrecognizedColumns: "Encipher couldn't find password or note columns in that file."

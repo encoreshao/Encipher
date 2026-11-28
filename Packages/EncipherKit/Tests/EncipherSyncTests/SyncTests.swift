@@ -224,3 +224,145 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
         #expect(try Set(deviceA.pendingChanges().map(\.kind)) == [.header, .item])
     }
 }
+
+/// Attacks by a sync server that can replay, forge or inject records.
+@Suite struct MaliciousServerTests {
+    let deviceA: VaultDatabase
+    let deviceB: VaultDatabase
+    let sessionA: VaultSession
+    let sessionB: VaultSession
+
+    init() throws {
+        deviceA = try VaultDatabase.inMemory()
+        deviceB = try VaultDatabase.inMemory()
+        sessionA = makeSession(deviceA)
+        sessionB = makeSession(deviceB)
+    }
+
+    private func deliver(_ records: [CKRecord], to db: VaultDatabase) throws {
+        try SyncChangeHandler(database: db).applyFetched(records)
+    }
+
+    private func upload(from db: VaultDatabase) throws -> [CKRecord] {
+        let records = try outgoingRecords(from: db)
+        try db.removePendingChanges(db.pendingChanges())
+        return records
+    }
+
+    private func itemRecord(_ records: [CKRecord], _ id: UUID) throws -> CKRecord {
+        try #require(records.first { SyncRecordMapper.item(from: $0)?.itemID == id })
+    }
+
+    private func vaultOnBothDevices() async throws {
+        _ = try await sessionA.createVault(password: password)
+        try deliver(upload(from: deviceA), to: deviceB)
+        try await sessionB.unlock(password: password)
+    }
+
+    @Test func replayedOlderHeaderIsRefusedAndOursResent() async throws {
+        _ = try await sessionA.createVault(password: password)
+        let original = try upload(from: deviceA)
+        try await sessionA.changePassword(current: password, new: "changed password")
+        _ = try upload(from: deviceA)
+
+        try deliver(original, to: deviceA)
+        #expect(try deviceA.headers().first?.revision == 2)
+        #expect(try deviceA.pendingChanges().contains { $0.kind == .header })
+        await sessionA.lock()
+        await #expect(throws: CryptoError.authenticationFailed) { try await sessionA.unlock(password: password) }
+        try await sessionA.unlock(password: "changed password")
+    }
+
+    @Test func forgedHeaderFallsBackToTrustedOne() async throws {
+        try await vaultOnBothDevices()
+        await sessionB.lock()
+        let genuine = try #require(try deviceA.headers().first)
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(genuine)) as? [String: Any])
+        json["revision"] = 50
+        let forged = try JSONDecoder().decode(VaultHeader.self, from: JSONSerialization.data(withJSONObject: json))
+
+        try deliver([SyncRecordMapper.record(for: forged, systemFields: nil)], to: deviceB)
+        #expect(try deviceB.headers().first?.revision == 50)
+        try await sessionB.unlock(password: password)
+        #expect(try deviceB.headers().first == genuine)
+    }
+
+    @Test func oldPasswordIsRefusedAfterGenuineChangeElsewhere() async throws {
+        try await vaultOnBothDevices()
+        await sessionB.lock()
+        try await sessionA.changePassword(current: password, new: "changed on A")
+        try deliver(upload(from: deviceA), to: deviceB)
+
+        await #expect(throws: VaultSessionError.passwordChangedOnAnotherDevice) {
+            try await sessionB.unlock(password: password)
+        }
+        try await sessionB.unlock(password: "changed on A")
+    }
+
+    @Test func malformedVersionsFromServerAreDropped() throws {
+        let item = SyncRecordMapper.record(for: EncryptedItemRecord(
+            itemID: UUID(), vaultID: UUID(), keyVersion: 1, formatVersion: 1, payload: Data([1]), isDeleted: false))
+        item["keyVersion"] = -1 as NSNumber
+        #expect(SyncRecordMapper.item(from: item) == nil)
+        item["keyVersion"] = (Int(UInt32.max) + 1) as NSNumber
+        #expect(SyncRecordMapper.item(from: item) == nil)
+    }
+
+    @Test func forgedDeletionIsQuarantinedNotApplied() async throws {
+        try await vaultOnBothDevices()
+        let bank = try await sessionA.save(login("Bank", password: "pw"))
+        try deliver(upload(from: deviceA), to: deviceB)
+        try await sessionB.reload()
+
+        let vaultID = try deviceA.headers()[0].vaultID
+        let forged = EncryptedItemRecord(itemID: bank.id, vaultID: vaultID, keyVersion: 1, formatVersion: 1,
+                                         payload: Data(), isDeleted: true)
+        try deliver([SyncRecordMapper.record(for: forged)], to: deviceB)
+        try await sessionB.reload()
+
+        #expect(try await sessionB.items().map(\.id) == [bank.id])
+        #expect(try await sessionB.unverifiedRemoteChangeCount() == 1)
+        #expect(try await sessionB.undecryptableItemIDs().isEmpty)
+    }
+
+    @Test func replayedOlderItemVersionIsRefusedAndNewerReuploaded() async throws {
+        try await vaultOnBothDevices()
+        var bank = try await sessionA.save(login("Bank", password: "old-password"))
+        let oldVersion = try itemRecord(upload(from: deviceA), bank.id)
+        bank.content = .login(Login(username: "alice", password: "new-password", urls: ["example.com"]))
+        try await sessionA.save(bank)
+        try deliver(upload(from: deviceA), to: deviceB)
+        try await sessionB.reload()
+
+        try deliver([oldVersion], to: deviceB)
+        try await sessionB.reload()
+
+        guard case .login(let current) = try await sessionB.item(id: bank.id).content else { Issue.record("not a login"); return }
+        #expect(current.password == "new-password")
+        #expect(try deviceB.pendingChanges().contains { $0.recordID == bank.id })
+    }
+
+    @Test func genuineRemoteDeletionApplies() async throws {
+        try await vaultOnBothDevices()
+        let bank = try await sessionA.save(login("Bank", password: "pw"))
+        try deliver(upload(from: deviceA), to: deviceB)
+        try await sessionB.reload()
+
+        try await sessionA.delete(id: bank.id)
+        try deliver(upload(from: deviceA), to: deviceB)
+        try await sessionB.reload()
+        #expect(try await sessionB.items().isEmpty)
+        #expect(try await sessionB.unverifiedRemoteChangeCount() == 0)
+    }
+
+    @Test func decoyVaultIsIgnoredOncePinned() async throws {
+        try await vaultOnBothDevices()
+        let decoyDB = try VaultDatabase.inMemory()
+        _ = try await makeSession(decoyDB).createVault(password: "attacker's password")
+        try deliver(outgoingRecords(from: decoyDB), to: deviceB)
+
+        await sessionB.lock()
+        try await sessionB.unlock(password: password)
+        #expect(try deviceB.headers().count == 2)
+    }
+}

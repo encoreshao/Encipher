@@ -17,6 +17,8 @@ public enum SyncRecordMapper {
     }
 
     static let zonePrefix = "vault-"
+    /// Server-supplied version numbers outside this range are rejected rather than trusted.
+    static let validVersions = 1...Int(UInt32.max)
     static let headerRecordName = "header"
 
     public static func zoneID(vaultID: UUID) -> CKRecordZone.ID {
@@ -62,7 +64,8 @@ public enum SyncRecordMapper {
         guard record.recordType == RecordType.item,
               case .item(let vaultID, let itemID)? = identify(record.recordID),
               let keyVersion = record["keyVersion"] as? Int,
-              let formatVersion = record["formatVersion"] as? Int
+              let formatVersion = record["formatVersion"] as? Int,
+              validVersions.contains(keyVersion), validVersions.contains(formatVersion)
         else { return nil }
         let isDeleted = (record["isDeleted"] as? Int ?? 0) != 0
         return EncryptedItemRecord(
@@ -94,7 +97,7 @@ public enum SyncRecordMapper {
               case .header(let vaultID)? = identify(record.recordID),
               let data = record["header"] as? Data,
               let header = try? JSONDecoder().decode(VaultHeader.self, from: data),
-              header.vaultID == vaultID
+              header.vaultID == vaultID, header.isWellFormed
         else { return nil }
         return header
     }

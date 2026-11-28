@@ -82,15 +82,26 @@ func bytes(_ key: SymmetricKey) -> Data {
         #expect(throws: CryptoError.malformedCiphertext) { try AEAD.open(Data(count: 10), key: key, aad: aad) }
     }
 
-    @Test func associatedDataSeparatesDomainsAndVersions() {
+    @Test func associatedDataSeparatesDomainsVersionsSettingsAndDeletion() throws {
         let vault = UUID()
+        let item = UUID()
+        let kdf = try fastParams()
+        let otherKDF = try fastParams()
         let all = [
-            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 1, formatVersion: 1),
+            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 1, formatVersion: 1, kdf: kdf),
+            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 1, formatVersion: 1, kdf: otherKDF),
             AssociatedData.recoveryWrap(vaultID: vault, keyVersion: 1, formatVersion: 1),
-            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 2, formatVersion: 1),
-            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 1, formatVersion: 2),
+            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 2, formatVersion: 1, kdf: kdf),
+            AssociatedData.passwordWrap(vaultID: vault, keyVersion: 1, formatVersion: 2, kdf: kdf),
+            AssociatedData.item(vaultID: vault, itemID: item, keyVersion: 1, formatVersion: 1, isDeleted: false),
+            AssociatedData.item(vaultID: vault, itemID: item, keyVersion: 1, formatVersion: 1, isDeleted: true),
         ]
-        #expect(Set(all.map(\.bytes)).count == all.count)
+        #expect(Set(all.map { $0.bytes }).count == all.count)
+    }
+
+    @Test func outOfRangeVersionsDoNotCrash() {
+        _ = AssociatedData.item(vaultID: UUID(), itemID: UUID(), keyVersion: -1, formatVersion: Int.max)
+        _ = AssociatedData.recoveryWrap(vaultID: UUID(), keyVersion: Int.min, formatVersion: 1)
     }
 }
 
@@ -197,6 +208,7 @@ func bytes(_ key: SymmetricKey) -> Data {
             vaultID: vault.header.vaultID,
             formatVersion: vault.header.formatVersion,
             keyVersion: vault.header.keyVersion,
+            revision: vault.header.revision,
             kdf: other.header.kdf,
             passwordWrappedVK: other.header.passwordWrappedVK,
             recoveryWrappedVK: vault.header.recoveryWrappedVK,
@@ -204,6 +216,59 @@ func bytes(_ key: SymmetricKey) -> Data {
         )
         #expect(throws: CryptoError.authenticationFailed) {
             try VaultKeyring.unlock(forged, password: SecretBytes(password: "correct horse"), policy: fastPolicy)
+        }
+    }
+
+    private func modified(_ header: VaultHeader, _ change: (inout [String: Any]) -> Void) throws -> VaultHeader {
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(header)) as? [String: Any])
+        change(&json)
+        return try JSONDecoder().decode(VaultHeader.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    @Test func everyHeaderChangeBumpsRevision() throws {
+        let vault = try makeVault()
+        #expect(vault.header.revision == 1)
+        let changed = try VaultKeyring.changePassword(
+            vault.header, vaultKey: vault.vaultKey, newPassword: SecretBytes(password: "new password"),
+            newKDFParams: fastParams(), policy: fastPolicy
+        )
+        let (regenerated, _) = try VaultKeyring.regenerateRecoveryKey(changed, vaultKey: vault.vaultKey)
+        #expect(changed.revision == 2)
+        #expect(regenerated.revision == 3)
+        #expect(regenerated.isNewer(than: changed))
+        #expect(!vault.header.isNewer(than: regenerated))
+    }
+
+    @Test func headerCheckCoversEveryField() throws {
+        let vault = try makeVault()
+        let changed = try VaultKeyring.changePassword(
+            vault.header, vaultKey: vault.vaultKey, newPassword: SecretBytes(password: "new password"),
+            newKDFParams: fastParams(), policy: fastPolicy
+        )
+        let tamperings: [VaultHeader] = [
+            // An old header replayed with a raised revision to look newer.
+            try modified(vault.header) { $0["revision"] = 9 },
+            // Old (possibly leaked) password wrap combined with the current header's check.
+            try modified(changed) { json in
+                json["passwordWrappedVK"] = vault.header.passwordWrappedVK.base64EncodedString()
+                json["kdf"] = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(vault.header.kdf))
+            },
+        ]
+        for header in tamperings {
+            #expect(throws: CryptoError.authenticationFailed) {
+                try VaultKeyring.verifyVaultKey(vault.vaultKey, against: header)
+            }
+        }
+    }
+
+    @Test func malformedHeaderIsRejectedNotCrashed() throws {
+        let vault = try makeVault()
+        for version in [-1, 0, Int(UInt32.max) + 1] {
+            let malformed = try modified(vault.header) { $0["keyVersion"] = version }
+            #expect(!malformed.isWellFormed)
+            #expect(throws: CryptoError.authenticationFailed) {
+                try VaultKeyring.unlock(malformed, password: SecretBytes(password: "correct horse"), policy: fastPolicy)
+            }
         }
     }
 

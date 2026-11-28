@@ -129,6 +129,15 @@ public final class VaultDatabase: Sendable {
                 t.column("ckSystemFields", .blob)
             }
         }
+        migrator.registerMigration("v3-header-fallback-and-local-state") { db in
+            try db.alter(table: HeaderRow.databaseTableName) { t in
+                t.add(column: "previousHeader", .blob)
+            }
+            try db.create(table: LocalStateRow.databaseTableName) { t in
+                t.primaryKey("key", .text)
+                t.column("value", .text).notNull()
+            }
+        }
         return migrator
     }
 
@@ -142,9 +151,59 @@ public final class VaultDatabase: Sendable {
         }
     }
 
+    /// A remote header can't be verified while the vault is locked, so the header it replaces
+    /// is kept as a fallback until an unlock confirms the new one.
     public func applyRemoteHeader(_ header: VaultHeader, ckSystemFields: Data?) throws {
         try writer.write { db in
-            try HeaderRow(vaultID: header.vaultID.uuidString, header: Self.encode(header), ckSystemFields: ckSystemFields).save(db)
+            let encoded = try Self.encode(header)
+            let existing = try HeaderRow.fetchOne(db, key: header.vaultID.uuidString)
+            let previous = existing.flatMap { $0.header == encoded ? $0.previousHeader : $0.header }
+            try HeaderRow(
+                vaultID: header.vaultID.uuidString, header: encoded, ckSystemFields: ckSystemFields, previousHeader: previous
+            ).save(db)
+        }
+    }
+
+    public func previousHeader(vaultID: UUID) throws -> VaultHeader? {
+        try writer.read { db in
+            try HeaderRow.fetchOne(db, key: vaultID.uuidString)?.previousHeader.map(Self.decode)
+        }
+    }
+
+    /// The current header failed verification: go back to the last trusted one.
+    @discardableResult
+    public func restorePreviousHeader(vaultID: UUID) throws -> VaultHeader? {
+        try writer.write { db in
+            guard var row = try HeaderRow.fetchOne(db, key: vaultID.uuidString), let previous = row.previousHeader else {
+                return nil
+            }
+            row.header = previous
+            row.previousHeader = nil
+            try row.save(db)
+            return try Self.decode(previous)
+        }
+    }
+
+    /// The current header was verified with the vault key; the fallback is no longer needed.
+    public func confirmHeader(vaultID: UUID) throws {
+        try writer.write { db in
+            try db.execute(sql: "UPDATE vaultHeader SET previousHeader = NULL WHERE vaultID = ?", arguments: [vaultID.uuidString])
+        }
+    }
+
+    // MARK: Local state
+
+    /// The vault this device belongs to. Headers for other vault IDs (e.g. injected by a
+    /// compromised sync server) are ignored once this is set.
+    public func pinnedVaultID() throws -> UUID? {
+        try writer.read { db in
+            try LocalStateRow.fetchOne(db, key: "pinnedVaultID").flatMap { UUID(uuidString: $0.value) }
+        }
+    }
+
+    public func pinVault(_ vaultID: UUID) throws {
+        try writer.write { db in
+            try LocalStateRow(key: "pinnedVaultID", value: vaultID.uuidString).save(db)
         }
     }
 
@@ -183,22 +242,27 @@ public final class VaultDatabase: Sendable {
             try HeaderRow(vaultID: header.vaultID.uuidString, header: Self.encode(header), ckSystemFields: existing?.ckSystemFields).save(db)
             try Self.enqueue(db, vaultID: header.vaultID, kind: .header, recordID: header.vaultID, now: now)
             for record in items {
-                var row = ItemRow(record, deletedAt: nil)
-                row.ckSystemFields = try ItemRow.fetchOne(db, key: row.itemID)?.ckSystemFields
+                let existing = try ItemRow.fetchOne(db, key: record.itemID.uuidString)
+                var row = ItemRow(record, deletedAt: record.isDeleted ? (existing?.deletedAt ?? now) : nil)
+                row.ckSystemFields = existing?.ckSystemFields
                 try row.save(db)
                 try Self.enqueue(db, vaultID: record.vaultID, kind: .item, recordID: record.itemID, now: now)
             }
         }
     }
 
-    public func deleteItem(itemID: UUID, now: Date = Date()) throws {
+    /// Unsealed tombstone for storage-level tests; the vault session writes sealed ones via `saveItem`.
+    func deleteItem(itemID: UUID, now: Date = Date()) throws {
         try writer.write { db in
             guard let existing = try ItemRow.fetchOne(db, key: itemID.uuidString) else {
                 throw StorageError.itemNotFound(itemID)
             }
             let vaultID = try existing.toRecord().vaultID
             var tombstone = ItemRow(
-                .tombstone(itemID: itemID, vaultID: vaultID, keyVersion: existing.keyVersion),
+                EncryptedItemRecord(
+                    itemID: itemID, vaultID: vaultID, keyVersion: existing.keyVersion,
+                    formatVersion: existing.formatVersion, payload: Data(), isDeleted: true
+                ),
                 deletedAt: existing.deletedAt ?? now
             )
             tombstone.ckSystemFields = existing.ckSystemFields
@@ -298,6 +362,32 @@ public final class VaultDatabase: Sendable {
             row.ckSystemFields = conflict.ckSystemFields
             try row.save(db)
             try Self.enqueue(db, vaultID: resolved.vaultID, kind: .item, recordID: itemID, now: now)
+            _ = try ConflictRow.deleteOne(db, key: itemID.uuidString)
+        }
+    }
+
+    /// The remote version was verified and is newer: it becomes the stored item. Not queued
+    /// for upload, since the server already has it.
+    public func acceptRemoteVersion(itemID: UUID, now: Date = Date()) throws {
+        try writer.write { db in
+            guard let conflict = try ConflictRow.fetchOne(db, key: itemID.uuidString) else { return }
+            let record = try conflict.toRecord()
+            let existingDeletedAt = try ItemRow.fetchOne(db, key: itemID.uuidString)?.deletedAt
+            try ItemRow(record, deletedAt: record.isDeleted ? (existingDeletedAt ?? now) : nil).save(db)
+            _ = try ConflictRow.deleteOne(db, key: itemID.uuidString)
+        }
+    }
+
+    /// The remote version is older than ours (stale or replayed): keep ours and upload it on
+    /// top of the server's change tag.
+    public func rejectRemoteVersion(itemID: UUID, now: Date = Date()) throws {
+        try writer.write { db in
+            guard let conflict = try ConflictRow.fetchOne(db, key: itemID.uuidString) else { return }
+            if var local = try ItemRow.fetchOne(db, key: itemID.uuidString) {
+                local.ckSystemFields = conflict.ckSystemFields
+                try local.save(db)
+                try Self.enqueue(db, vaultID: try local.toRecord().vaultID, kind: .item, recordID: itemID, now: now)
+            }
             _ = try ConflictRow.deleteOne(db, key: itemID.uuidString)
         }
     }

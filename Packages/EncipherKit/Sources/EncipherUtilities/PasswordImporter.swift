@@ -2,6 +2,7 @@ import EncipherModels
 import Foundation
 
 public enum PasswordImportError: Error, Equatable, Sendable {
+    case tooLarge
     case notText
     case empty
     /// No column that looks like a password or a note.
@@ -52,7 +53,11 @@ public enum PasswordImporter {
         }
     }
 
+    /// Far beyond any real export; stops a hostile file from exhausting memory.
+    public static let maximumFileSize = 20 * 1024 * 1024
+
     public static func importCSV(_ data: Data, now: Date = Date()) throws -> PasswordImport {
+        guard data.count <= maximumFileSize else { throw PasswordImportError.tooLarge }
         guard let text = String(data: data, encoding: .utf8) else { throw PasswordImportError.notText }
         let rows = CSVParser.parse(text)
         guard let header = rows.first else { throw PasswordImportError.empty }

@@ -14,6 +14,11 @@ public struct DomainMatcher: Sendable {
         guard let storedURL = Self.parse(stored), let candidateURL = Self.parse(candidate),
               let storedHost = storedURL.host(), let candidateHost = candidateURL.host()
         else { return false }
+        // A login saved for an https site is never offered on plain http, where a network
+        // attacker could be serving the page.
+        if stored.lowercased().hasPrefix("https://"), candidateURL.scheme?.lowercased() == "http" {
+            return false
+        }
 
         switch mode {
         case .never:
@@ -27,7 +32,7 @@ public struct DomainMatcher: Sendable {
             return PublicSuffixList.normalize(storedHost) == PublicSuffixList.normalize(candidateHost)
                 && Self.effectivePort(storedURL) == Self.effectivePort(candidateURL)
         case .startsWith:
-            return candidateURL.absoluteString.lowercased().hasPrefix(storedURL.absoluteString.lowercased())
+            return Self.isSameOrigin(storedURL, candidateURL) && Self.pathContinues(storedURL, into: candidateURL)
         }
     }
 
@@ -47,6 +52,22 @@ public struct DomainMatcher: Sendable {
         guard !trimmed.isEmpty else { return nil }
         let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
         return URL(string: withScheme)
+    }
+
+    private static func isSameOrigin(_ a: URL, _ b: URL) -> Bool {
+        a.scheme?.lowercased() == b.scheme?.lowercased()
+            && a.host().map(PublicSuffixList.normalize) == b.host().map(PublicSuffixList.normalize)
+            && effectivePort(a) == effectivePort(b)
+    }
+
+    /// "/admin" covers "/admin" and "/admin/…", not "/administrator".
+    private static func pathContinues(_ base: URL, into candidate: URL) -> Bool {
+        let basePath = base.path(percentEncoded: true)
+        guard !basePath.isEmpty, basePath != "/" else { return true }
+        let candidatePath = candidate.path(percentEncoded: true)
+        guard candidatePath.hasPrefix(basePath) else { return false }
+        let rest = candidatePath.dropFirst(basePath.count)
+        return basePath.hasSuffix("/") || rest.isEmpty || rest.hasPrefix("/")
     }
 
     private static func effectivePort(_ url: URL) -> Int? {

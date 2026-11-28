@@ -90,6 +90,9 @@ private func mutateEnvelope(_ data: Data, _ change: (inout [String: Any]) -> Voi
     }
 
     @Test func rejectsOtherFilesAndFutureVersions() throws {
+        #expect(throws: VaultBackupError.tooLarge) {
+            try VaultBackup.decrypt(Data(count: VaultBackup.maximumFileSize + 1), password: "x", policy: fastPolicy)
+        }
         #expect(throws: VaultBackupError.notABackup) {
             try VaultBackup.decrypt(Data(#"{"hello":"world"}"#.utf8), password: "x", policy: fastPolicy)
         }

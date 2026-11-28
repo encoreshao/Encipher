@@ -13,6 +13,8 @@ public enum VaultSessionError: Error, Equatable, Sendable {
     case undecryptableItemsPresent
     case biometricsUnavailable
     case passwordRequired(PasswordRequiredReason)
+    /// The password entered is the old one; it was changed on another device.
+    case passwordChangedOnAnotherDevice
 }
 
 /// Owns the vault key and the decrypted items while unlocked; everything is dropped on lock.
@@ -36,7 +38,7 @@ public actor VaultSession {
         var lastPasswordUnlockAt: Date
     }
 
-    private let database: VaultDatabase
+    let database: VaultDatabase
     let kdfPolicy: KDFPolicy
     let makeKDFParams: @Sendable () throws -> KDFParams
     let biometrics: BiometricConfiguration?
@@ -88,6 +90,7 @@ public actor VaultSession {
             password: SecretBytes(password: password), kdfParams: makeKDFParams(), policy: kdfPolicy
         )
         try database.saveHeader(vault.header, now: now)
+        try database.pinVault(vault.header.vaultID)
         unlocked = Unlocked(
             header: vault.header, vaultKey: vault.vaultKey, items: [:], undecryptable: [],
             lastActivity: now, lastPasswordUnlockAt: now
@@ -97,16 +100,40 @@ public actor VaultSession {
     }
 
     public func unlock(password: String, now: Date = Date()) throws {
-        let header = try currentHeader()
-        let key = try VaultKeyring.unlock(header, password: SecretBytes(password: password), policy: kdfPolicy)
+        let secret = SecretBytes(password: password)
+        let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, password: secret, policy: kdfPolicy) }
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
     }
 
     public func unlock(recoveryKey: RecoveryKey, now: Date = Date()) throws {
-        let header = try currentHeader()
-        try open(header: header, key: VaultKeyring.unlock(header, recoveryKey: recoveryKey), now: now, lastPasswordUnlockAt: now)
+        let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, recoveryKey: recoveryKey) }
+        try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
+    }
+
+    /// A header received from sync can't be verified while locked. Try it first; if it fails
+    /// but the last trusted header works, the new one was either a genuine password change made
+    /// elsewhere (it verifies with the vault key, so the old password is refused) or a forgery
+    /// (it doesn't, so the trusted header is restored).
+    private func unlockHeader(_ attempt: (VaultHeader) throws -> SymmetricKey) throws -> (VaultHeader, SymmetricKey) {
+        let header = try currentHeader()
+        do {
+            let key = try attempt(header)
+            try database.confirmHeader(vaultID: header.vaultID)
+            try database.pinVault(header.vaultID)
+            return (header, key)
+        } catch {
+            guard let previous = try database.previousHeader(vaultID: header.vaultID),
+                  let key = try? attempt(previous)
+            else { throw error }
+            if (try? VaultKeyring.verifyVaultKey(key, against: header)) != nil {
+                throw VaultSessionError.passwordChangedOnAnotherDevice
+            }
+            try database.restorePreviousHeader(vaultID: header.vaultID)
+            try database.pinVault(header.vaultID)
+            return (previous, key)
+        }
     }
 
     public func lock() {
@@ -180,6 +207,7 @@ public actor VaultSession {
         let now = now.roundedToMilliseconds
         var updated = item
         updated.createdAt = item.createdAt.roundedToMilliseconds
+        updated.revision = max(item.revision, session.items[item.id]?.revision ?? 0) + 1
         if let existing = session.items[item.id] {
             updated.createdAt = existing.createdAt
             if case .login(let old) = existing.content, case .login(let new) = item.content,
@@ -201,23 +229,34 @@ public actor VaultSession {
 
     public func delete(id: UUID, now: Date = Date()) throws {
         var session = try requireUnlocked()
-        guard session.items[id] != nil else { throw VaultSessionError.itemNotFound(id) }
-        try database.deleteItem(itemID: id, now: now)
+        guard let existing = session.items[id] else { throw VaultSessionError.itemNotFound(id) }
+        let tombstone = try ItemCodec.sealTombstone(
+            itemID: id, vaultID: session.header.vaultID, keyVersion: session.header.keyVersion,
+            revision: existing.revision + 1, deletedAt: now.roundedToMilliseconds, vaultKey: session.vaultKey
+        )
+        try database.saveItem(tombstone, now: now)
         session.items[id] = nil
         session.lastActivity = now
         unlocked = session
     }
 
-    /// Re-reads storage after sync applied remote changes. If the vault key was rotated on
-    /// another device, this device's key is stale, so the session locks.
+    /// Re-reads storage after sync delivered changes. A new header with the same key version is
+    /// verified with the vault key (and dropped if forged); if the key was rotated on another
+    /// device, this device's key is stale, so the session locks.
     public func reload() throws {
         let session = try requireUnlocked()
-        let header = try currentHeader()
-        guard header.keyVersion == session.header.keyVersion,
-              (try? VaultKeyring.verifyVaultKey(session.vaultKey, against: header)) != nil
-        else {
-            lock()
-            return
+        var header = try currentHeader()
+        if header != session.header {
+            guard header.keyVersion == session.header.keyVersion else {
+                lock()
+                return
+            }
+            if (try? VaultKeyring.verifyVaultKey(session.vaultKey, against: header)) != nil {
+                try database.confirmHeader(vaultID: header.vaultID)
+            } else {
+                try database.restorePreviousHeader(vaultID: header.vaultID)
+                header = session.header
+            }
         }
         try open(header: header, key: session.vaultKey, now: session.lastActivity, lastPasswordUnlockAt: session.lastPasswordUnlockAt)
     }
@@ -262,7 +301,16 @@ public actor VaultSession {
         let records = try session.items.values.map {
             try ItemCodec.seal($0, vaultID: rotated.header.vaultID, keyVersion: rotated.header.keyVersion, vaultKey: rotated.vaultKey)
         }
-        try database.saveRotation(header: rotated.header, items: records, now: now)
+        let tombstones = try database.items(vaultID: session.header.vaultID, includeDeleted: true)
+            .filter(\.isDeleted)
+            .compactMap { record -> EncryptedItemRecord? in
+                guard case .tombstone(let tombstone)? = try? ItemCodec.openAny(record, vaultKey: session.vaultKey) else { return nil }
+                return try ItemCodec.sealTombstone(
+                    itemID: record.itemID, vaultID: rotated.header.vaultID, keyVersion: rotated.header.keyVersion,
+                    revision: tombstone.revision, deletedAt: tombstone.deletedAt, vaultKey: rotated.vaultKey
+                )
+            }
+        try database.saveRotation(header: rotated.header, items: records + tombstones, now: now)
         unlocked = Unlocked(
             header: rotated.header, vaultKey: rotated.vaultKey, items: session.items, undecryptable: [],
             lastActivity: now, lastPasswordUnlockAt: now
@@ -273,9 +321,23 @@ public actor VaultSession {
 
     // MARK: Internal
 
+    /// This device's vault: the pinned one once known, so a decoy vault injected through sync
+    /// can't take its place.
     func currentHeader() throws -> VaultHeader {
-        guard let header = try database.headers().first else { throw VaultSessionError.noVault }
+        let headers = try database.headers()
+        if let pinned = try database.pinnedVaultID() {
+            guard let header = headers.first(where: { $0.vaultID == pinned }) else { throw VaultSessionError.noVault }
+            return header
+        }
+        guard let header = headers.first else { throw VaultSessionError.noVault }
         return header
+    }
+
+    /// Remote changes received but not yet applied because they couldn't be verified with
+    /// this device's key (forged, corrupted, or sealed with a key rotated elsewhere).
+    public func unverifiedRemoteChangeCount() throws -> Int {
+        let session = try requireUnlocked()
+        return try database.conflicts(vaultID: session.header.vaultID).count
     }
 
     func requireUnlocked() throws -> Unlocked {
@@ -283,8 +345,11 @@ public actor VaultSession {
         return unlocked
     }
 
+    static let tombstoneRetention: TimeInterval = 90 * 24 * 60 * 60
+
     func open(header: VaultHeader, key: SymmetricKey, now: Date, lastPasswordUnlockAt: Date) throws {
-        try resolveSyncConflicts(header: header, key: key, now: now)
+        try applyRemoteChanges(header: header, key: key, now: now)
+        _ = try? database.pruneTombstones(olderThan: now.addingTimeInterval(-Self.tombstoneRetention))
         var items: [UUID: VaultItem] = [:]
         var undecryptable = Set<UUID>()
         for record in try database.items(vaultID: header.vaultID) {
@@ -304,39 +369,47 @@ public actor VaultSession {
         }
     }
 
-    private enum DecryptedVersion {
-        case item(VaultItem)
-        case deleted
-
-        var item: VaultItem? {
-            if case .item(let item) = self { item } else { nil }
-        }
-    }
-
-    /// Merges items edited both here and on another device. Needs the vault key, so it runs
-    /// whenever the vault is opened. Versions this key can't read are left for later.
-    private func resolveSyncConflicts(header: VaultHeader, key: SymmetricKey, now: Date) throws {
-        for conflict in try database.conflicts(vaultID: header.vaultID) {
-            guard let remote = Self.decrypt(conflict.server, header: header, key: key) else { continue }
-            let local: DecryptedVersion
-            if let localRecord = conflict.local {
-                guard let decrypted = Self.decrypt(localRecord, header: header, key: key) else { continue }
-                local = decrypted
-            } else {
-                local = .deleted
+    /// Applies changes received from sync, which wait in the inbox until they can be decrypted
+    /// and authenticated. Only verified versions are used: a newer revision replaces ours, an
+    /// older one (stale or replayed) is refused and ours re-uploaded, and edits made on both
+    /// sides are merged. Unverifiable versions stay in the inbox and never touch local data.
+    private func applyRemoteChanges(header: VaultHeader, key: SymmetricKey, now: Date) throws {
+        for change in try database.conflicts(vaultID: header.vaultID) {
+            let itemID = change.server.itemID
+            guard let remote = Self.verified(change.server, header: header, key: key) else { continue }
+            guard let localRecord = change.local, let local = Self.verified(localRecord, header: header, key: key) else {
+                try database.acceptRemoteVersion(itemID: itemID, now: now)
+                continue
             }
-            let itemID = conflict.server.itemID
-            let resolved = try ItemMerger.merge(local: local.item, remote: remote.item).map {
-                try ItemCodec.seal($0, vaultID: header.vaultID, keyVersion: header.keyVersion, vaultKey: key)
-            } ?? .tombstone(itemID: itemID, vaultID: header.vaultID, keyVersion: header.keyVersion)
+            let hasUnsentEdit = try database.pendingChange(kind: .item, recordID: itemID) != nil
+            if !hasUnsentEdit {
+                if remote.revision > local.revision || remote == local {
+                    try database.acceptRemoteVersion(itemID: itemID, now: now)
+                    continue
+                }
+                if remote.revision < local.revision {
+                    try database.rejectRemoteVersion(itemID: itemID, now: now)
+                    continue
+                }
+            }
+            let revision = max(local.revision, remote.revision) + 1
+            let resolved: EncryptedItemRecord
+            if var merged = ItemMerger.merge(local: local.item, remote: remote.item) {
+                merged.revision = revision
+                resolved = try ItemCodec.seal(merged, vaultID: header.vaultID, keyVersion: header.keyVersion, vaultKey: key)
+            } else {
+                resolved = try ItemCodec.sealTombstone(
+                    itemID: itemID, vaultID: header.vaultID, keyVersion: header.keyVersion,
+                    revision: revision, deletedAt: now.roundedToMilliseconds, vaultKey: key
+                )
+            }
             try database.resolveConflict(itemID: itemID, resolved: resolved, now: now)
         }
     }
 
-    private static func decrypt(_ record: EncryptedItemRecord, header: VaultHeader, key: SymmetricKey) -> DecryptedVersion? {
-        if record.isDeleted { return .deleted }
-        guard record.keyVersion == header.keyVersion, let item = try? ItemCodec.open(record, vaultKey: key) else { return nil }
-        return .item(item)
+    private static func verified(_ record: EncryptedItemRecord, header: VaultHeader, key: SymmetricKey) -> OpenedRecord? {
+        guard record.keyVersion == header.keyVersion else { return nil }
+        return try? ItemCodec.openAny(record, vaultKey: key)
     }
 
     static func checkStrength(_ password: String) throws {

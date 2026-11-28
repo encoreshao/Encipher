@@ -58,6 +58,12 @@ struct PasskeyRegistrationView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 360)
 
+            if model.registrationReplacesExisting {
+                Label("This replaces the passkey you already have for this account.", systemImage: "arrow.triangle.2.circlepath")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
+
             if let error {
                 Text(error)
                     .font(.callout)
@@ -74,7 +80,7 @@ struct PasskeyRegistrationView: View {
                 if isSaving {
                     ProgressView().controlSize(.small)
                 } else {
-                    Text("Save Passkey")
+                    Text(model.registrationReplacesExisting ? "Replace Passkey" : "Save Passkey")
                 }
             }
             .buttonStyle(.borderedProminent)

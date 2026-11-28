@@ -9,6 +9,15 @@ struct HeaderRow: Codable, FetchableRecord, PersistableRecord {
     var vaultID: String
     var header: Data
     var ckSystemFields: Data?
+    /// The last trusted header, kept while a newer remote one is still unverified.
+    var previousHeader: Data? = nil
+}
+
+struct LocalStateRow: Codable, FetchableRecord, PersistableRecord {
+    static let databaseTableName = "localState"
+
+    var key: String
+    var value: String
 }
 
 struct ItemRow: Codable, FetchableRecord, PersistableRecord {

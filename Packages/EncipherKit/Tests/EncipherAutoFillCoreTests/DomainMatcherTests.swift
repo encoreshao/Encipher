@@ -32,7 +32,13 @@ private let matcher = DomainMatcher(suffixList: psl)
     @Test func domainModeMatchesSubdomainsOfTheSameSite() {
         #expect(matcher.matches(stored: "google.com", candidate: "https://accounts.google.com/signin"))
         #expect(matcher.matches(stored: "https://www.bbc.co.uk", candidate: "account.bbc.co.uk"))
-        #expect(matcher.matches(stored: "https://example.com", candidate: "http://example.com"))
+        #expect(matcher.matches(stored: "example.com", candidate: "http://example.com"))
+    }
+
+    @Test func httpsLoginsAreNeverOfferedOnPlainHTTP() {
+        for mode in [URLMatchMode.domain, .host, .startsWith] {
+            #expect(!matcher.matches(stored: "https://example.com", candidate: "http://example.com", mode: mode))
+        }
     }
 
     @Test func domainModeRefusesLookalikesAndOtherTenants() {
@@ -52,6 +58,10 @@ private let matcher = DomainMatcher(suffixList: psl)
     @Test func startsWithAndNeverModes() {
         #expect(matcher.matches(stored: "https://example.com/admin", candidate: "https://example.com/admin/login", mode: .startsWith))
         #expect(!matcher.matches(stored: "https://example.com/admin", candidate: "https://example.com/shop", mode: .startsWith))
+        #expect(!matcher.matches(stored: "https://example.com/admin", candidate: "https://example.com/administrator", mode: .startsWith))
+        #expect(matcher.matches(stored: "https://bank.com", candidate: "https://bank.com/login", mode: .startsWith))
+        #expect(!matcher.matches(stored: "https://bank.com", candidate: "https://bank.com.evil.com/login", mode: .startsWith))
+        #expect(!matcher.matches(stored: "https://bank.com", candidate: "https://bank.com:8443/", mode: .startsWith))
         #expect(!matcher.matches(stored: "example.com", candidate: "example.com", mode: .never))
     }
 

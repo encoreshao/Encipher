@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -37,6 +38,19 @@ struct RootView: View {
         }
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 480)
+        #else
+        // iOS snapshots the screen for the app switcher before the async lock completes.
+        .overlay {
+            if scenePhase != .active {
+                ZStack {
+                    Rectangle().fill(.background)
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 44))
+                        .foregroundStyle(.secondary)
+                }
+                .ignoresSafeArea()
+            }
+        }
         #endif
     }
 }

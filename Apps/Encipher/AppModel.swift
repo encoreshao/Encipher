@@ -22,6 +22,8 @@ final class AppModel {
     private(set) var phase: Phase = .loading
     private(set) var items: [VaultItem] = []
     private(set) var undecryptableCount = 0
+    /// Sync changes that couldn't be verified with this device's key and were not applied.
+    private(set) var unverifiedRemoteChangeCount = 0
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
     /// nil when sync isn't available in this build.
@@ -62,6 +64,7 @@ final class AppModel {
             lockTriggers = LockTriggers { [weak self] in
                 Task { await self?.lock() }
             }
+            Clipboard.clearOnQuit()
             #if os(macOS)
             let panel = QuickAccessPanel(model: self)
             quickAccessPanel = panel
@@ -358,6 +361,7 @@ final class AppModel {
                 } else {
                     self.items = []
                     self.undecryptableCount = 0
+                    Clipboard.clearIfOurs()
                 }
             }
         }
@@ -371,6 +375,7 @@ final class AppModel {
         guard let session else { return }
         items = (try? await session.search(searchText)) ?? []
         undecryptableCount = (try? await session.undecryptableItemIDs().count) ?? 0
+        unverifiedRemoteChangeCount = (try? await session.unverifiedRemoteChangeCount()) ?? 0
     }
 
     private func reindex() async {

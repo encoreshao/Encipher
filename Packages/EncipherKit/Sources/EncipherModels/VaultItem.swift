@@ -11,6 +11,8 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
     public var passwordHistory: [PasswordHistoryEntry]
     public var createdAt: Date
     public var modifiedAt: Date
+    /// Increases with every saved change; sync uses it to refuse replayed older versions.
+    public var revision: Int
 
     public init(
         id: UUID = UUID(),
@@ -22,7 +24,8 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
         customFields: [CustomField] = [],
         passwordHistory: [PasswordHistoryEntry] = [],
         createdAt: Date = Date(),
-        modifiedAt: Date = Date()
+        modifiedAt: Date = Date(),
+        revision: Int = 0
     ) {
         self.id = id
         self.title = title
@@ -34,6 +37,7 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
         self.passwordHistory = passwordHistory
         self.createdAt = createdAt
         self.modifiedAt = modifiedAt
+        self.revision = revision
     }
 }
 

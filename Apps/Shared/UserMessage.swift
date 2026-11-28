@@ -28,12 +28,16 @@ enum UserMessage {
                 return "Face ID or Touch ID isn't available."
             case .passwordRequired(let reason):
                 return reason.message
+            case .passwordChangedOnAnotherDevice:
+                return "Your master password was changed on another device. Use the new password."
             default:
                 break
             }
         }
         if let error = error as? VaultBackupError {
             switch error {
+            case .tooLarge:
+                return "That file is too large to be an Encipher backup."
             case .notABackup:
                 return "That file isn't an Encipher backup."
             case .unsupportedVersion:

@@ -63,7 +63,7 @@ extension VaultSession {
             throw VaultSessionError.biometricsUnavailable
         }
         guard let enrollment = try biometrics.store.load() else { throw VaultSessionError.biometricsUnavailable }
-        let header = try currentHeader()
+        var header = try currentHeader()
 
         let key: SymmetricKey
         do {
@@ -72,11 +72,19 @@ extension VaultSession {
             try? disableBiometrics()
             throw BiometricError.keyInvalidated
         }
-        do {
-            try VaultKeyring.verifyVaultKey(key, against: header)
-        } catch {
-            try? disableBiometrics()
-            throw VaultSessionError.passwordRequired(.vaultKeyChanged)
+        if (try? VaultKeyring.verifyVaultKey(key, against: header)) == nil {
+            // Same key version (checked by the status above), so a header that doesn't verify
+            // with this key is forged: fall back to the last trusted one if it does.
+            if let previous = try database.previousHeader(vaultID: header.vaultID),
+               (try? VaultKeyring.verifyVaultKey(key, against: previous)) != nil {
+                try database.restorePreviousHeader(vaultID: header.vaultID)
+                header = previous
+            } else {
+                try? disableBiometrics()
+                throw VaultSessionError.passwordRequired(.vaultKeyChanged)
+            }
+        } else {
+            try database.confirmHeader(vaultID: header.vaultID)
         }
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: enrollment.lastPasswordUnlockAt)
     }

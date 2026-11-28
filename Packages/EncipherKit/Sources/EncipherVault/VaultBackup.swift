@@ -4,6 +4,7 @@ import EncipherModels
 import Foundation
 
 public enum VaultBackupError: Error, Equatable, Sendable {
+    case tooLarge
     case notABackup
     case unsupportedVersion(Int)
 }
@@ -14,6 +15,8 @@ public enum VaultBackup {
     public static let formatIdentifier = "encipher-backup"
     public static let currentVersion = 1
     public static let fileExtension = "encipherbackup"
+    /// Far beyond any real vault; stops a hostile file from exhausting memory.
+    public static let maximumFileSize = 50 * 1024 * 1024
 
     struct Envelope: Codable {
         let format: String
@@ -58,6 +61,7 @@ public enum VaultBackup {
 
     /// Throws `CryptoError.authenticationFailed` for a wrong password or a tampered file.
     public static func decrypt(_ data: Data, password: String, policy: KDFPolicy = .production) throws -> [VaultItem] {
+        guard data.count <= maximumFileSize else { throw VaultBackupError.tooLarge }
         guard let envelope = try? JSONDecoder().decode(Envelope.self, from: data),
               envelope.format == formatIdentifier
         else { throw VaultBackupError.notABackup }

@@ -29,3 +29,9 @@ enum ItemMerger {
         }
     }
 }
+
+extension OpenedRecord {
+    var item: VaultItem? {
+        if case .item(let item) = self { item } else { nil }
+    }
+}

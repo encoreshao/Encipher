@@ -68,9 +68,25 @@ import Testing
         }
     }
 
-    @Test func tombstonesCannotBeOpened() {
-        let tombstone = EncryptedItemRecord.tombstone(itemID: UUID(), vaultID: vaultID, keyVersion: 1)
-        #expect(tombstone.payload.isEmpty)
+    @Test func tombstonesAreSealedAndAuthenticated() throws {
+        let itemID = UUID()
+        let deletedAt = Date(timeIntervalSince1970: 1_800_000_000.5)
+        let tombstone = try ItemCodec.sealTombstone(
+            itemID: itemID, vaultID: vaultID, keyVersion: 1, revision: 4, deletedAt: deletedAt, vaultKey: key
+        )
+        #expect(tombstone.isDeleted)
+        #expect(try ItemCodec.openAny(tombstone, vaultKey: key) == .tombstone(Tombstone(revision: 4, deletedAt: deletedAt)))
         #expect(throws: ItemCodecError.tombstone) { try ItemCodec.open(tombstone, vaultKey: key) }
+
+        let forged = EncryptedItemRecord(itemID: itemID, vaultID: vaultID, keyVersion: 1, formatVersion: 1,
+                                         payload: Data(), isDeleted: true)
+        #expect(throws: CryptoError.self) { try ItemCodec.openAny(forged, vaultKey: key) }
+    }
+
+    @Test func liveItemCannotBeRelabelledAsDeleted() throws {
+        let record = try ItemCodec.seal(VaultItem(title: "x", content: .secureNote), vaultID: vaultID, keyVersion: 1, vaultKey: key)
+        let relabelled = EncryptedItemRecord(itemID: record.itemID, vaultID: vaultID, keyVersion: 1,
+                                             formatVersion: record.formatVersion, payload: record.payload, isDeleted: true)
+        #expect(throws: CryptoError.authenticationFailed) { try ItemCodec.openAny(relabelled, vaultKey: key) }
     }
 }
