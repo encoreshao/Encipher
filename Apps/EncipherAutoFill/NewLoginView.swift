@@ -40,6 +40,9 @@ struct NewLoginView: View {
             }
             .formStyle(.grouped)
             .navigationTitle("New Login")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

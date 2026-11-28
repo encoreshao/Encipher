@@ -42,7 +42,7 @@ struct VaultListView: View {
             .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 400)
             #endif
         } detail: {
-            if let selection, let item = model.items.first(where: { $0.id == selection }) {
+            if let selection, let item = model.allItems.first(where: { $0.id == selection }) {
                 ItemDetailView(item: item)
             } else {
                 ContentUnavailableView("Select an Item", systemImage: "lock.rectangle.stack")
@@ -70,6 +70,12 @@ struct VaultListView: View {
             }
         }
         .onChange(of: selection) { model.recordActivity() }
+        // Deleted here or on another device: on iPhone this pops back to the list instead of an empty page.
+        .onChange(of: model.allItems.map(\.id)) { _, ids in
+            if let selection, !ids.contains(selection) {
+                self.selection = nil
+            }
+        }
     }
 
     @ToolbarContentBuilder

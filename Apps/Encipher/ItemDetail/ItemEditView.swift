@@ -81,6 +81,7 @@ struct ItemEditView: View {
                 Section("Notes") {
                     TextEditor(text: $notes)
                         .frame(minHeight: 80)
+                        .accessibilityIdentifier("item.notes")
                 }
 
                 if let error {
@@ -89,6 +90,9 @@ struct ItemEditView: View {
             }
             .formStyle(.grouped)
             .navigationTitle(original == nil ? "New Item" : "Edit Item")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -117,6 +121,7 @@ struct ItemEditView: View {
                 .accessibilityIdentifier("item.username")
             HStack {
                 SecureField("Password", text: $password)
+                    .accessibilityIdentifier("item.password")
                 Button {
                     isShowingGenerator = true
                 } label: {
@@ -124,12 +129,13 @@ struct ItemEditView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Generate a password")
+                .accessibilityLabel("Generate Password")
             }
         }
 
         Section("Websites") {
             ForEach(urls.indices, id: \.self) { index in
-                TextField("example.com", text: Binding(
+                TextField("Website", text: Binding(
                     get: { urls[index] },
                     set: { newValue in
                         urls[index] = newValue
@@ -137,16 +143,17 @@ struct ItemEditView: View {
                             urls.append("")
                         }
                     }
-                ))
+                ), prompt: Text("example.com"))
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("item.website.\(index)")
             }
         }
 
         Section {
-            TextField("Setup key or otpauth:// link", text: $totpInput)
+            TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
                 .font(.body.monospaced())
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("item.totp")
         } header: {
             Text("One-Time Code")
         } footer: {

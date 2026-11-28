@@ -1,40 +1,19 @@
 import XCTest
 
 final class OnboardingUITests: XCTestCase {
-    private let password = "correct horse battery"
-
     override func setUp() {
         continueAfterFailure = false
     }
 
     @MainActor
     func testCreateVaultAddLoginLockAndUnlock() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-resetVaultForUITests"]
-        app.launch()
-
-        let masterPassword = app.secureTextFields["createVault.password"]
-        XCTAssertTrue(masterPassword.waitForExistence(timeout: 10))
-        press(masterPassword)
-        masterPassword.typeText(password)
-        let confirmation = app.secureTextFields["createVault.confirmation"]
-        press(confirmation)
-        confirmation.typeText(password)
-        snapshot(app, "1-create-vault")
-        press(app.buttons["Create Vault"])
-
-        XCTAssertTrue(app.staticTexts["Your Recovery Key"].waitForExistence(timeout: 30))
-        snapshot(app, "2-recovery-key")
-        confirmRecoveryKeyWrittenDown(app)
-        press(app.buttons["Continue"])
-
-        let newItem = app.buttons["New Item"].firstMatch
-        XCTAssertTrue(newItem.waitForExistence(timeout: 10))
+        let app = launchFreshApp()
+        createVault(in: app, snapshots: true)
         snapshot(app, "3-empty-vault")
         #if os(macOS)
         XCTAssertGreaterThanOrEqual(app.outlines["Sidebar"].firstMatch.frame.width, 220, "Sidebar is too narrow")
         #endif
-        press(newItem)
+        press(app.buttons["New Item"].firstMatch)
 
         let title = app.textFields["item.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
@@ -57,37 +36,10 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(unlockField.waitForExistence(timeout: 10))
         snapshot(app, "6-locked")
         press(unlockField)
-        unlockField.typeText(password)
+        unlockField.typeText(testMasterPassword)
         press(app.buttons["Unlock"])
 
         XCTAssertTrue(app.staticTexts["GitHub"].waitForExistence(timeout: 30))
         snapshot(app, "7-unlocked")
-    }
-
-    @MainActor
-    private func press(_ element: XCUIElement) {
-        #if os(macOS)
-        element.click()
-        #else
-        element.tap()
-        #endif
-    }
-
-    @MainActor
-    private func confirmRecoveryKeyWrittenDown(_ app: XCUIApplication) {
-        #if os(macOS)
-        app.checkBoxes.firstMatch.click()
-        #else
-        // Tapping the switch's centre lands on its label, which doesn't toggle it.
-        app.switches.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        #endif
-    }
-
-    @MainActor
-    private func snapshot(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

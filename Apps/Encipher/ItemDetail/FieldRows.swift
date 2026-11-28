@@ -24,6 +24,7 @@ struct CopyRow: View {
                     }
                     .buttonStyle(.borderless)
                     .help(isRevealed ? "Hide" : "Reveal")
+                    .accessibilityLabel(isRevealed ? "Hide" : "Reveal")
                 }
                 Button {
                     Clipboard.copySecret(value)
@@ -32,6 +33,7 @@ struct CopyRow: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Copy")
+                .accessibilityLabel("Copy")
             }
         }
     }
@@ -48,6 +50,7 @@ struct TOTPRow: View {
                 HStack {
                     Text(Self.grouped(code))
                         .font(.title3.monospacedDigit())
+                        .accessibilityIdentifier("totp.code")
                     CountdownRing(remaining: remaining, period: config.period)
                     Button {
                         Clipboard.copySecret(code)
@@ -56,6 +59,7 @@ struct TOTPRow: View {
                     }
                     .buttonStyle(.borderless)
                     .help("Copy")
+                    .accessibilityLabel("Copy")
                 }
             }
         }
@@ -82,6 +86,7 @@ private struct CountdownRing: View {
                 .font(.caption2.monospacedDigit())
         }
         .frame(width: 26, height: 26)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(remaining) seconds remaining")
     }
 }

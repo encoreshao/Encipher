@@ -23,7 +23,9 @@ final class AppModel {
     }
 
     private(set) var phase: Phase = .loading
+    /// Filtered by `searchText`; `allItems` is the unfiltered vault.
     private(set) var items: [VaultItem] = []
+    private(set) var allItems: [VaultItem] = []
     private(set) var undecryptableCount = 0
     /// Sync changes that couldn't be verified with this device's key and were not applied.
     private(set) var unverifiedRemoteChangeCount = 0
@@ -327,6 +329,7 @@ final class AppModel {
         do {
             try await session?.deleteLocalVault()
             items = []
+            allItems = []
             phase = .noVault
         } catch {
             phase = .failed(UserMessage.for(error))
@@ -440,6 +443,7 @@ final class AppModel {
                     await self.uploadLocalChanges()
                 } else {
                     self.items = []
+                    self.allItems = []
                     self.undecryptableCount = 0
                     Clipboard.clearIfOurs()
                 }
@@ -453,7 +457,8 @@ final class AppModel {
 
     private func refreshItems() async {
         guard let session else { return }
-        items = (try? await session.search(searchText)) ?? []
+        allItems = (try? await session.items()) ?? []
+        items = searchText.isEmpty ? allItems : (try? await session.search(searchText)) ?? []
         undecryptableCount = (try? await session.undecryptableItemIDs().count) ?? 0
         unverifiedRemoteChangeCount = (try? await session.unverifiedRemoteChangeCount()) ?? 0
     }
