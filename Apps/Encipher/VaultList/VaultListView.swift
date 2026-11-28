@@ -38,6 +38,8 @@ struct VaultListView: View {
             }
             #if os(iOS)
             .toolbar { actions }
+            #else
+            .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 400)
             #endif
         } detail: {
             if let selection, let item = model.items.first(where: { $0.id == selection }) {

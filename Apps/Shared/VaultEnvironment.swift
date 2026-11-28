@@ -24,7 +24,7 @@ enum VaultEnvironment {
     }
 
     #if DEBUG
-    private static let isUITesting = ProcessInfo.processInfo.arguments.contains("-resetVaultForUITests")
+    static let isUITesting = ProcessInfo.processInfo.arguments.contains("-resetVaultForUITests")
     private static let uiTestDatabaseURL = URL.applicationSupportDirectory.appending(path: "Encipher-UITests/vault.sqlite")
 
     private static let resetUITestVault: Void = {

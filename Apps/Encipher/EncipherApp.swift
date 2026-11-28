@@ -22,6 +22,15 @@ struct EncipherApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     #endif
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        #if DEBUG
+        // Saved window and sidebar sizes from earlier runs would otherwise leak between UI tests.
+        if VaultEnvironment.isUITesting, let bundleID = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        }
+        #endif
+    }
     #if os(macOS)
     @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
     #endif

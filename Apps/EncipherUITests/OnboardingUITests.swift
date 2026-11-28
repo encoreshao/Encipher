@@ -31,6 +31,9 @@ final class OnboardingUITests: XCTestCase {
         let newItem = app.buttons["New Item"].firstMatch
         XCTAssertTrue(newItem.waitForExistence(timeout: 10))
         snapshot(app, "3-empty-vault")
+        #if os(macOS)
+        XCTAssertGreaterThanOrEqual(app.outlines["Sidebar"].firstMatch.frame.width, 220, "Sidebar is too narrow")
+        #endif
         press(newItem)
 
         let title = app.textFields["item.title"]
