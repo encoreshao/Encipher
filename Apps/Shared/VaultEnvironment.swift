@@ -10,17 +10,12 @@ enum VaultEnvironment {
             _ = resetUITestVault
             return uiTestDatabaseURL
         }
-        #endif
-        do {
-            return try VaultDatabase.defaultURL()
-        } catch {
-            #if DEBUG
-            // Unsigned local builds have no App Group container; keep them usable for UI work.
+        // Unsigned builds can't write to the App Group container (macOS still returns its path).
+        if keychainAccessGroup == nil {
             return URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
-            #else
-            throw error
-            #endif
         }
+        #endif
+        return try VaultDatabase.defaultURL()
     }
 
     #if DEBUG
