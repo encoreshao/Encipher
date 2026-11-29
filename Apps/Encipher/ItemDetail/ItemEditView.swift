@@ -13,7 +13,13 @@ struct ItemEditView: View {
         var id: Self { self }
     }
 
+    /// Return moves to the next field, and the form scrolls it into view above the keyboard.
+    private enum Field: Hashable {
+        case title, username, password, website(Int), totp, notes
+    }
+
     @Environment(AppModel.self) private var model
+    @FocusState private var focusedField: Field?
 
     private let original: VaultItem?
     /// Called with the saved item's ID, or nil when the user cancels.
@@ -65,17 +71,10 @@ struct ItemEditView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 14) {
-                    ItemIcon(item: preview, size: 48)
-                    TextField("Title", text: $title, prompt: Text("Title"))
-                        .font(.title3.weight(.semibold))
-                        .labelsHidden()
-                        .textFieldStyle(.plain)
-                        .accessibilityIdentifier("item.title")
-                }
-                .padding(.vertical, 4)
+        ScrollViewReader { proxy in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                titleCard
                 if original == nil {
                     Picker("Type", selection: $kind) {
                         Text(Kind.login.rawValue).tag(Kind.login)
@@ -84,40 +83,58 @@ struct ItemEditView: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
-            }
 
-            if kind == .login {
-                loginFields
-            }
+                if kind == .login {
+                    loginFields
+                }
 
-            Section {
-                Picker("Folder", selection: $folder) {
-                    Text("None").tag(String?.none)
-                    ForEach(model.folders, id: \.self) { name in
-                        Text(name).tag(Optional(name))
+                Tile {
+                    HStack {
+                        Label("Folder", systemImage: "folder")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Picker("Folder", selection: $folder) {
+                            Text("None").tag(String?.none)
+                            ForEach(model.folders, id: \.self) { name in
+                                Text(name).tag(Optional(name))
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                }
+
+                Tile(title: "Notes") {
+                    TextEditor(text: $notes)
+                        .frame(minHeight: 110)
+                        .scrollContentBackground(.hidden)
+                        .padding(10)
+                        .focused($focusedField, equals: .notes)
+                        .accessibilityIdentifier("item.notes")
+                }
+                .id(Field.notes)
+
+                if let error {
+                    Text(error).foregroundStyle(.red)
                 }
             }
-
-            Section("Notes") {
-                TextEditor(text: $notes)
-                    .frame(minHeight: 100)
-                    .scrollContentBackground(.hidden)
-                    .accessibilityIdentifier("item.notes")
-            }
-
-            if let error {
-                Text(error).foregroundStyle(.red)
-            }
+            .padding(20)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
-        .frame(maxWidth: 760)
-        .frame(maxWidth: .infinity)
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: focusedField) { _, field in
+            guard let field else { return }
+            withAnimation { proxy.scrollTo(field, anchor: .center) }
+        }
+        }
         .navigationTitle(original == nil ? "New Item" : "Edit Item")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
         // Leaving mid-edit would silently drop changes; Cancel and Save are the ways out.
         .navigationBarBackButtonHidden(true)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -132,7 +149,33 @@ struct ItemEditView: View {
         }
     }
 
-    /// Drives the header icon so it updates as the title and website are typed.
+    /// The item's card with the title typed straight onto it; its colour follows the website.
+    private var titleCard: some View {
+        ZStack(alignment: .bottomLeading) {
+            CardBackground(tint: preview.tint)
+            VStack(alignment: .leading, spacing: 10) {
+                ItemIcon(item: preview, size: 40)
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.white.opacity(0.35)))
+                Spacer(minLength: 0)
+                TextField("Title", text: $title, prompt: Text("Title").foregroundStyle(.white.opacity(0.6)))
+                    .font(.system(.title, design: .rounded).weight(.bold))
+                    .textFieldStyle(.plain)
+                    .labelsHidden()
+                    .tint(.white)
+                    .focused($focusedField, equals: .title)
+                    .onSubmit { focusedField = kind == .login ? .username : .notes }
+                    .accessibilityIdentifier("item.title")
+            }
+            .foregroundStyle(.white)
+            .padding(20)
+        }
+        .frame(height: 150)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: preview.tint.opacity(0.3), radius: 14, y: 6)
+        .animation(.easeInOut(duration: 0.3), value: preview.tint)
+    }
+
+    /// Drives the card so it updates as the title and website are typed.
     private var preview: VaultItem {
         switch kind {
         case .login:
@@ -146,7 +189,7 @@ struct ItemEditView: View {
 
     @ViewBuilder
     private var loginFields: some View {
-        Section {
+        Tile {
             FieldRow("Username") {
                 TextField("Username", text: $username, prompt: Text("Username or email"))
                     .autocorrectionDisabled()
@@ -154,10 +197,14 @@ struct ItemEditView: View {
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
                     #endif
+                    .focused($focusedField, equals: .username)
+                    .onSubmit { focusedField = .password }
                     .accessibilityIdentifier("item.username")
             }
+            .id(Field.username)
+            TileDivider()
             FieldRow("Password") {
-                HStack {
+                HStack(spacing: 8) {
                     Group {
                         if isPasswordRevealed {
                             TextField("Password", text: $password, prompt: Text("Required"))
@@ -170,32 +217,28 @@ struct ItemEditView: View {
                             SecureField("Password", text: $password, prompt: Text("Required"))
                         }
                     }
+                    .focused($focusedField, equals: .password)
+                    .onSubmit { focusedField = .website(0) }
                     .accessibilityIdentifier("item.password")
-                    Button {
+                    RoundIconButton(
+                        systemImage: isPasswordRevealed ? "eye.slash" : "eye",
+                        title: isPasswordRevealed ? "Hide Password" : "Reveal Password"
+                    ) {
                         isPasswordRevealed.toggle()
-                    } label: {
-                        Image(systemName: isPasswordRevealed ? "eye.slash" : "eye")
                     }
-                    .buttonStyle(.borderless)
-                    .help(isPasswordRevealed ? "Hide" : "Reveal")
-                    .accessibilityLabel(isPasswordRevealed ? "Hide Password" : "Reveal Password")
-                    Button {
+                    RoundIconButton(systemImage: "dice", title: "Generate Password") {
                         if let generated = try? PasswordGenerator.characters(CharacterOptions()).value {
                             password = generated
                             isPasswordRevealed = true
                         }
-                    } label: {
-                        Image(systemName: "dice")
                     }
-                    .buttonStyle(.borderless)
-                    .help("Generate a strong password")
-                    .accessibilityLabel("Generate Password")
                 }
             }
         }
 
-        Section("Websites") {
+        Tile(title: "Websites") {
             ForEach(urls.indices, id: \.self) { index in
+                if index > 0 { TileDivider() }
                 FieldRow("Website") {
                     TextField("Website", text: Binding(
                         get: { urls[index] },
@@ -211,29 +254,39 @@ struct ItemEditView: View {
                     .textInputAutocapitalization(.never)
                     .keyboardType(.URL)
                     #endif
+                    .focused($focusedField, equals: .website(index))
+                    .onSubmit { focusedField = index + 1 < urls.count && !urls[index].isEmpty ? .website(index + 1) : .totp }
                     .accessibilityIdentifier("item.website.\(index)")
                 }
+                .id(Field.website(index))
             }
         }
 
-        Section {
-            FieldRow("Setup Key") {
-                TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
-                    .font(.body.monospaced())
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .accessibilityIdentifier("item.totp")
+        VStack(alignment: .leading, spacing: 6) {
+            Tile(title: "One-Time Code") {
+                FieldRow("Setup Key") {
+                    TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
+                        .font(.body.monospaced())
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .focused($focusedField, equals: .totp)
+                        .onSubmit { focusedField = .notes }
+                        .accessibilityIdentifier("item.totp")
+                }
+                .id(Field.totp)
             }
-        } header: {
-            Text("One-Time Code")
-        } footer: {
-            if let totpError {
-                Text(totpError).foregroundStyle(.red)
-            } else {
-                Text("Paste the setup key or link the website shows when you turn on two-factor authentication.")
+            Group {
+                if let totpError {
+                    Text(totpError).foregroundStyle(.red)
+                } else {
+                    Text("Paste the setup key or link the website shows when you turn on two-factor authentication.")
+                        .foregroundStyle(.secondary)
+                }
             }
+            .font(.footnote)
+            .padding(.horizontal, 4)
         }
     }
 
@@ -295,8 +348,7 @@ struct ItemEditView: View {
     }
 }
 
-/// A fixed-width label with a left-aligned field, like Contacts, instead of the macOS form
-/// default that right-aligns typed text away from its label.
+/// A fixed-width label with a left-aligned field inside a tile.
 private struct FieldRow<Field: View>: View {
     let label: String
     let field: Field
@@ -309,12 +361,15 @@ private struct FieldRow<Field: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(label)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .frame(width: 92, alignment: .leading)
+                .frame(width: 84, alignment: .leading)
             field
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.leading)
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 50)
     }
 }

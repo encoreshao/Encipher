@@ -48,12 +48,8 @@ final class ItemUITests: XCTestCase {
         press(totp)
         totp.typeText(totpSecret)
         let notes = app.textViews["item.notes"]
-        #if os(macOS)
-        // The sheet is taller than the window, so Notes starts out of view; tabbing scrolls to it.
-        totp.typeText("\t")
-        #else
-        press(notes)
-        #endif
+        // Return moves to the next field, which also scrolls Notes into view above the keyboard.
+        totp.typeText("\n")
         notes.typeText("Backup codes are in the safe")
         snapshot(app, "1-new-login-filled")
         saveAndWaitForEditorToClose(in: app)
@@ -145,17 +141,16 @@ final class ItemUITests: XCTestCase {
         let name = app.textFields["folder.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         replaceText(in: name, with: "Work\n", currentLength: "New Folder".count)
-        let folder = app.staticTexts["Work"].firstMatch
-        XCTAssertTrue(folder.waitForExistence(timeout: 5), "New folder wasn't created")
+        XCTAssertTrue(chip("Work", in: app).waitForExistence(timeout: 5), "New folder wasn't created")
 
-        press(app.staticTexts["All Items"].firstMatch)
+        press(chip("All", in: app))
         press(app.staticTexts["GitHub Work"].firstMatch)
         press(app.buttons["More"].firstMatch)
         press(app.buttons["Move to Folder"].firstMatch)
         press(app.buttons["Work"].firstMatch)
 
         showSidebar(in: app)
-        press(app.staticTexts["Work"].firstMatch)
+        press(chip("Work", in: app))
         let moved = app.staticTexts["GitHub Work"].firstMatch
         XCTAssertTrue(moved.waitForExistence(timeout: 5), "Item isn't in the folder")
         snapshot(app, "7-folder")

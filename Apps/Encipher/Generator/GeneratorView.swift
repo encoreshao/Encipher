@@ -16,65 +16,102 @@ struct GeneratorView: View {
     @State private var error: String?
 
     var body: some View {
-        Form {
-            Section {
-                Text(result?.value ?? " ")
-                    .font(.title3.monospaced())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let result {
-                    Text("About \(Int(result.entropyBits)) bits of strength")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                resultCard
+
+                Picker("Type", selection: $mode) {
+                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                 }
-                HStack {
-                    Button("Regenerate", systemImage: "arrow.clockwise", action: generate)
-                    Spacer()
-                    Button("Copy", systemImage: "doc.on.doc") {
-                        if let value = result?.value { Clipboard.copySecret(value) }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                Tile {
+                    switch mode {
+                    case .characters:
+                        option { Stepper("Length: \(characters.length)", value: $characters.length, in: CharacterOptions.lengthRange) }
+                        TileDivider()
+                        option { Toggle("Lowercase (a–z)", isOn: $characters.lowercase) }
+                        TileDivider()
+                        option { Toggle("Uppercase (A–Z)", isOn: $characters.uppercase) }
+                        TileDivider()
+                        option { Toggle("Digits (0–9)", isOn: $characters.digits) }
+                        TileDivider()
+                        option { Toggle("Symbols (!@#…)", isOn: $characters.symbols) }
+                        TileDivider()
+                        option { Toggle("Avoid look-alike characters", isOn: $characters.excludeAmbiguous) }
+                    case .passphrase:
+                        option { Stepper("Words: \(passphrase.wordCount)", value: $passphrase.wordCount, in: PassphraseOptions.wordCountRange) }
+                        TileDivider()
+                        option {
+                            Picker("Separator", selection: $passphrase.separator) {
+                                Text("Hyphen").tag("-")
+                                Text("Space").tag(" ")
+                                Text("Period").tag(".")
+                                Text("Underscore").tag("_")
+                            }
+                        }
+                        TileDivider()
+                        option { Toggle("Capitalize words", isOn: $passphrase.capitalize) }
+                        TileDivider()
+                        option { Toggle("Include a number", isOn: $passphrase.includeNumber) }
                     }
                 }
-                .buttonStyle(.borderless)
-            }
 
-            Picker("Type", selection: $mode) {
-                ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-
-            switch mode {
-            case .characters:
-                Section {
-                    Stepper("Length: \(characters.length)", value: $characters.length, in: CharacterOptions.lengthRange)
-                    Toggle("Lowercase (a–z)", isOn: $characters.lowercase)
-                    Toggle("Uppercase (A–Z)", isOn: $characters.uppercase)
-                    Toggle("Digits (0–9)", isOn: $characters.digits)
-                    Toggle("Symbols (!@#…)", isOn: $characters.symbols)
-                    Toggle("Avoid look-alike characters", isOn: $characters.excludeAmbiguous)
-                }
-            case .passphrase:
-                Section {
-                    Stepper("Words: \(passphrase.wordCount)", value: $passphrase.wordCount, in: PassphraseOptions.wordCountRange)
-                    Picker("Separator", selection: $passphrase.separator) {
-                        Text("Hyphen").tag("-")
-                        Text("Space").tag(" ")
-                        Text("Period").tag(".")
-                        Text("Underscore").tag("_")
-                    }
-                    Toggle("Capitalize words", isOn: $passphrase.capitalize)
-                    Toggle("Include a number", isOn: $passphrase.includeNumber)
+                if let error {
+                    Text(error).foregroundStyle(.red)
                 }
             }
-
-            if let error {
-                Text(error).foregroundStyle(.red)
-            }
+            .padding(20)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
         .navigationTitle("Generator")
         .onAppear(perform: generate)
         .onChange(of: mode) { generate() }
         .onChange(of: characters) { generate() }
         .onChange(of: passphrase) { generate() }
+    }
+
+    private var resultCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(result?.value ?? " ")
+                .font(.system(.title2, design: .monospaced).weight(.semibold))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.numericText())
+            if let result {
+                StrengthBar(bits: result.entropyBits)
+            }
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(.snappy) { generate() }
+                } label: {
+                    Label("Regenerate", systemImage: "arrow.clockwise")
+                }
+                Button {
+                    if let value = result?.value { Clipboard.copySecret(value) }
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.subheadline.weight(.semibold))
+            .labelStyle(CapsuleLabelStyle())
+        }
+        .foregroundStyle(.white)
+        .padding(20)
+        .background(
+            LinearGradient(colors: [BrandMark.indigo, BrandMark.teal], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        )
+        .shadow(color: BrandMark.indigo.opacity(0.3), radius: 16, y: 8)
+    }
+
+    private func option<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        content()
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
     }
 
     private func generate() {
@@ -91,5 +128,46 @@ struct GeneratorView: View {
             result = nil
             self.error = error.localizedDescription
         }
+    }
+}
+
+private struct StrengthBar: View {
+    let bits: Double
+
+    private var level: (label: String, fraction: Double) {
+        switch bits {
+        case ..<50: ("Weak", 0.25)
+        case ..<80: ("Fair", 0.5)
+        case ..<110: ("Strong", 0.8)
+        default: ("Very strong", 1)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.25))
+                    Capsule().fill(BrandMark.amber).frame(width: proxy.size.width * level.fraction)
+                }
+            }
+            .frame(height: 6)
+            Text("\(level.label) · about \(Int(bits)) bits")
+                .font(.caption)
+                .opacity(0.85)
+        }
+        .animation(.snappy, value: level.fraction)
+    }
+}
+
+private struct CapsuleLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            configuration.title
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .background(.white.opacity(0.22), in: Capsule())
     }
 }

@@ -18,47 +18,44 @@ struct ItemDetailView: View {
     }
 
     private var details: some View {
-        Form {
-            Section {
-                header
-            }
-
-            content
-
-            if !item.notes.isEmpty {
-                Section("Notes") {
-                    Text(item.notes)
-                        .textSelection(.enabled)
-                }
-            }
-
-            if !item.passwordHistory.isEmpty {
-                Section("Password History") {
-                    ForEach(Array(item.passwordHistory.reversed().enumerated()), id: \.offset) { _, entry in
-                        CopyRow(
-                            label: entry.retiredAt.formatted(date: .abbreviated, time: .shortened),
-                            value: entry.password,
-                            isSecret: true
-                        )
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HeroCard(item: item)
+                content
+                if !item.notes.isEmpty {
+                    Tile(title: "Notes") {
+                        Text(item.notes)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
                     }
                 }
-            }
-
-            Section {
-            } footer: {
+                if !item.passwordHistory.isEmpty {
+                    Tile(title: "Password History") {
+                        ForEach(Array(item.passwordHistory.reversed().enumerated()), id: \.offset) { index, entry in
+                            if index > 0 { TileDivider() }
+                            CopyRow(
+                                label: entry.retiredAt.formatted(date: .abbreviated, time: .shortened),
+                                value: entry.password,
+                                isSecret: true
+                            )
+                        }
+                    }
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
                 Text("Created \(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · Modified \(item.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity)
             }
-
-            if let error {
-                Text(error).foregroundStyle(.red)
-            }
+            .padding(20)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
-        .frame(maxWidth: 760)
-        .frame(maxWidth: .infinity)
-        #if os(iOS)
         .navigationTitle(item.title)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
@@ -96,81 +93,117 @@ struct ItemDetailView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 14) {
-            ItemIcon(item: item, size: 56)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.title)
-                    .font(.title2.weight(.semibold))
-                    .lineLimit(2)
-                HStack(spacing: 10) {
-                    Text(item.kind.name)
-                    if let folder = item.folder {
-                        Label(folder, systemImage: "folder")
-                    }
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, 4)
-    }
-
     @ViewBuilder
     private var content: some View {
         switch item.content {
         case .login(let login):
-            Section {
+            Tile {
                 if !login.username.isEmpty {
                     CopyRow(label: "Username", value: login.username)
+                    TileDivider()
                 }
                 CopyRow(label: "Password", value: login.password, isSecret: true)
                 if let totp = login.totp {
+                    TileDivider()
                     TOTPRow(config: totp)
                 }
             }
             if !login.urls.isEmpty {
-                Section("Websites") {
-                    ForEach(login.urls, id: \.value) { url in
+                Tile(title: "Websites") {
+                    ForEach(Array(login.urls.enumerated()), id: \.offset) { index, url in
+                        if index > 0 { TileDivider() }
                         WebsiteRow(address: url.value)
                     }
                 }
             }
         case .passkey(let passkey):
-            Section {
-                LabeledContent("Website", value: passkey.relyingPartyID)
-                LabeledContent("Username", value: passkey.username)
+            Tile {
+                CopyRow(label: "Website", value: passkey.relyingPartyID)
+                TileDivider()
+                CopyRow(label: "Username", value: passkey.username)
             }
         case .card(let card):
-            Section {
+            Tile {
                 CopyRow(label: "Cardholder", value: card.cardholderName)
+                TileDivider()
                 CopyRow(label: "Number", value: card.number, isSecret: true)
                 if let month = card.expiryMonth, let year = card.expiryYear {
-                    LabeledContent("Expires", value: String(format: "%02d/%d", month, year))
+                    TileDivider()
+                    CopyRow(label: "Expires", value: String(format: "%02d/%d", month, year))
                 }
                 if !card.securityCode.isEmpty {
+                    TileDivider()
                     CopyRow(label: "Security Code", value: card.securityCode, isSecret: true)
                 }
             }
         case .identity(let identity):
-            Section {
+            Tile {
                 CopyRow(label: "Name", value: identity.fullName)
-                if !identity.email.isEmpty { CopyRow(label: "Email", value: identity.email) }
-                if !identity.phone.isEmpty { CopyRow(label: "Phone", value: identity.phone) }
-                if !identity.address.isEmpty { CopyRow(label: "Address", value: identity.address) }
+                if !identity.email.isEmpty { TileDivider(); CopyRow(label: "Email", value: identity.email) }
+                if !identity.phone.isEmpty { TileDivider(); CopyRow(label: "Phone", value: identity.phone) }
+                if !identity.address.isEmpty { TileDivider(); CopyRow(label: "Address", value: identity.address) }
             }
         case .secureNote:
             EmptyView()
         }
 
         if !item.customFields.isEmpty {
-            Section("Other Fields") {
-                ForEach(Array(item.customFields.enumerated()), id: \.offset) { _, field in
+            Tile(title: "Other Fields") {
+                ForEach(Array(item.customFields.enumerated()), id: \.offset) { index, field in
+                    if index > 0 { TileDivider() }
                     CopyRow(label: field.label, value: field.value, isSecret: field.isConcealed)
                 }
             }
         }
+    }
+}
+
+/// The item's card, enlarged: the same colours as on the home grid so it's recognisable.
+struct HeroCard: View {
+    let item: VaultItem
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            // The watermark is an overlay so its large glyph can't grow the card.
+            CardBackground(tint: item.tint)
+                .overlay(alignment: .bottomTrailing) {
+                    Group {
+                        if let initial = item.initial {
+                            Text(initial).font(.system(size: 200, weight: .black, design: .rounded))
+                        } else {
+                            Image(systemName: item.kind.symbol).font(.system(size: 130, weight: .bold))
+                        }
+                    }
+                    .foregroundStyle(.white.opacity(0.1))
+                    .offset(x: 20, y: 60)
+                    .accessibilityHidden(true)
+                }
+
+            VStack(alignment: .leading, spacing: 6) {
+                ItemIcon(item: item, size: 44)
+                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.35)))
+                Spacer(minLength: 0)
+                Text(item.title)
+                    .font(.system(.title, design: .rounded).weight(.bold))
+                    .lineLimit(2)
+                HStack(spacing: 8) {
+                    Text(item.primaryHost ?? item.kind.name)
+                    if let folder = item.folder {
+                        Label(folder, systemImage: "folder.fill")
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.white.opacity(0.2), in: Capsule())
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+                .opacity(0.9)
+            }
+            .foregroundStyle(.white)
+            .padding(20)
+        }
+        .frame(height: 190)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: item.tint.opacity(0.35), radius: 16, y: 8)
     }
 }
 
@@ -182,19 +215,26 @@ private struct WebsiteRow: View {
     }
 
     var body: some View {
-        HStack {
+        HStack(spacing: 10) {
+            Image(systemName: "globe")
+                .foregroundStyle(.secondary)
             Text(address)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer()
+            Spacer(minLength: 0)
             if let url, url.scheme == "https" || url.scheme == "http" {
                 Link(destination: url) {
-                    Image(systemName: "arrow.up.forward.app")
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(Color.accentColor.opacity(0.12), in: Circle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .help("Open in Browser")
                 .accessibilityLabel("Open \(address)")
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
     }
 }

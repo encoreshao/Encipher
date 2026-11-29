@@ -7,7 +7,7 @@ struct ItemIcon: View {
     let item: VaultItem
     var size: CGFloat = 32
 
-    private static let palette: [Color] = [
+    static let palette: [Color] = [
         Color(red: 0.25, green: 0.13, blue: 0.66),
         Color(red: 0.02, green: 0.55, blue: 0.56),
         Color(red: 0.85, green: 0.35, blue: 0.20),
@@ -36,25 +36,9 @@ struct ItemIcon: View {
             .accessibilityHidden(true)
     }
 
-    private var initial: String? {
-        switch item.content {
-        case .login, .passkey:
-            let source = item.primaryHost ?? item.title
-            return source.first.map { String($0).uppercased() }
-        default:
-            return nil
-        }
-    }
+    private var initial: String? { item.initial }
 
-    /// Stable across launches, unlike `hashValue`.
-    private var color: Color {
-        guard case .login = item.content else {
-            return Self.palette[item.kind.paletteIndex]
-        }
-        let key = (item.primaryHost ?? item.title).lowercased()
-        let hash = key.unicodeScalars.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ $1.value }
-        return Self.palette[Int(hash % UInt32(Self.palette.count))]
-    }
+    private var color: Color { item.tint }
 }
 
 enum ItemKind: CaseIterable {
@@ -90,7 +74,7 @@ enum ItemKind: CaseIterable {
         }
     }
 
-    fileprivate var paletteIndex: Int {
+    var paletteIndex: Int {
         switch self {
         case .login: 0
         case .passkey: 3
@@ -143,7 +127,36 @@ extension VaultItem {
         }
     }
 
+    /// Stable across launches, unlike `hashValue`, so a card keeps its colour.
+    var tint: Color {
+        guard case .login = content else {
+            return ItemIcon.palette[kind.paletteIndex]
+        }
+        let key = (primaryHost ?? title).lowercased()
+        let hash = key.unicodeScalars.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ $1.value }
+        return ItemIcon.palette[Int(hash % UInt32(ItemIcon.palette.count))]
+    }
+
+    var initial: String? {
+        switch content {
+        case .login, .passkey: (primaryHost ?? title).first.map { String($0).uppercased() }
+        default: nil
+        }
+    }
+
     var password: String? {
         if case .login(let login) = content, !login.password.isEmpty { login.password } else { nil }
+    }
+}
+
+/// The item's colour, darkening toward the bottom-right corner, behind cards.
+struct CardBackground: View {
+    let tint: Color
+
+    var body: some View {
+        ZStack {
+            tint
+            LinearGradient(colors: [.white.opacity(0.12), .clear, .black.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 }

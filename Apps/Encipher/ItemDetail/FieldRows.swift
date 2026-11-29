@@ -2,6 +2,29 @@ import EncipherModels
 import EncipherUtilities
 import SwiftUI
 
+/// A soft rounded card that groups related fields on the item page and in the editor.
+struct Tile<Content: View>: View {
+    var title: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title {
+                Text(title)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 4)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                content
+            }
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.05)))
+        }
+    }
+}
+
+/// A small caption above its value, with reveal and copy buttons on the right.
 struct CopyRow: View {
     let label: String
     let value: String
@@ -10,25 +33,47 @@ struct CopyRow: View {
     @State private var isRevealed = false
 
     var body: some View {
-        LabeledContent(label) {
-            HStack {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text(isSecret && !isRevealed ? String(repeating: "•", count: 10) : value)
                     .font(isSecret ? .body.monospaced() : .body)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                if isSecret {
-                    Button {
-                        isRevealed.toggle()
-                    } label: {
-                        Image(systemName: isRevealed ? "eye.slash" : "eye")
-                    }
-                    .buttonStyle(.borderless)
-                    .help(isRevealed ? "Hide" : "Reveal")
-                    .accessibilityLabel(isRevealed ? "Hide" : "Reveal")
-                }
-                CopyButton(value: value)
+                    .textSelection(.enabled)
             }
+            Spacer(minLength: 0)
+            if isSecret {
+                RoundIconButton(systemImage: isRevealed ? "eye.slash" : "eye", title: isRevealed ? "Hide" : "Reveal") {
+                    isRevealed.toggle()
+                }
+            }
+            CopyButton(value: value)
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+}
+
+struct RoundIconButton: View {
+    let systemImage: String
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: 32, height: 32)
+                .background(Color.accentColor.opacity(0.12), in: Circle())
+                .foregroundStyle(Color.accentColor)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -38,16 +83,11 @@ struct CopyButton: View {
     @State private var didCopy = false
 
     var body: some View {
-        Button {
+        RoundIconButton(systemImage: didCopy ? "checkmark" : "doc.on.doc", title: "Copy") {
             Clipboard.copySecret(value)
             didCopy = true
-        } label: {
-            Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(.borderless)
-        .help("Copy (cleared from the clipboard after 30 seconds)")
-        .accessibilityLabel("Copy")
+        .contentTransition(.symbolEffect(.replace))
         .task(id: didCopy) {
             guard didCopy else { return }
             try? await Task.sleep(for: .seconds(1.5))
@@ -63,15 +103,22 @@ struct TOTPRow: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let code = (try? TOTP.code(for: config, at: context.date)) ?? "------"
             let remaining = TOTP.secondsRemaining(for: config, at: context.date)
-            LabeledContent("One-Time Code") {
-                HStack {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("One-Time Code")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     Text(Self.grouped(code))
-                        .font(.title3.monospacedDigit())
+                        .font(.system(.title2, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(remaining <= 5 ? .red : .primary)
                         .accessibilityIdentifier("totp.code")
-                    CountdownRing(remaining: remaining, period: config.period)
-                    CopyButton(value: code)
                 }
+                Spacer(minLength: 0)
+                CountdownRing(remaining: remaining, period: config.period)
+                CopyButton(value: code)
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
     }
 
@@ -90,13 +137,21 @@ private struct CountdownRing: View {
             Circle().stroke(.quaternary, lineWidth: 3)
             Circle()
                 .trim(from: 0, to: Double(remaining) / Double(max(period, 1)))
-                .stroke(remaining <= 5 ? Color.red : Color.accentColor, lineWidth: 3)
+                .stroke(remaining <= 5 ? Color.red : Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 1), value: remaining)
             Text("\(remaining)")
                 .font(.caption2.monospacedDigit())
         }
-        .frame(width: 26, height: 26)
+        .frame(width: 28, height: 28)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(remaining) seconds remaining")
+    }
+}
+
+/// A hairline between rows inside a tile.
+struct TileDivider: View {
+    var body: some View {
+        Divider().padding(.leading, 16)
     }
 }

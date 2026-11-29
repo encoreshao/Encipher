@@ -44,27 +44,24 @@ extension XCTestCase {
         #endif
     }
 
-    /// On iPhone the detail is a pushed page; go back to the list. On macOS all columns are visible.
+    /// Pops pushed pages until the home grid is showing.
     @MainActor
     func showList(in app: XCUIApplication) {
-        #if os(iOS)
-        let back = app.navigationBars.buttons["All Items"]
-        if back.waitForExistence(timeout: 2) {
-            back.tap()
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Encipher", "Back"])).firstMatch
+        for _ in 0..<3 where back.waitForExistence(timeout: 2) {
+            press(back)
         }
-        #endif
     }
 
-    /// On iPhone, Lock and Settings live on the sidebar page at the root of the stack.
     @MainActor
     func showSidebar(in app: XCUIApplication) {
-        #if os(iOS)
         showList(in: app)
-        let back = app.navigationBars.buttons["Encipher"]
-        if back.waitForExistence(timeout: 2) {
-            back.tap()
-        }
-        #endif
+    }
+
+    /// Folder chips are buttons labelled with their name and item count.
+    @MainActor
+    func chip(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")).firstMatch
     }
 
     @MainActor
