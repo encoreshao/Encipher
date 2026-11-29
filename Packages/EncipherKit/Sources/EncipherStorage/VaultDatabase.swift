@@ -52,7 +52,82 @@ public final class VaultDatabase: Sendable {
         )
         #endif
         writer = try DatabasePool(path: url.path, configuration: Self.configuration)
+        try Self.snapshotIfDue(writer, to: directory.appending(path: "Snapshots", directoryHint: .isDirectory), now: Date())
         try Self.migrator.migrate(writer)
+    }
+
+    // MARK: Snapshots and moving
+
+    /// How many local snapshots to keep, newest first.
+    public static let snapshotLimit = 7
+    static let snapshotInterval: TimeInterval = 24 * 60 * 60
+
+    /// Copies the (already encrypted) database before a schema upgrade, and otherwise at most
+    /// once a day, so a bad upgrade or bug can always be rolled back. Keeps the newest few.
+    static func snapshotIfDue(_ writer: any DatabaseWriter, to directory: URL, now: Date) throws {
+        let (hasVault, isUpgrading) = try writer.read { db in
+            let hasVault = try db.tableExists(HeaderRow.databaseTableName) && HeaderRow.fetchCount(db) > 0
+            return (hasVault, try !migrator.hasCompletedMigrations(db))
+        }
+        guard hasVault else { return }
+        let existing = snapshots(in: directory)
+        if !isUpgrading, let latest = existing.first, now.timeIntervalSince(latest.date) < snapshotInterval { return }
+
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        #if os(iOS)
+        try FileManager.default.setAttributes(
+            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: directory.path
+        )
+        #endif
+        let destination = try DatabaseQueue(path: directory.appending(path: snapshotName(for: now)).path)
+        try writer.backup(to: destination)
+        for old in snapshots(in: directory).dropFirst(snapshotLimit) {
+            try? FileManager.default.removeItem(at: old.url)
+        }
+    }
+
+    /// Snapshot files, newest first.
+    public static func snapshots(in directory: URL) -> [(url: URL, date: Date)] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return files.compactMap { url in
+            guard url.pathExtension == "sqlite", let date = snapshotDate(url.deletingPathExtension().lastPathComponent) else { return nil }
+            return (url, date)
+        }
+        .sorted { $0.date > $1.date }
+    }
+
+    /// `vault-<unix seconds>.sqlite`: sortable and unambiguous across time zones and locales.
+    static func snapshotName(for date: Date) -> String {
+        "vault-\(Int(date.timeIntervalSince1970)).sqlite"
+    }
+
+    private static func snapshotDate(_ name: String) -> Date? {
+        guard name.hasPrefix("vault-"), let seconds = Int(name.dropFirst("vault-".count)) else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
+    }
+
+    /// Moves a vault to a new location by copying it, for when the app's storage location
+    /// changes between builds. Never replaces a database that already holds a vault (one created
+    /// empty, e.g. by the AutoFill extension, is fine) and leaves the original in place. Returns
+    /// whether anything was copied.
+    @discardableResult
+    public static func copyIfMissing(from source: URL, to destination: URL) throws -> Bool {
+        let files = FileManager.default
+        guard files.fileExists(atPath: source.path), try containsVault(at: source), try !containsVault(at: destination) else {
+            return false
+        }
+        try files.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let from = try DatabaseQueue(path: source.path)
+        let to = try DatabaseQueue(path: destination.path)
+        try from.backup(to: to)
+        return true
+    }
+
+    private static func containsVault(at url: URL) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        return try DatabaseQueue(path: url.path).read { db in
+            try db.tableExists(HeaderRow.databaseTableName) && HeaderRow.fetchCount(db) > 0
+        }
     }
 
     private init(writer: any DatabaseWriter) throws {

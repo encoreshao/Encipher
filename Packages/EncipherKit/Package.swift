@@ -44,7 +44,7 @@ let package = Package(
         .testTarget(name: "EncipherStorageTests", dependencies: ["EncipherStorage"]),
         .testTarget(name: "EncipherUtilitiesTests", dependencies: ["EncipherUtilities"]),
         .testTarget(name: "EncipherAutoFillCoreTests", dependencies: ["EncipherAutoFillCore"]),
-        .testTarget(name: "EncipherVaultTests", dependencies: ["EncipherVault"]),
+        .testTarget(name: "EncipherVaultTests", dependencies: ["EncipherVault"], resources: [.copy("Fixtures")]),
         .testTarget(name: "EncipherSyncTests", dependencies: ["EncipherSync", "EncipherVault"]),
     ]
 )

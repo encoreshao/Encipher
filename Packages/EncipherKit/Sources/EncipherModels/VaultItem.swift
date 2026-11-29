@@ -45,6 +45,33 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+extension VaultItem {
+    enum CodingKeys: String, CodingKey {
+        case id, title, content, folder, tags, isFavorite, notes, customFields, passwordHistory, createdAt, modifiedAt, revision
+    }
+
+    /// Fields other than the identity, title and content are optional when reading, so items saved
+    /// by older versions still open after new fields are added. New fields must follow suit.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let now = Date()
+        self.init(
+            id: try c.decode(UUID.self, forKey: .id),
+            title: try c.decode(String.self, forKey: .title),
+            content: try c.decode(ItemContent.self, forKey: .content),
+            folder: try c.decodeIfPresent(String.self, forKey: .folder),
+            tags: try c.decodeIfPresent([String].self, forKey: .tags) ?? [],
+            isFavorite: try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false,
+            notes: try c.decodeIfPresent(String.self, forKey: .notes) ?? "",
+            customFields: try c.decodeIfPresent([CustomField].self, forKey: .customFields) ?? [],
+            passwordHistory: try c.decodeIfPresent([PasswordHistoryEntry].self, forKey: .passwordHistory) ?? [],
+            createdAt: try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? now,
+            modifiedAt: try c.decodeIfPresent(Date.self, forKey: .modifiedAt) ?? now,
+            revision: try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
+        )
+    }
+}
+
 extension Date {
     /// Item dates are stored as whole milliseconds; rounding before saving makes a
     /// decrypted item compare equal to the one that was saved.

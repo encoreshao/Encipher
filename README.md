@@ -93,6 +93,19 @@ Encipher is written in Swift and SwiftUI. It targets macOS 14 and iOS 17, and us
 
 Re-run `xcodegen generate` after adding or moving files.
 
+### Upgrades never lose data
+
+- The vault lives outside the app bundle, so installing a new build only replaces the app.
+  `scripts/install-mac.sh` (add `--signed` once signing works) also copies the vault aside first.
+- Before any database schema upgrade, and otherwise once a day, the app snapshots the encrypted
+  vault into a `Snapshots` folder next to it, keeping the newest seven.
+- The first signed build copies a vault made by an unsigned build into the shared container,
+  never replacing one that already holds a vault, and leaves the original in place.
+- Rules for changes: database changes are new migrations, never edits to old ones; new item
+  fields must be optional or have defaults (see `VaultItem.init(from:)`); a format change adds a
+  new fixture to `Tests/EncipherVaultTests/Fixtures` while every old fixture must keep opening
+  (`UpgradeCompatibilityTests`).
+
 ### Tests
 
 ```

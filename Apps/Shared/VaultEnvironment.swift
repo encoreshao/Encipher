@@ -12,11 +12,17 @@ enum VaultEnvironment {
         }
         // Unsigned builds can't write to the App Group container (macOS still returns its path).
         if keychainAccessGroup == nil {
-            return URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
+            return unsignedBuildDatabaseURL
         }
         #endif
-        return try VaultDatabase.defaultURL()
+        let url = try VaultDatabase.defaultURL()
+        // A vault made by an unsigned build moves into the shared container the first time a signed
+        // build runs. The original stays where it was.
+        try? VaultDatabase.copyIfMissing(from: unsignedBuildDatabaseURL, to: url)
+        return url
     }
+
+    private static let unsignedBuildDatabaseURL = URL.applicationSupportDirectory.appending(path: "Encipher-Debug/vault.sqlite")
 
     #if DEBUG
     static let isUITesting = ProcessInfo.processInfo.arguments.contains("-resetVaultForUITests")
