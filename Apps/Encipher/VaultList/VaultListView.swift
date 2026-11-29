@@ -202,6 +202,7 @@ private struct MacVaultView: View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 12) {
+                    macHeader
                     SearchField()
                     FolderTabs(filter: $filter)
                     VaultNotices()
@@ -226,21 +227,26 @@ private struct MacVaultView: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarItem {
-                Button { selection = .generator } label: { Label("Password Generator", systemImage: "dice") }
-                    .help("Password Generator")
-            }
-            ToolbarItem {
-                Button { selection = .newItem(folder: filter.folder) } label: { Label("New Item", systemImage: "plus") }
-                    .keyboardShortcut("n")
-                    .help("New Item (⌘N)")
-            }
-        }
         .onChange(of: selection) { model.recordActivity() }
         .onChange(of: model.allItems.map(\.id)) { _, ids in
             if case .item(let id)? = selection, !ids.contains(id) { selection = nil }
         }
+    }
+
+    /// Sits below the window's close/minimise/zoom buttons, which overlap the content now that
+    /// there is no title bar.
+    private var macHeader: some View {
+        HStack(spacing: 8) {
+            Text("Encipher")
+                .font(.title2.weight(.bold))
+            Spacer()
+            CircleButton(title: "Password Generator", systemImage: "dice") { selection = .generator }
+            CircleButton(title: "New Item", systemImage: "plus", isProminent: true) {
+                selection = .newItem(folder: filter.folder)
+            }
+            .keyboardShortcut("n")
+        }
+        .padding(.top, 34)
     }
 
     private var list: some View {

@@ -20,6 +20,23 @@ struct ItemDetailView: View {
     private var details: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                #if os(macOS)
+                HStack(spacing: 8) {
+                    Spacer()
+                    Button("Edit") { isEditing = true }
+                        .keyboardShortcut("e")
+                        .help("Edit (⌘E)")
+                    Menu {
+                        ItemActions(item: item) { isConfirmingDelete = true }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                    }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More")
+                }
+                .controlSize(.large)
+                #endif
                 HeroPass(item: item)
 
                 let fields = CopyField.available(in: item)
@@ -70,11 +87,11 @@ struct ItemDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        #if os(iOS)
         .toolbar {
             ToolbarItem {
                 Button("Edit") { isEditing = true }
                     .keyboardShortcut("e")
-                    .help("Edit (⌘E)")
             }
             ToolbarItem {
                 Menu {
@@ -82,9 +99,9 @@ struct ItemDetailView: View {
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
-                .help("More")
             }
         }
+        #endif
         .confirmationDialog("Delete “\(item.title)”?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive) {
                 Task { error = await model.delete(id: item.id) }

@@ -14,20 +14,21 @@ final class SettingsUITests: XCTestCase {
         openSettings(in: app)
         snapshot(app, "1-settings")
 
-        let importButton = app.buttons["Import Passwords"]
-        #if os(iOS)
-        // The row sits half under the home indicator, where it counts as hittable but taps miss.
-        app.collectionViews.firstMatch.swipeUp()
-        #endif
-        press(importButton)
+        openSection("Import & Backup", in: app)
+        press(app.buttons["Import Passwords"])
         XCTAssertTrue(app.buttons["Choose CSV File…"].waitForExistence(timeout: 10))
         snapshot(app, "2-import-page")
-        goBack(in: app)
+        goBack(to: "Import & Backup", in: app)
+        snapshot(app, "3-import-and-backup")
+        #if os(iOS)
+        goBack(to: "Settings", in: app)
+        #endif
 
+        openSection("Security", in: app)
         press(app.buttons["Change Master Password"])
         let current = app.secureTextFields["changePassword.current"]
         XCTAssertTrue(current.waitForExistence(timeout: 10))
-        snapshot(app, "3-change-password-page")
+        snapshot(app, "4-change-password-page")
         #if os(iOS)
         changeMasterPassword(in: app)
         #endif
@@ -47,7 +48,7 @@ final class SettingsUITests: XCTestCase {
             field.typeText(text)
         }
         press(app.buttons["Change"])
-        XCTAssertTrue(app.buttons["Import Passwords"].waitForExistence(timeout: 30), "Didn't return to Settings after changing the password")
+        XCTAssertTrue(app.buttons["Rotate Vault Key"].waitForExistence(timeout: 30), "Didn't return to Security after changing the password")
 
         lockVault(in: app)
         let unlockField = app.secureTextFields["unlock.secret"]
@@ -66,16 +67,22 @@ final class SettingsUITests: XCTestCase {
         showSidebar(in: app)
         press(app.buttons["Settings"].firstMatch)
         #endif
-        XCTAssertTrue(app.buttons["Import Passwords"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Security"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// iPhone: a row in the Settings list. Mac: a tab in the Settings window.
+    @MainActor
+    private func openSection(_ name: String, in app: XCUIApplication) {
+        press(app.buttons[name].firstMatch)
     }
 
     @MainActor
-    private func goBack(in app: XCUIApplication) {
+    private func goBack(to page: String, in app: XCUIApplication) {
         #if os(macOS)
         press(app.buttons["Back"].firstMatch)
         #else
-        app.navigationBars.buttons["Settings"].tap()
+        app.navigationBars.buttons[page].tap()
         #endif
-        XCTAssertTrue(app.buttons["Import Passwords"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 10))
     }
 }

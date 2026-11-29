@@ -2,25 +2,129 @@ import EncipherCrypto
 import EncipherVault
 import SwiftUI
 
+/// The four groups of settings, shown as tabs on the Mac and as a list on iPhone.
+enum SettingsSection: String, CaseIterable, Identifiable {
+    case general = "General"
+    case security = "Security"
+    case data = "Import & Backup"
+    case sync = "iCloud Sync"
+
+    var id: Self { self }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .security: "lock.shield.fill"
+        case .data: "externaldrive.fill"
+        case .sync: "icloud.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .general: .gray
+        case .security: .blue
+        case .data: .orange
+        case .sync: .cyan
+        }
+    }
+
+    @ViewBuilder
+    var page: some View {
+        switch self {
+        case .general: GeneralSettings()
+        case .security: SecuritySettings()
+        case .data: DataSettings()
+        case .sync: SyncSettings()
+        }
+    }
+}
+
+/// iPhone: a short list of sections, each opening its own page, like the system Settings app.
 struct SettingsView: View {
     static let showMenuBarExtraKey = "showMenuBarExtra"
 
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 14) {
+                    BrandMark()
+                        .frame(width: 52, height: 52)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Encipher")
+                            .font(.title3.weight(.semibold))
+                        Text("End-to-end encrypted on this device")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                ForEach(SettingsSection.allCases) { section in
+                    NavigationLink {
+                        section.page
+                    } label: {
+                        SettingsSectionLabel(section: section)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Settings")
+    }
+}
+
+/// Mac: the Settings window, with a tab per section.
+struct MacSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var selection = SettingsSection.general
+
+    var body: some View {
+        TabView(selection: $selection) {
+            ForEach(SettingsSection.allCases) { section in
+                NavigationStack { section.page }
+                    .tabItem { Label(section.rawValue, systemImage: section.symbol) }
+                    .tag(section)
+            }
+        }
+        .frame(width: 560, height: 480)
+        // A new recovery key is shown in the main window; close Settings so it isn't hidden.
+        .onChange(of: model.pendingRecoveryKey) { _, key in
+            if key != nil { dismiss() }
+        }
+    }
+}
+
+private struct SettingsSectionLabel: View {
+    let section: SettingsSection
+
+    var body: some View {
+        Label {
+            Text(section.rawValue)
+        } icon: {
+            Image(systemName: section.symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(section.tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+    }
+}
+
+private struct GeneralSettings: View {
     @Environment(AppModel.self) private var model
     #if os(macOS)
-    @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
     #endif
     @State private var error: String?
     @State private var isWorking = false
 
-    private var isUnlocked: Bool { model.phase == .unlocked }
-
     var body: some View {
         Form {
             Section {
                 if model.availableBiometry == .none {
-                    Text("Face ID or Touch ID isn't set up on this device.")
-                        .foregroundStyle(.secondary)
+                    LabeledContent("Face ID or Touch ID", value: "Not set up on this device")
                 } else {
                     Toggle(
                         "Unlock with \(model.availableBiometry.displayName)",
@@ -29,12 +133,7 @@ struct SettingsView: View {
                             set: { enabled in Task { await setBiometrics(enabled) } }
                         )
                     )
-                    .disabled(isWorking || !isUnlocked)
-                }
-                if let notice = model.biometricStatus.passwordNotice {
-                    Text(notice)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    .disabled(isWorking || model.phase != .unlocked)
                 }
                 Picker("Lock after", selection: Binding(
                     get: { model.autoLockSeconds },
@@ -46,34 +145,14 @@ struct SettingsView: View {
                     Text("1 hour").tag(3600)
                     Text("Never").tag(0)
                 }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
             } header: {
                 Text("Unlock")
             } footer: {
-                Text("Your master password is still needed after a restart, at least every 14 days, and whenever the Face ID or fingerprints on this device change. The vault also locks when the screen locks.")
+                Text(model.biometricStatus.passwordNotice ?? "Your master password is still needed after a restart, at least every 14 days, and when the enrolled faces or fingerprints change. Encipher also locks when the screen locks.")
             }
-
-            Section {
-                NavigationLink("Change Master Password") { ChangePasswordView() }
-                NavigationLink("Create New Recovery Key") {
-                    ConfirmWithPasswordView(
-                        title: "New Recovery Key",
-                        explanation: "Your current recovery key will stop working. Write down the new one when it appears.",
-                        actionLabel: "Create"
-                    ) { await model.regenerateRecoveryKey(password: $0) }
-                }
-                NavigationLink("Rotate Vault Key") {
-                    ConfirmWithPasswordView(
-                        title: "Rotate Vault Key",
-                        explanation: "Re-encrypts every item with a new key and issues a new recovery key. Your other devices will ask for the master password.",
-                        actionLabel: "Rotate"
-                    ) { await model.rotateVaultKey(password: $0) }
-                }
-            } header: {
-                Text("Master Password & Recovery")
-            } footer: {
-                Text("Rotate the vault key if your master password or a device may have been exposed. Every item is re-encrypted, you get a new recovery key, and your other devices must unlock with the master password again.")
-            }
-            .disabled(!isUnlocked)
 
             #if os(macOS)
             Section {
@@ -86,7 +165,6 @@ struct SettingsView: View {
                 }
                 if model.quickAccessShortcutUnavailable {
                     Text("Another app already uses this shortcut. Choose a different one.")
-                        .font(.callout)
                         .foregroundStyle(.orange)
                 }
             } header: {
@@ -102,30 +180,111 @@ struct SettingsView: View {
                     set: { model.websiteIcons.isEnabled = $0 }
                 ))
             } header: {
-                Text("Website Icons")
+                Text("Appearance")
             } footer: {
-                Text("Encipher downloads each icon directly from the website, never through another service, and keeps it encrypted on this device. Turning this off deletes the saved icons.")
+                Text("Icons are downloaded directly from each website, never through another service, and kept encrypted on this device. Turning this off deletes them.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("General")
+    }
+
+    private func setBiometrics(_ enabled: Bool) async {
+        isWorking = true
+        error = await model.setBiometricsEnabled(enabled)
+        isWorking = false
+    }
+}
+
+private struct SecuritySettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink {
+                    ChangePasswordView()
+                } label: {
+                    SettingsRow(title: "Change Master Password", detail: "Your other devices will ask for the new one", symbol: "key")
+                }
+            } header: {
+                Text("Master Password")
             }
 
             Section {
-                NavigationLink("Import Passwords") { ImportView() }
-                    .disabled(!isUnlocked)
+                NavigationLink {
+                    ConfirmWithPasswordView(
+                        title: "New Recovery Key",
+                        explanation: "Your current recovery key will stop working. Write down the new one when it appears.",
+                        actionLabel: "Create"
+                    ) { await model.regenerateRecoveryKey(password: $0) }
+                } label: {
+                    SettingsRow(title: "Create New Recovery Key", detail: "The old key stops working", symbol: "doc.text")
+                }
+                NavigationLink {
+                    ConfirmWithPasswordView(
+                        title: "Rotate Vault Key",
+                        explanation: "Re-encrypts every item with a new key and issues a new recovery key. Your other devices will ask for the master password.",
+                        actionLabel: "Rotate"
+                    ) { await model.rotateVaultKey(password: $0) }
+                } label: {
+                    SettingsRow(title: "Rotate Vault Key", detail: "If a device or your password may be exposed", symbol: "arrow.triangle.2.circlepath")
+                }
+            } header: {
+                Text("Recovery")
+            } footer: {
+                Text("Rotating re-encrypts every item, gives you a new recovery key, and signs your other devices out until they enter the master password.")
+            }
+        }
+        .formStyle(.grouped)
+        .disabled(model.phase != .unlocked)
+        .navigationTitle("Security")
+    }
+}
+
+private struct DataSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink {
+                    ImportView()
+                } label: {
+                    SettingsRow(title: "Import Passwords", detail: "From Chrome, Safari, Firefox, Bitwarden or 1Password", symbol: "square.and.arrow.down")
+                }
             } header: {
                 Text("Import")
-            } footer: {
-                Text("Bring in logins from Chrome, Safari, Firefox, Bitwarden or 1Password.")
             }
 
             Section {
-                NavigationLink("Export Encrypted Backup") { ExportBackupView() }
-                NavigationLink("Restore from Backup") { RestoreBackupView() }
+                NavigationLink {
+                    ExportBackupView()
+                } label: {
+                    SettingsRow(title: "Export Encrypted Backup", detail: "Protected by its own password", symbol: "lock.doc")
+                }
+                NavigationLink {
+                    RestoreBackupView()
+                } label: {
+                    SettingsRow(title: "Restore from Backup", detail: "Adds items that aren't already in your vault", symbol: "clock.arrow.circlepath")
+                }
             } header: {
                 Text("Backup")
             } footer: {
-                Text("A backup file is encrypted with its own password. Its format is documented, so it can be opened even without Encipher.")
+                Text("The backup format is documented, so a backup can be opened even without Encipher.")
             }
-            .disabled(!isUnlocked)
+        }
+        .formStyle(.grouped)
+        .disabled(model.phase != .unlocked)
+        .navigationTitle("Import & Backup")
+    }
+}
 
+private struct SyncSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
             Section {
                 LabeledContent("Status", value: model.syncDescription)
                 if model.unverifiedRemoteChangeCount > 0 {
@@ -135,29 +294,37 @@ struct SettingsView: View {
                     )
                     .foregroundStyle(.orange)
                 }
-            } header: {
-                Text("iCloud Sync")
             } footer: {
                 Text("Your vault syncs end-to-end encrypted through your private iCloud database. Apple can't read it.")
             }
-
-            if let error {
-                Text(error).foregroundStyle(.red)
-            }
         }
         .formStyle(.grouped)
-        .navigationTitle("Settings")
-        #if os(macOS)
-        // A new recovery key is shown in the main window; close the Settings window.
-        .onChange(of: model.pendingRecoveryKey) { _, key in
-            if key != nil { dismiss() }
-        }
-        #endif
+        .navigationTitle("iCloud Sync")
     }
+}
 
-    private func setBiometrics(_ enabled: Bool) async {
-        isWorking = true
-        error = await model.setBiometricsEnabled(enabled)
-        isWorking = false
+/// A setting that opens a page: title, a one-line explanation and an icon.
+private struct SettingsRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
     }
 }

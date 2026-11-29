@@ -46,6 +46,9 @@ struct EncipherApp: App {
                     await model.start()
                 }
         }
+        #if os(macOS)
+        .windowStyle(.hiddenTitleBar)
+        #endif
         .onChange(of: scenePhase) { _, phase in
             model.scenePhaseChanged(phase)
         }
@@ -65,9 +68,8 @@ struct EncipherApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            NavigationStack { SettingsView() }
+            MacSettingsView()
                 .environment(model)
-                .frame(width: 480, height: 560)
         }
         #endif
     }

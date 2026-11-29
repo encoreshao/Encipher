@@ -90,14 +90,7 @@ struct UnlockView: View {
             .padding(.bottom, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            LinearGradient(
-                colors: [BrandMark.indigo.opacity(0.07), BrandMark.teal.opacity(0.04)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-        }
+        .background(Color.appBackground.ignoresSafeArea())
         .onAppear {
             isFocused = true
             #if os(macOS)
@@ -269,14 +262,7 @@ struct AuthLayout<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background {
-            LinearGradient(
-                colors: [BrandMark.indigo.opacity(0.10), BrandMark.teal.opacity(0.06)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
-        }
+        .background(Color.appBackground.ignoresSafeArea())
     }
 }
 
@@ -291,5 +277,16 @@ extension View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.1))
             }
+    }
+}
+
+extension Color {
+    /// The plain system background behind full-screen pages.
+    static var appBackground: Color {
+        #if os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+        #else
+        Color(uiColor: .systemBackground)
+        #endif
     }
 }

@@ -47,8 +47,8 @@ extension XCTestCase {
     /// Pops pushed pages until the home grid is showing.
     @MainActor
     func showList(in app: XCUIApplication) {
-        let back = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Encipher", "Back"])).firstMatch
-        for _ in 0..<3 where back.waitForExistence(timeout: 2) {
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Encipher", "Settings", "Back"])).firstMatch
+        for _ in 0..<4 where back.waitForExistence(timeout: 2) {
             press(back)
         }
     }

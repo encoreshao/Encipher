@@ -46,6 +46,8 @@ struct RootView: View {
         }
         #if os(macOS)
         .frame(minWidth: 860, minHeight: 520)
+        .toolbar(.hidden, for: .windowToolbar)
+        .background(WindowFiller())
         #else
         // iOS snapshots the screen for the app switcher before the async lock completes.
         .overlay {
@@ -62,3 +64,19 @@ struct RootView: View {
         #endif
     }
 }
+
+#if os(macOS)
+/// Sizes the main window to fill the screen (minus the menu bar and Dock) when it first appears.
+private struct WindowFiller: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            guard let window = view.window, let screen = window.screen ?? NSScreen.main else { return }
+            window.setFrame(screen.visibleFrame, display: true)
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+#endif

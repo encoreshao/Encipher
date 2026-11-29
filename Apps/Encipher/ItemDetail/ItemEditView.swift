@@ -136,17 +136,37 @@ struct ItemEditView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        #if os(iOS)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { onFinish(nil) }
-                    .keyboardShortcut(.cancelAction)
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") { Task { await save() } }
-                    .keyboardShortcut("s")
-                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || isSaving)
+                    .disabled(!canSave)
             }
         }
+        #else
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Button("Cancel") { onFinish(nil) }
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Text(original == nil ? "New Item" : "Edit Item")
+                    .font(.headline)
+                Spacer()
+                Button("Save") { Task { await save() } }
+                    .keyboardShortcut("s")
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canSave)
+            }
+            .controlSize(.large)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
+        }
+        #endif
     }
 
     /// The item's card with the title typed straight onto it; its colour follows the website.
@@ -173,6 +193,10 @@ struct ItemEditView: View {
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: preview.tint.opacity(0.3), radius: 14, y: 6)
         .animation(.easeInOut(duration: 0.3), value: preview.tint)
+    }
+
+    private var canSave: Bool {
+        !title.trimmingCharacters(in: .whitespaces).isEmpty && !isSaving
     }
 
     /// Drives the card so it updates as the title and website are typed.
