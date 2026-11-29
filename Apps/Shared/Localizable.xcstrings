@@ -2793,6 +2793,28 @@
         }
       }
     },
+    "Face ID": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面容 ID"
+          }
+        }
+      }
+    },
     "Face ID or Touch ID": {
       "localizations": {
         "fr": {
@@ -4783,6 +4805,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 Encipher 以设置保险库。"
+          }
+        }
+      }
+    },
+    "Optic ID": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optic ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optic ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "光学 ID"
           }
         }
       }
@@ -6893,6 +6937,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "若要使用 %@ 解锁，请在解锁后前往“设置”›“通用”中开启。"
+          }
+        }
+      }
+    },
+    "Touch ID": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Touch ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触控 ID"
           }
         }
       }

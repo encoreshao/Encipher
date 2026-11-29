@@ -4,9 +4,9 @@ import EncipherVault
 extension BiometryKind {
     var displayName: String {
         switch self {
-        case .faceID: "Face ID"
-        case .touchID: "Touch ID"
-        case .opticID: "Optic ID"
+        case .faceID: String(localized: "Face ID")
+        case .touchID: String(localized: "Touch ID")
+        case .opticID: String(localized: "Optic ID")
         case .none: String(localized: "Biometrics")
         }
     }
