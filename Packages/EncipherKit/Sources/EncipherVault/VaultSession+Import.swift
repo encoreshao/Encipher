@@ -10,18 +10,21 @@ extension VaultSession {
     /// Saves imported items, skipping ones already in the vault or repeated in the import.
     /// Never overwrites: an item whose ID is taken by a different item is saved under a new ID.
     @discardableResult
-    public func importItems(_ items: [VaultItem], now: Date = Date()) throws -> ImportSummary {
-        let existing = try requireUnlocked().items
-        var seen = Set(existing.values.map(Self.duplicateKey))
+    public func importItems(_ items: [VaultItem], intoVault vaultID: UUID? = nil, now: Date = Date()) throws -> ImportSummary {
+        let session = try requireUnlocked()
+        let target = vaultID ?? session.header.vaultID
+        let existing = try self.items(inVault: target)
+        var seen = Set(existing.map(Self.duplicateKey))
         var imported = 0
         var duplicates = 0
-        for item in items {
+        // Vault profiles hold keys; they only ever come from the vault itself, never an import.
+        for item in items where item.vaultProfile == nil {
             guard seen.insert(Self.duplicateKey(item)).inserted else {
                 duplicates += 1
                 continue
             }
-            let isIDTaken = try requireUnlocked().items[item.id] != nil
-            try save(isIDTaken ? Self.withNewID(item) : item, now: now)
+            let isIDTaken = (try? self.item(id: item.id)) != nil || session.items[item.id] != nil
+            try save(isIDTaken ? Self.withNewID(item) : item, inVault: target, now: now)
             imported += 1
         }
         return ImportSummary(imported: imported, duplicates: duplicates)
@@ -37,6 +40,8 @@ extension VaultSession {
             ["card", card.number.filter(\.isNumber)]
         case .identity(let identity):
             ["identity", identity.fullName.lowercased(), identity.email.lowercased()]
+        case .vault(let profile):
+            ["vault", profile.vaultID.uuidString]
         case .secureNote:
             ["note", item.title.lowercased(), item.notes]
         }

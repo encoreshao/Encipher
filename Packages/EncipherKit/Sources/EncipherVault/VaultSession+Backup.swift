@@ -10,7 +10,7 @@ extension VaultSession {
         _ = try VaultKeyring.unlock(session.header, password: SecretBytes(password: masterPassword), policy: kdfPolicy)
         try Self.checkStrength(backupPassword)
         return try VaultBackup.export(
-            items: Array(session.items.values),
+            items: try items(),
             password: backupPassword,
             kdfParams: makeKDFParams(),
             policy: kdfPolicy,
@@ -18,9 +18,10 @@ extension VaultSession {
         )
     }
 
-    /// Restores a backup into this vault. Works like an import: nothing existing is overwritten.
+    /// Restores a backup into a vault (the main one by default). Works like an import: nothing
+    /// existing is overwritten.
     @discardableResult
-    public func restoreBackup(_ data: Data, password: String, now: Date = Date()) throws -> ImportSummary {
-        try importItems(VaultBackup.decrypt(data, password: password, policy: kdfPolicy), now: now)
+    public func restoreBackup(_ data: Data, password: String, intoVault vaultID: UUID? = nil, now: Date = Date()) throws -> ImportSummary {
+        try importItems(VaultBackup.decrypt(data, password: password, policy: kdfPolicy), intoVault: vaultID, now: now)
     }
 }

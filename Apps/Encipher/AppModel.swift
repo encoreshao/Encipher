@@ -26,6 +26,14 @@ final class AppModel {
     /// Filtered by `searchText`; `allItems` is the unfiltered vault.
     private(set) var items: [VaultItem] = []
     private(set) var allItems: [VaultItem] = []
+    /// Every vault this device can open, the main one first.
+    private(set) var vaults: [VaultSession.VaultSummary] = []
+    /// The vault shown in the list; new items and imports go here.
+    private(set) var currentVaultID: UUID? = UserDefaults.standard.string(forKey: AppModel.currentVaultKey).flatMap(UUID.init(uuidString:))
+    private static let currentVaultKey = "currentVaultID"
+    var currentVault: VaultSession.VaultSummary? {
+        vaults.first { $0.id == currentVaultID } ?? vaults.first
+    }
     /// Folders created but not used yet. A folder exists in the vault only through its items,
     /// so these are kept until the vault locks.
     private(set) var emptyFolders: Set<String> = []
@@ -236,7 +244,7 @@ final class AppModel {
 
     func save(_ item: VaultItem) async -> String? {
         await perform { session in
-            try await session.save(item)
+            try await session.save(item, inVault: self.currentVault?.id)
             await self.refreshItems()
             await self.reindex()
             await self.uploadLocalChanges()
@@ -360,7 +368,7 @@ final class AppModel {
 
     func restoreBackup(_ data: Data, password: String) async throws -> ImportSummary {
         guard let session else { throw VaultSessionError.locked }
-        let summary = try await session.restoreBackup(data, password: password)
+        let summary = try await session.restoreBackup(data, password: password, intoVault: currentVault?.id)
         await refreshItems()
         await reindex()
         await uploadLocalChanges()
@@ -369,7 +377,7 @@ final class AppModel {
 
     func importItems(_ items: [VaultItem]) async throws -> ImportSummary {
         guard let session else { throw VaultSessionError.locked }
-        let summary = try await session.importItems(items)
+        let summary = try await session.importItems(items, intoVault: currentVault?.id)
         await refreshItems()
         await reindex()
         await uploadLocalChanges()
@@ -413,6 +421,63 @@ final class AppModel {
     private func vaultRemoved(_ vaultID: UUID) async {
         if await session?.vaultID() == vaultID {
             vaultRemovedFromICloud = true
+        } else {
+            try? await session?.discardRemovedVault(vaultID)
+            await refreshItems()
+        }
+    }
+
+    // MARK: Vaults
+
+    func switchVault(to id: UUID) async {
+        guard id != currentVault?.id else { return }
+        currentVaultID = id
+        UserDefaults.standard.set(id.uuidString, forKey: Self.currentVaultKey)
+        emptyFolders = []
+        searchText = ""
+        await refreshItems()
+    }
+
+    /// Creates a vault and switches to it.
+    func addVault(named name: String, colorIndex: Int) async -> String? {
+        var created: UUID?
+        let message = await perform { session in
+            created = try await session.addVault(named: name, colorIndex: colorIndex)
+            await self.uploadLocalChanges()
+        }
+        if let created { await switchVault(to: created) }
+        return message
+    }
+
+    func updateVault(_ id: UUID, name: String, colorIndex: Int) async -> String? {
+        await perform { session in
+            try await session.updateVault(id, name: name, colorIndex: colorIndex)
+            await self.refreshItems()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    /// Deletes an additional vault and its items here, in iCloud, and on the other devices.
+    func removeVault(_ id: UUID) async -> String? {
+        await perform { session in
+            try await session.removeVault(id)
+            await self.sync?.deleteFromICloud(vaultID: id)
+            if self.currentVaultID == id {
+                self.currentVaultID = nil
+                UserDefaults.standard.removeObject(forKey: Self.currentVaultKey)
+            }
+            await self.refreshItems()
+            await self.reindex()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    func moveItem(_ id: VaultItem.ID, toVault vaultID: UUID) async -> String? {
+        await perform { session in
+            try await session.moveItem(id: id, toVault: vaultID)
+            await self.refreshItems()
+            await self.reindex()
+            await self.uploadLocalChanges()
         }
     }
 
@@ -560,8 +625,22 @@ final class AppModel {
 
     private func refreshItems() async {
         guard let session else { return }
-        allItems = (try? await session.items()) ?? []
-        items = searchText.isEmpty ? allItems : (try? await session.search(searchText)) ?? []
+        vaults = (try? await session.vaults()) ?? []
+        if let currentVaultID, !vaults.contains(where: { $0.id == currentVaultID }) {
+            self.currentVaultID = nil
+        }
+        guard let vault = currentVault else {
+            allItems = []
+            items = []
+            return
+        }
+        allItems = (try? await session.items(inVault: vault.id)) ?? []
+        if searchText.isEmpty {
+            items = allItems
+        } else {
+            let inVault = Set(allItems.map(\.id))
+            items = ((try? await session.search(searchText)) ?? []).filter { inVault.contains($0.id) }
+        }
         undecryptableCount = (try? await session.undecryptableItemIDs().count) ?? 0
         unverifiedRemoteChangeCount = (try? await session.unverifiedRemoteChangeCount()) ?? 0
     }

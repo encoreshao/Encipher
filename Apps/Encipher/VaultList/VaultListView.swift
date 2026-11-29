@@ -7,6 +7,8 @@ enum VaultDestination: Hashable {
     case newItem(folder: String?)
     case generator
     case settings
+    /// nil creates a vault.
+    case vault(UUID?)
 }
 
 enum VaultFilter: Hashable {
@@ -44,6 +46,7 @@ struct VaultListView: View {
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.9), value: model.copyNotice)
+        .onChange(of: model.currentVault?.id) { filter = .all }
         .onChange(of: model.folders) { _, folders in
             if let folder = filter.folder, !folders.contains(folder) {
                 filter = .all
@@ -57,6 +60,7 @@ private struct DestinationPage: View {
     @Environment(AppModel.self) private var model
     let destination: VaultDestination
     let finishNewItem: (VaultItem.ID?) -> Void
+    let close: () -> Void
 
     var body: some View {
         switch destination {
@@ -72,6 +76,8 @@ private struct DestinationPage: View {
             GeneratorView()
         case .settings:
             SettingsView()
+        case .vault(let id):
+            VaultEditorView(vaultID: id, onFinish: close)
         }
     }
 }
@@ -103,10 +109,10 @@ private struct PhoneVaultView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("Encipher")
             .navigationDestination(for: VaultDestination.self) { destination in
-                DestinationPage(destination: destination) { savedID in
+                DestinationPage(destination: destination, finishNewItem: { savedID in
                     path.removeLast()
                     if let savedID { path.append(.item(savedID)) }
-                }
+                }, close: { path.removeLast() })
             }
         }
         .onChange(of: path) { model.recordActivity() }
@@ -119,10 +125,7 @@ private struct PhoneVaultView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text("Encipher")
-                .font(.largeTitle.bold())
-                .lineLimit(1)
-                .fixedSize()
+            VaultSwitcher(onAddVault: { path.append(.vault(nil)) }, onEditVault: { path.append(.vault($0)) })
             Spacer(minLength: 4)
             CircleButton(title: "Password Generator", systemImage: "dice") { path.append(.generator) }
             CircleButton(title: "Settings", systemImage: "gearshape") { path.append(.settings) }
@@ -199,6 +202,14 @@ private struct MacVaultView: View {
     }
 
     var body: some View {
+        HStack(spacing: 0) {
+            VaultRail { selection = .vault(nil) }
+            Divider()
+            splitView
+        }
+    }
+
+    private var splitView: some View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -215,9 +226,9 @@ private struct MacVaultView: View {
         } detail: {
             NavigationStack {
                 if let selection {
-                    DestinationPage(destination: selection) { savedID in
+                    DestinationPage(destination: selection, finishNewItem: { savedID in
                         self.selection = savedID.map(VaultDestination.item)
-                    }
+                    }, close: { self.selection = nil })
                 } else {
                     ContentUnavailableView {
                         Label("No Item Selected", systemImage: "rectangle.stack")
@@ -238,8 +249,7 @@ private struct MacVaultView: View {
     /// there is no title bar.
     private var macHeader: some View {
         HStack(spacing: 8) {
-            Text("Encipher")
-                .font(.title2.weight(.bold))
+            VaultSwitcher(font: .title2.bold(), onAddVault: { selection = .vault(nil) }, onEditVault: { selection = .vault($0) })
             Spacer()
             CircleButton(title: "Password Generator", systemImage: "dice") { selection = .generator }
             CircleButton(title: "New Item", systemImage: "plus", isProminent: true) {
@@ -247,7 +257,7 @@ private struct MacVaultView: View {
             }
             .keyboardShortcut("n")
         }
-        .padding(.top, 34)
+        .padding(.top, 14)
     }
 
     private var list: some View {
@@ -279,11 +289,6 @@ private struct MacVaultView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Spacer()
-            Button { Task { await model.lock() } } label: { Label("Lock", systemImage: "lock") }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                .keyboardShortcut("l", modifiers: [.command, .shift])
-                .help("Lock Encipher (⇧⌘L)")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
@@ -568,6 +573,16 @@ struct ItemActions: View {
             systemImage: item.isFavorite ? "star.slash" : "star"
         ) {
             Task { _ = await model.setFavorite(!item.isFavorite, for: item.id) }
+        }
+        if model.vaults.count > 1 {
+            Menu("Move to Vault", systemImage: "rectangle.stack") {
+                ForEach(model.vaults) { vault in
+                    Button(vault.name) {
+                        Task { _ = await model.moveItem(item.id, toVault: vault.id) }
+                    }
+                    .disabled(vault.id == model.currentVault?.id)
+                }
+            }
         }
         Menu("Move to Folder", systemImage: "folder") {
             Button("No Folder") { move(to: nil) }

@@ -29,6 +29,67 @@ private func login(_ title: String, username: String = "alice", password: String
         session = makeSession(db)
     }
 
+    @Test func additionalVaultsOpenWithTheMainVault() async throws {
+        _ = try await session.createVault(password: password)
+        let work = try await session.addVault(named: "Work", colorIndex: 2)
+        try await session.save(login("GitHub"), inVault: work)
+        try await session.save(login("Bank"))
+
+        #expect(try await session.vaults().map(\.name) == ["Personal", "Work"])
+        #expect(try await session.items(inVault: work).map(\.title) == ["GitHub"])
+        #expect(try await session.items().map(\.title) == ["Bank", "GitHub"], "Profiles must stay hidden")
+        #expect(try db.items(vaultID: work).count == 1, "Items live under their own vault (and iCloud zone)")
+
+        await session.lock()
+        try await session.unlock(password: password)
+        #expect(try await session.items(inVault: work).map(\.title) == ["GitHub"])
+        #expect(try await session.undecryptableItemIDs().isEmpty)
+    }
+
+    @Test func otherVaultItemsAreSealedWithTheirOwnKey() async throws {
+        _ = try await session.createVault(password: password)
+        let work = try await session.addVault(named: "Work", colorIndex: 1)
+        try await session.save(login("GitHub"), inVault: work)
+        let record = try #require(try db.items(vaultID: work).first)
+        let mainVault = try #require(await session.vaultID())
+        #expect(record.vaultID == work)
+        #expect(record.vaultID != mainVault)
+    }
+
+    @Test func itemsMoveBetweenVaultsAndVaultsCanBeRenamedAndRemoved() async throws {
+        _ = try await session.createVault(password: password)
+        let main = try #require(await session.vaultID())
+        let work = try await session.addVault(named: "Work", colorIndex: 1)
+        let saved = try await session.save(login("GitHub"))
+
+        let moved = try await session.moveItem(id: saved.id, toVault: work)
+        #expect(try await session.vaultID(ofItem: moved.id) == work)
+        #expect(try await session.items(inVault: main).isEmpty)
+
+        try await session.updateVault(work, name: "Team", colorIndex: 3)
+        try await session.updateVault(main, name: "Home", colorIndex: 4)
+        #expect(try await session.vaults().map(\.name) == ["Home", "Team"])
+
+        try await session.removeVault(work)
+        #expect(try await session.vaults().map(\.name) == ["Home"])
+        #expect(try db.items(vaultID: work).isEmpty)
+        await #expect(throws: VaultSessionError.noVault) { try await session.removeVault(main) }
+    }
+
+    @Test func otherVaultsSurviveRotationAndBackupIncludesThem() async throws {
+        _ = try await session.createVault(password: password)
+        let work = try await session.addVault(named: "Work", colorIndex: 1)
+        try await session.save(login("GitHub"), inVault: work)
+        _ = try await session.rotateVaultKey(password: password)
+        await session.lock()
+        try await session.unlock(password: password)
+        #expect(try await session.items(inVault: work).map(\.title) == ["GitHub"])
+
+        let backup = try await session.exportBackup(masterPassword: password, backupPassword: "backup password")
+        let restored = try VaultBackup.decrypt(backup, password: "backup password", policy: fastPolicy)
+        #expect(restored.map(\.title) == ["GitHub"], "Backups carry items, never vault keys")
+    }
+
     @Test func localCacheIsBoundToNameAndLockedWithTheVault() async throws {
         _ = try await session.createVault(password: password)
         let icon = Data("png bytes".utf8)

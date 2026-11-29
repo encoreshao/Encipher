@@ -4,6 +4,12 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
 
+    /// The device has Touch ID / Face ID but Encipher isn't set up to use it yet.
+    private var biometricHint: String? {
+        guard model.biometricOption == nil, model.availableBiometry != .none, model.biometricStatus.passwordNotice == nil else { return nil }
+        return "To unlock with \(model.availableBiometry.displayName), turn it on in Settings › General after unlocking."
+    }
+
     var body: some View {
         @Bindable var model = model
         Group {
@@ -23,6 +29,7 @@ struct RootView: View {
                     UnlockView(
                         notice: model.biometricStatus.passwordNotice,
                         biometric: model.biometricOption,
+                        biometricHint: biometricHint,
                         unlockWithPassword: { await model.unlock(password: $0) },
                         unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) }
                     )

@@ -19,6 +19,8 @@ struct UnlockView: View {
     var title = "Encipher is Locked"
     var notice: String?
     var biometric: BiometricOption?
+    /// Shown under the field when biometrics could be used but aren't set up.
+    var biometricHint: String?
     let unlockWithPassword: UnlockAction
     let unlockWithRecoveryKey: UnlockAction
 
@@ -62,6 +64,13 @@ struct UnlockView: View {
                 }
                 .frame(maxWidth: 320)
 
+                if biometric == nil, let biometricHint {
+                    Label(biometricHint, systemImage: "touchid")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 320)
+                }
                 if let biometric {
                     Button {
                         Task { await promptBiometrics() }

@@ -109,7 +109,7 @@ extension VaultItem {
         switch content {
         case .login: .login
         case .passkey: .passkey
-        case .secureNote: .secureNote
+        case .secureNote, .vault: .secureNote
         case .card: .card
         case .identity: .identity
         }
@@ -135,6 +135,7 @@ extension VaultItem {
         case .card(let card): card.number.count >= 4 ? "•••• \(card.number.suffix(4))" : card.cardholderName
         case .identity(let identity): identity.email.isEmpty ? identity.fullName : identity.email
         case .secureNote: notes.split(separator: "\n").first.map(String.init)
+        case .vault: nil
         }
     }
 

@@ -169,7 +169,7 @@ struct ItemDetailView: View {
                 if !identity.phone.isEmpty { TileDivider(); CopyRow(label: "Phone", value: identity.phone) }
                 if !identity.address.isEmpty { TileDivider(); CopyRow(label: "Address", value: identity.address) }
             }
-        case .secureNote:
+        case .secureNote, .vault:
             EmptyView()
         }
 

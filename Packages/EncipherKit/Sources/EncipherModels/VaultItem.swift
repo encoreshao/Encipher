@@ -59,6 +59,30 @@ public enum ItemContent: Codable, Equatable, Sendable {
     case secureNote
     case card(Card)
     case identity(Identity)
+    /// Bookkeeping, never shown as an item: a vault's name and colour, and for an additional
+    /// vault its key. Kept in the main vault, so it is encrypted and synced like any item.
+    case vault(VaultProfile)
+}
+
+public struct VaultProfile: Codable, Equatable, Sendable {
+    public var vaultID: UUID
+    public var name: String
+    public var colorIndex: Int
+    /// The additional vault's 256-bit key; nil for the main vault, whose key comes from the password.
+    public var key: Data?
+
+    public init(vaultID: UUID, name: String, colorIndex: Int, key: Data?) {
+        self.vaultID = vaultID
+        self.name = name
+        self.colorIndex = colorIndex
+        self.key = key
+    }
+}
+
+extension VaultItem {
+    public var vaultProfile: VaultProfile? {
+        if case .vault(let profile) = content { profile } else { nil }
+    }
 }
 
 public enum URLMatchMode: String, Codable, Sendable {

@@ -31,12 +31,25 @@ public actor VaultSession {
     struct Unlocked {
         var header: VaultHeader
         var vaultKey: SymmetricKey
+        /// The main vault's items, including the `.vault` profiles that hold the other vaults' keys.
         var items: [UUID: VaultItem]
         var undecryptable: Set<UUID>
         var lastActivity: Date
         /// When the master password or recovery key was last entered (biometric unlocks carry it over).
         var lastPasswordUnlockAt: Date
+        var others: [UUID: OtherVault] = [:]
     }
+
+    /// An additional vault: its own key and iCloud zone, opened with the main vault.
+    struct OtherVault {
+        var profile: VaultProfile
+        var key: SymmetricKey
+        var items: [UUID: VaultItem]
+        var undecryptable: Set<UUID>
+    }
+
+    /// Additional vaults have a single random key that never changes; the number only feeds the AAD.
+    static let otherVaultKeyVersion = 1
 
     let database: VaultDatabase
     let kdfPolicy: KDFPolicy
@@ -170,21 +183,48 @@ public actor VaultSession {
 
     // MARK: Items
 
+    /// Every item in every vault, by title. Vault profiles are bookkeeping and left out.
     public func items() throws -> [VaultItem] {
-        try requireUnlocked().items.values.sorted {
-            $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        let session = try requireUnlocked()
+        let all = session.items.values.filter { $0.vaultProfile == nil } + session.others.values.flatMap(\.items.values)
+        return Self.sorted(all)
+    }
+
+    public func items(inVault vaultID: UUID) throws -> [VaultItem] {
+        let session = try requireUnlocked()
+        if vaultID == session.header.vaultID {
+            return Self.sorted(session.items.values.filter { $0.vaultProfile == nil })
         }
+        guard let other = session.others[vaultID] else { throw VaultSessionError.noVault }
+        return Self.sorted(Array(other.items.values))
     }
 
     public func item(id: UUID) throws -> VaultItem {
-        guard let item = try requireUnlocked().items[id] else { throw VaultSessionError.itemNotFound(id) }
-        return item
+        let session = try requireUnlocked()
+        if let item = session.items[id], item.vaultProfile == nil { return item }
+        for other in session.others.values {
+            if let item = other.items[id] { return item }
+        }
+        throw VaultSessionError.itemNotFound(id)
+    }
+
+    /// Which vault an item is in.
+    public func vaultID(ofItem id: UUID) throws -> UUID {
+        let session = try requireUnlocked()
+        if session.items[id] != nil { return session.header.vaultID }
+        if let other = session.others.values.first(where: { $0.items[id] != nil }) { return other.profile.vaultID }
+        throw VaultSessionError.itemNotFound(id)
     }
 
     /// Items that are stored but could not be decrypted (corrupt, or sealed with a key this
     /// device doesn't have yet). Surfaced so the UI can say so rather than hide them silently.
     public func undecryptableItemIDs() throws -> Set<UUID> {
-        try requireUnlocked().undecryptable
+        let session = try requireUnlocked()
+        return session.others.values.reduce(session.undecryptable) { $0.union($1.undecryptable) }
+    }
+
+    private static func sorted(_ items: [VaultItem]) -> [VaultItem] {
+        items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     /// Every whitespace-separated term must match a searchable field (case- and accent-insensitive).
@@ -201,14 +241,19 @@ public actor VaultSession {
     }
 
     /// Adds or updates an item. A changed login password is moved into the item's history.
+    /// An existing item stays in its vault; a new one goes to `vaultID`, or the main vault.
     @discardableResult
-    public func save(_ item: VaultItem, now: Date = Date()) throws -> VaultItem {
+    public func save(_ item: VaultItem, inVault vaultID: UUID? = nil, now: Date = Date()) throws -> VaultItem {
         var session = try requireUnlocked()
+        let target = (try? self.vaultID(ofItem: item.id)) ?? vaultID ?? session.header.vaultID
+        guard target == session.header.vaultID || item.vaultProfile == nil else { throw VaultSessionError.noVault }
         let now = now.roundedToMilliseconds
+        let current = target == session.header.vaultID ? session.items : session.others[target]?.items
+        guard let current else { throw VaultSessionError.noVault }
         var updated = item
         updated.createdAt = item.createdAt.roundedToMilliseconds
-        updated.revision = max(item.revision, session.items[item.id]?.revision ?? 0) + 1
-        if let existing = session.items[item.id] {
+        updated.revision = max(item.revision, current[item.id]?.revision ?? 0) + 1
+        if let existing = current[item.id] {
             updated.createdAt = existing.createdAt
             if case .login(let old) = existing.content, case .login(let new) = item.content,
                old.password != new.password, !old.password.isEmpty {
@@ -217,11 +262,14 @@ public actor VaultSession {
             }
         }
         updated.modifiedAt = now
-        let record = try ItemCodec.seal(
-            updated, vaultID: session.header.vaultID, keyVersion: session.header.keyVersion, vaultKey: session.vaultKey
-        )
+        let (keyVersion, key) = try sealingKey(for: target, in: session)
+        let record = try ItemCodec.seal(updated, vaultID: target, keyVersion: keyVersion, vaultKey: key)
         try database.saveItem(record, now: now)
-        session.items[updated.id] = updated
+        if target == session.header.vaultID {
+            session.items[updated.id] = updated
+        } else {
+            session.others[target]?.items[updated.id] = updated
+        }
         session.lastActivity = now
         unlocked = session
         return updated
@@ -229,15 +277,128 @@ public actor VaultSession {
 
     public func delete(id: UUID, now: Date = Date()) throws {
         var session = try requireUnlocked()
-        guard let existing = session.items[id] else { throw VaultSessionError.itemNotFound(id) }
+        let vaultID = try self.vaultID(ofItem: id)
+        let isMain = vaultID == session.header.vaultID
+        guard let existing = isMain ? session.items[id] : session.others[vaultID]?.items[id] else {
+            throw VaultSessionError.itemNotFound(id)
+        }
+        let (keyVersion, key) = try sealingKey(for: vaultID, in: session)
         let tombstone = try ItemCodec.sealTombstone(
-            itemID: id, vaultID: session.header.vaultID, keyVersion: session.header.keyVersion,
-            revision: existing.revision + 1, deletedAt: now.roundedToMilliseconds, vaultKey: session.vaultKey
+            itemID: id, vaultID: vaultID, keyVersion: keyVersion,
+            revision: existing.revision + 1, deletedAt: now.roundedToMilliseconds, vaultKey: key
         )
         try database.saveItem(tombstone, now: now)
-        session.items[id] = nil
+        if isMain {
+            session.items[id] = nil
+        } else {
+            session.others[vaultID]?.items[id] = nil
+        }
         session.lastActivity = now
         unlocked = session
+    }
+
+    /// Moves an item to another vault. It gets a new ID there (records are keyed by item), and
+    /// the old one is deleted so other devices drop it too.
+    @discardableResult
+    public func moveItem(id: UUID, toVault vaultID: UUID, now: Date = Date()) throws -> VaultItem {
+        guard try self.vaultID(ofItem: id) != vaultID else { return try item(id: id) }
+        var copy = try item(id: id)
+        let moved = VaultItem(
+            title: copy.title, content: copy.content, folder: nil, tags: copy.tags, isFavorite: copy.isFavorite,
+            notes: copy.notes, customFields: copy.customFields, passwordHistory: copy.passwordHistory,
+            createdAt: copy.createdAt, modifiedAt: copy.modifiedAt
+        )
+        copy = try save(moved, inVault: vaultID, now: now)
+        try delete(id: id, now: now)
+        return copy
+    }
+
+    private func sealingKey(for vaultID: UUID, in session: Unlocked) throws -> (keyVersion: Int, key: SymmetricKey) {
+        if vaultID == session.header.vaultID { return (session.header.keyVersion, session.vaultKey) }
+        guard let other = session.others[vaultID] else { throw VaultSessionError.noVault }
+        return (Self.otherVaultKeyVersion, other.key)
+    }
+
+    // MARK: Vaults
+
+    public struct VaultSummary: Equatable, Sendable, Identifiable {
+        public let id: UUID
+        public let name: String
+        public let colorIndex: Int
+        public let isMain: Bool
+        public let itemCount: Int
+    }
+
+    /// The main vault first, then the others by name.
+    public func vaults() throws -> [VaultSummary] {
+        let session = try requireUnlocked()
+        let mainProfile = profile(for: session.header.vaultID, in: session)
+        let main = VaultSummary(
+            id: session.header.vaultID, name: mainProfile?.name ?? Self.defaultMainVaultName,
+            colorIndex: mainProfile?.colorIndex ?? 0, isMain: true,
+            itemCount: session.items.values.filter { $0.vaultProfile == nil }.count
+        )
+        let others = session.others.values
+            .map { VaultSummary(id: $0.profile.vaultID, name: $0.profile.name, colorIndex: $0.profile.colorIndex, isMain: false, itemCount: $0.items.count) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return [main] + others
+    }
+
+    public static let defaultMainVaultName = "Personal"
+
+    /// Creates an empty vault with its own random key. The key is stored, encrypted, in the main
+    /// vault, so every device that can open the main vault can open this one.
+    @discardableResult
+    public func addVault(named name: String, colorIndex: Int, now: Date = Date()) throws -> UUID {
+        let session = try requireUnlocked()
+        let vaultID = UUID()
+        let key = SymmetricKey(size: .bits256)
+        let profile = VaultProfile(vaultID: vaultID, name: name, colorIndex: colorIndex, key: key.withUnsafeBytes { Data($0) })
+        try save(VaultItem(title: name, content: .vault(profile)), inVault: session.header.vaultID, now: now)
+        unlocked?.others[vaultID] = OtherVault(profile: profile, key: key, items: [:], undecryptable: [])
+        return vaultID
+    }
+
+    public func updateVault(_ vaultID: UUID, name: String, colorIndex: Int, now: Date = Date()) throws {
+        let session = try requireUnlocked()
+        if var item = session.items.values.first(where: { $0.vaultProfile?.vaultID == vaultID }), var profile = item.vaultProfile {
+            profile.name = name
+            profile.colorIndex = colorIndex
+            item.title = name
+            item.content = .vault(profile)
+            try save(item, now: now)
+            unlocked?.others[vaultID]?.profile = profile
+        } else if vaultID == session.header.vaultID {
+            let profile = VaultProfile(vaultID: vaultID, name: name, colorIndex: colorIndex, key: nil)
+            try save(VaultItem(title: name, content: .vault(profile)), inVault: vaultID, now: now)
+        } else {
+            throw VaultSessionError.noVault
+        }
+    }
+
+    /// Deletes an additional vault and everything in it, here and (through sync) everywhere.
+    /// The main vault can't be removed this way.
+    public func removeVault(_ vaultID: UUID, now: Date = Date()) throws {
+        let session = try requireUnlocked()
+        guard vaultID != session.header.vaultID, session.others[vaultID] != nil else { throw VaultSessionError.noVault }
+        for item in session.items.values where item.vaultProfile?.vaultID == vaultID {
+            try delete(id: item.id, now: now)
+        }
+        try database.deleteVault(vaultID)
+        unlocked?.others[vaultID] = nil
+    }
+
+    /// An additional vault was removed on another device (its iCloud zone is gone): drop the
+    /// local copy too. Never touches the main vault, which has its own keep-or-delete choice.
+    public func discardRemovedVault(_ vaultID: UUID) throws {
+        let mainID = try currentHeader().vaultID
+        guard vaultID != mainID else { return }
+        try database.deleteVault(vaultID)
+        unlocked?.others[vaultID] = nil
+    }
+
+    private func profile(for vaultID: UUID, in session: Unlocked) -> VaultProfile? {
+        session.items.values.compactMap(\.vaultProfile).first { $0.vaultID == vaultID }
     }
 
     /// Re-reads storage after sync delivered changes. A new header with the same key version is
@@ -313,7 +474,7 @@ public actor VaultSession {
         try database.saveRotation(header: rotated.header, items: records + tombstones, now: now)
         unlocked = Unlocked(
             header: rotated.header, vaultKey: rotated.vaultKey, items: session.items, undecryptable: [],
-            lastActivity: now, lastPasswordUnlockAt: now
+            lastActivity: now, lastPasswordUnlockAt: now, others: session.others
         )
         refreshBiometricEnrollment(now: now)
         return rotated.recoveryKey
@@ -368,6 +529,12 @@ public actor VaultSession {
         try database.confirmHeader(vaultID: otherVaultID)
         try open(header: target, key: key, now: now, lastPasswordUnlockAt: now)
         let summary = try importItems(carried, now: now)
+        // Profiles hold the additional vaults' keys; carry them over so those vaults stay reachable.
+        let known = Set(try requireUnlocked().items.values.compactMap(\.vaultProfile?.vaultID))
+        for profile in carried.compactMap(\.vaultProfile) where profile.key != nil && !known.contains(profile.vaultID) {
+            try save(VaultItem(title: profile.name, content: .vault(profile)), inVault: otherVaultID, now: now)
+        }
+        try open(header: target, key: key, now: now, lastPasswordUnlockAt: now)
         // The biometric enrollment wrapped the old vault's key.
         try? disableBiometrics()
         try database.deleteVault(removedVaultID)
@@ -378,7 +545,7 @@ public actor VaultSession {
     /// this device's key (forged, corrupted, or sealed with a key rotated elsewhere).
     public func unverifiedRemoteChangeCount() throws -> Int {
         let session = try requireUnlocked()
-        return try database.conflicts(vaultID: session.header.vaultID).count
+        return try ([session.header.vaultID] + Array(session.others.keys)).reduce(0) { $0 + (try database.conflicts(vaultID: $1).count) }
     }
 
     func requireUnlocked() throws -> Unlocked {
@@ -389,36 +556,50 @@ public actor VaultSession {
     static let tombstoneRetention: TimeInterval = 90 * 24 * 60 * 60
 
     func open(header: VaultHeader, key: SymmetricKey, now: Date, lastPasswordUnlockAt: Date) throws {
-        try applyRemoteChanges(header: header, key: key, now: now)
         _ = try? database.pruneTombstones(olderThan: now.addingTimeInterval(-Self.tombstoneRetention))
-        var items: [UUID: VaultItem] = [:]
-        var undecryptable = Set<UUID>()
-        for record in try database.items(vaultID: header.vaultID) {
-            if record.keyVersion == header.keyVersion, let item = try? ItemCodec.open(record, vaultKey: key) {
-                items[item.id] = item
-            } else {
-                undecryptable.insert(record.itemID)
-            }
+        let (items, undecryptable) = try loadItems(vaultID: header.vaultID, keyVersion: header.keyVersion, key: key, now: now)
+        var others: [UUID: OtherVault] = [:]
+        for profile in items.values.compactMap(\.vaultProfile) where profile.vaultID != header.vaultID {
+            guard let keyData = profile.key, keyData.count == 32 else { continue }
+            let otherKey = SymmetricKey(data: keyData)
+            let (otherItems, otherUndecryptable) = try loadItems(
+                vaultID: profile.vaultID, keyVersion: Self.otherVaultKeyVersion, key: otherKey, now: now
+            )
+            others[profile.vaultID] = OtherVault(profile: profile, key: otherKey, items: otherItems, undecryptable: otherUndecryptable)
         }
         let wasUnlocked = unlocked != nil
         unlocked = Unlocked(
             header: header, vaultKey: key, items: items, undecryptable: undecryptable,
-            lastActivity: now, lastPasswordUnlockAt: lastPasswordUnlockAt
+            lastActivity: now, lastPasswordUnlockAt: lastPasswordUnlockAt, others: others
         )
         if !wasUnlocked {
             stateContinuation.yield(.unlocked)
         }
     }
 
+    private func loadItems(vaultID: UUID, keyVersion: Int, key: SymmetricKey, now: Date) throws -> ([UUID: VaultItem], Set<UUID>) {
+        try applyRemoteChanges(vaultID: vaultID, keyVersion: keyVersion, key: key, now: now)
+        var items: [UUID: VaultItem] = [:]
+        var undecryptable = Set<UUID>()
+        for record in try database.items(vaultID: vaultID) {
+            if record.keyVersion == keyVersion, let item = try? ItemCodec.open(record, vaultKey: key) {
+                items[item.id] = item
+            } else {
+                undecryptable.insert(record.itemID)
+            }
+        }
+        return (items, undecryptable)
+    }
+
     /// Applies changes received from sync, which wait in the inbox until they can be decrypted
     /// and authenticated. Only verified versions are used: a newer revision replaces ours, an
     /// older one (stale or replayed) is refused and ours re-uploaded, and edits made on both
     /// sides are merged. Unverifiable versions stay in the inbox and never touch local data.
-    private func applyRemoteChanges(header: VaultHeader, key: SymmetricKey, now: Date) throws {
-        for change in try database.conflicts(vaultID: header.vaultID) {
+    private func applyRemoteChanges(vaultID: UUID, keyVersion: Int, key: SymmetricKey, now: Date) throws {
+        for change in try database.conflicts(vaultID: vaultID) {
             let itemID = change.server.itemID
-            guard let remote = Self.verified(change.server, header: header, key: key) else { continue }
-            guard let localRecord = change.local, let local = Self.verified(localRecord, header: header, key: key) else {
+            guard let remote = Self.verified(change.server, keyVersion: keyVersion, key: key) else { continue }
+            guard let localRecord = change.local, let local = Self.verified(localRecord, keyVersion: keyVersion, key: key) else {
                 try database.acceptRemoteVersion(itemID: itemID, now: now)
                 continue
             }
@@ -437,10 +618,10 @@ public actor VaultSession {
             let resolved: EncryptedItemRecord
             if var merged = ItemMerger.merge(local: local.item, remote: remote.item) {
                 merged.revision = revision
-                resolved = try ItemCodec.seal(merged, vaultID: header.vaultID, keyVersion: header.keyVersion, vaultKey: key)
+                resolved = try ItemCodec.seal(merged, vaultID: vaultID, keyVersion: keyVersion, vaultKey: key)
             } else {
                 resolved = try ItemCodec.sealTombstone(
-                    itemID: itemID, vaultID: header.vaultID, keyVersion: header.keyVersion,
+                    itemID: itemID, vaultID: vaultID, keyVersion: keyVersion,
                     revision: revision, deletedAt: now.roundedToMilliseconds, vaultKey: key
                 )
             }
@@ -448,8 +629,8 @@ public actor VaultSession {
         }
     }
 
-    private static func verified(_ record: EncryptedItemRecord, header: VaultHeader, key: SymmetricKey) -> OpenedRecord? {
-        guard record.keyVersion == header.keyVersion else { return nil }
+    private static func verified(_ record: EncryptedItemRecord, keyVersion: Int, key: SymmetricKey) -> OpenedRecord? {
+        guard record.keyVersion == keyVersion else { return nil }
         return try? ItemCodec.openAny(record, vaultKey: key)
     }
 
@@ -471,7 +652,7 @@ public actor VaultSession {
             fields.append(card.cardholderName)
         case .identity(let identity):
             fields += [identity.fullName, identity.email]
-        case .secureNote:
+        case .secureNote, .vault:
             break
         }
         return fields
