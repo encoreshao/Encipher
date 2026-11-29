@@ -1,5 +1,8 @@
 import EncipherCrypto
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Returns nil on success or a message to show.
 typealias UnlockAction = @MainActor (String) async -> String?
@@ -27,72 +30,90 @@ struct UnlockView: View {
     @State private var hasAutoPrompted = false
     @FocusState private var isFocused: Bool
 
+    @State private var attempts = 0
+    #if os(macOS)
+    @State private var isCapsLockOn = false
+    @State private var capsLockMonitor: Any?
+    #endif
+
     var body: some View {
-        AuthLayout(
-            title: title,
-            message: notice ?? (useRecoveryKey ? "Enter your recovery key." : "Enter your master password to unlock your vault.")
-        ) {
-            VStack(spacing: 12) {
-                Group {
-                    if useRecoveryKey {
-                        TextField("Recovery key", text: $secret)
-                            .font(.body.monospaced())
-                            .autocorrectionDisabled()
-                    } else {
-                        SecureField("Master password", text: $secret)
+        VStack(spacing: 0) {
+            Spacer(minLength: 24)
+            VStack(spacing: 22) {
+                VStack(spacing: 12) {
+                    BrandMark()
+                        .frame(width: 64, height: 64)
+                        .shadow(color: BrandMark.indigo.opacity(0.25), radius: 10, y: 5)
+                    VStack(spacing: 4) {
+                        Text(title)
+                            .font(.title2.weight(.semibold))
+                        Text(notice ?? (useRecoveryKey ? "Enter your recovery key" : "Enter your master password"))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .accessibilityIdentifier("unlock.secret")
-                .focused($isFocused)
-                .onSubmit { Task { await submit() } }
-                .authField()
 
-                if let error {
-                    Text(error)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
+                VStack(spacing: 10) {
+                    secretField
+                        .modifier(Shake(attempts: attempts))
+                    statusLine
                 }
-
-                Button {
-                    Task { await submit() }
-                } label: {
-                    ZStack {
-                        Text("Unlock").opacity(isWorking ? 0 : 1)
-                        if isWorking {
-                            ProgressView().controlSize(.small)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .keyboardShortcut(.defaultAction)
-                .disabled(secret.isEmpty || isWorking)
+                .frame(maxWidth: 320)
 
                 if let biometric {
                     Button {
                         Task { await promptBiometrics() }
                     } label: {
-                        Label("Unlock with \(biometric.kind.displayName)", systemImage: biometric.kind.systemImage)
-                            .frame(maxWidth: .infinity)
+                        Label("Use \(biometric.kind.displayName)", systemImage: biometric.kind.systemImage)
+                            .font(.callout.weight(.medium))
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(Color.primary.opacity(0.06), in: Capsule())
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.large)
+                    .buttonStyle(.plain)
                     .disabled(isWorking)
                 }
-
-                Button(useRecoveryKey ? "Use Master Password" : "Use Recovery Key") {
-                    useRecoveryKey.toggle()
-                    secret = ""
-                    error = nil
-                }
-                .buttonStyle(.borderless)
-                .font(.callout)
-                .padding(.top, 4)
             }
+            .padding(.horizontal, 24)
+            Spacer(minLength: 24)
+            Button(useRecoveryKey ? "Use Master Password Instead" : "Forgot your password? Use Recovery Key") {
+                withAnimation(.snappy) { useRecoveryKey.toggle() }
+                secret = ""
+                error = nil
+                isFocused = true
+            }
+            .buttonStyle(.plain)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.bottom, 24)
         }
-        .onAppear { isFocused = true }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            LinearGradient(
+                colors: [BrandMark.indigo.opacity(0.07), BrandMark.teal.opacity(0.04)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+        }
+        .onAppear {
+            isFocused = true
+            #if os(macOS)
+            isCapsLockOn = NSEvent.modifierFlags.contains(.capsLock)
+            capsLockMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                isCapsLockOn = event.modifierFlags.contains(.capsLock)
+                return event
+            }
+            #endif
+        }
+        #if os(macOS)
+        .onDisappear {
+            if let capsLockMonitor { NSEvent.removeMonitor(capsLockMonitor) }
+            capsLockMonitor = nil
+        }
+        #endif
         .task {
             if scenePhase == .active { await autoPrompt() }
         }
@@ -105,6 +126,74 @@ struct UnlockView: View {
         }
     }
 
+    /// One rounded field with the unlock arrow inside it, like the macOS login window.
+    private var secretField: some View {
+        HStack(spacing: 8) {
+            Group {
+                if useRecoveryKey {
+                    TextField("Recovery key", text: $secret)
+                        .font(.body.monospaced())
+                        .autocorrectionDisabled()
+                } else {
+                    SecureField("Master password", text: $secret)
+                }
+            }
+            .textFieldStyle(.plain)
+            .accessibilityIdentifier("unlock.secret")
+            .focused($isFocused)
+            .onSubmit { Task { await submit() } }
+
+            Button {
+                Task { await submit() }
+            } label: {
+                ZStack {
+                    Circle().fill(secret.isEmpty ? Color.primary.opacity(0.12) : Color.accentColor)
+                    if isWorking {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(secret.isEmpty ? Color.secondary : Color.white)
+                    }
+                }
+                .frame(width: 28, height: 28)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.defaultAction)
+            .disabled(secret.isEmpty || isWorking)
+            .accessibilityLabel("Unlock")
+            .help("Unlock")
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .frame(height: 42)
+        .background(.regularMaterial, in: Capsule())
+        .overlay {
+            Capsule().strokeBorder(error == nil ? Color.primary.opacity(0.12) : Color.red.opacity(0.6))
+        }
+        .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+        .animation(.snappy, value: secret.isEmpty)
+    }
+
+    @ViewBuilder
+    private var statusLine: some View {
+        if let error {
+            Label(error, systemImage: "exclamationmark.circle.fill")
+                .font(.footnote)
+                .foregroundStyle(.red)
+                .multilineTextAlignment(.center)
+        } else {
+            #if os(macOS)
+            if isCapsLockOn && !useRecoveryKey {
+                Label("Caps Lock is on", systemImage: "capslock.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            #endif
+        }
+    }
+
     private func submit() async {
         guard !secret.isEmpty, !isWorking else { return }
         isWorking = true
@@ -112,6 +201,9 @@ struct UnlockView: View {
         isWorking = false
         if error == nil {
             secret = ""
+        } else {
+            withAnimation(.linear(duration: 0.4)) { attempts += 1 }
+            isFocused = true
         }
     }
 
@@ -126,6 +218,21 @@ struct UnlockView: View {
         isWorking = true
         error = await biometric.unlock()
         isWorking = false
+    }
+}
+
+/// Shakes side to side once per failed attempt, like the macOS login window.
+private struct Shake: GeometryEffect {
+    var attempts: Int
+    var animatableData: CGFloat
+
+    init(attempts: Int) {
+        self.attempts = attempts
+        animatableData = CGFloat(attempts)
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 8 * sin(animatableData * .pi * 4), y: 0))
     }
 }
 
