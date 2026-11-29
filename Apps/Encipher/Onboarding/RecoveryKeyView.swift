@@ -16,36 +16,43 @@ struct RecoveryKeyView: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "key.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(.tint)
-            Text("Your Recovery Key")
-                .font(.title2.bold())
-            Text("If you forget your master password, this key is the only way back into your vault. Write it down and keep it somewhere safe. It won't be shown again.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-
-            VStack(spacing: 6) {
-                ForEach(Array(keyRows.enumerated()), id: \.offset) { _, row in
-                    Text(row)
+        AuthLayout(
+            title: "Your Recovery Key",
+            message: "If you forget your master password, this key is the only way back into your vault. Write it down and keep it somewhere safe. It won't be shown again."
+        ) {
+            VStack(spacing: 18) {
+                VStack(spacing: 6) {
+                    ForEach(Array(keyRows.enumerated()), id: \.offset) { _, row in
+                        Text(row)
+                    }
                 }
-            }
-            .font(.system(.title3, design: .monospaced))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .padding()
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(recoveryKey)
+                .font(.system(.title3, design: .monospaced).weight(.medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.vertical, 18)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        .foregroundStyle(.secondary.opacity(0.5))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(recoveryKey)
 
-            Toggle("I've written down my recovery key", isOn: $isConfirmed)
+                Toggle("I've written down my recovery key", isOn: $isConfirmed)
 
-            Button("Continue", action: onDone)
+                Button {
+                    onDone()
+                } label: {
+                    Text("Continue").frame(maxWidth: .infinity)
+                }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
                 .disabled(!isConfirmed)
+            }
         }
-        .padding(32)
-        .frame(maxWidth: 560)
     }
 }

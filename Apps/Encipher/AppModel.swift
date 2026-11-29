@@ -26,6 +26,9 @@ final class AppModel {
     /// Filtered by `searchText`; `allItems` is the unfiltered vault.
     private(set) var items: [VaultItem] = []
     private(set) var allItems: [VaultItem] = []
+    /// Folders created but not used yet. A folder exists in the vault only through its items,
+    /// so these are kept until the vault locks.
+    private(set) var emptyFolders: Set<String> = []
     private(set) var undecryptableCount = 0
     /// Sync changes that couldn't be verified with this device's key and were not applied.
     private(set) var unverifiedRemoteChangeCount = 0
@@ -239,6 +242,57 @@ final class AppModel {
         }
     }
 
+    // MARK: Folders
+
+    var folders: [String] {
+        Set(allItems.compactMap(\.folder)).union(emptyFolders)
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Returns false if the name is empty or already used.
+    @discardableResult
+    func createFolder(named name: String) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !folders.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return false }
+        emptyFolders.insert(name)
+        return true
+    }
+
+    func moveItems(_ ids: Set<VaultItem.ID>, toFolder folder: String?) async -> String? {
+        await updateItems { ids.contains($0.id) } change: { $0.folder = folder }
+    }
+
+    func renameFolder(_ folder: String, to newName: String) async -> String? {
+        let newName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !newName.isEmpty, newName != folder else { return nil }
+        if emptyFolders.remove(folder) != nil { emptyFolders.insert(newName) }
+        return await updateItems { $0.folder == folder } change: { $0.folder = newName }
+    }
+
+    /// Removes the folder; its items stay in the vault, outside any folder.
+    func deleteFolder(_ folder: String) async -> String? {
+        emptyFolders.remove(folder)
+        return await updateItems { $0.folder == folder } change: { $0.folder = nil }
+    }
+
+    func setFavorite(_ isFavorite: Bool, for id: VaultItem.ID) async -> String? {
+        await updateItems { $0.id == id } change: { $0.isFavorite = isFavorite }
+    }
+
+    private func updateItems(where matches: (VaultItem) -> Bool, change: (inout VaultItem) -> Void) async -> String? {
+        let targets = allItems.filter(matches)
+        guard !targets.isEmpty else { return nil }
+        return await perform { session in
+            for var item in targets {
+                change(&item)
+                try await session.save(item)
+            }
+            await self.refreshItems()
+            await self.reindex()
+            await self.uploadLocalChanges()
+        }
+    }
+
     /// Search for the quick-access window, independent of the main list's search field.
     func quickSearch(_ query: String) async -> [VaultItem] {
         guard let session else { return [] }
@@ -444,6 +498,7 @@ final class AppModel {
                 } else {
                     self.items = []
                     self.allItems = []
+                    self.emptyFolders = []
                     self.undecryptableCount = 0
                     Clipboard.clearIfOurs()
                 }

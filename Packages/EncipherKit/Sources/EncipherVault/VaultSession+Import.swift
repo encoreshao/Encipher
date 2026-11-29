@@ -47,6 +47,7 @@ extension VaultSession {
         VaultItem(
             title: item.title,
             content: item.content,
+            folder: item.folder,
             tags: item.tags,
             isFavorite: item.isFavorite,
             notes: item.notes,

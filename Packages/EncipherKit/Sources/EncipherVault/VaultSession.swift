@@ -460,7 +460,7 @@ public actor VaultSession {
     }
 
     private static func searchableFields(_ item: VaultItem) -> [String] {
-        var fields = [item.title] + item.tags
+        var fields = [item.title] + item.tags + [item.folder ?? ""]
         switch item.content {
         case .login(let login):
             fields.append(login.username)

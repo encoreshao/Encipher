@@ -19,11 +19,16 @@ struct ItemDetailView: View {
 
     private var details: some View {
         Form {
+            Section {
+                header
+            }
+
             content
 
             if !item.notes.isEmpty {
                 Section("Notes") {
                     Text(item.notes)
+                        .textSelection(.enabled)
                 }
             }
 
@@ -40,8 +45,9 @@ struct ItemDetailView: View {
             }
 
             Section {
-                LabeledContent("Modified", value: item.modifiedAt.formatted(date: .abbreviated, time: .shortened))
-                LabeledContent("Created", value: item.createdAt.formatted(date: .abbreviated, time: .shortened))
+            } footer: {
+                Text("Created \(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · Modified \(item.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
 
             if let error {
@@ -49,18 +55,36 @@ struct ItemDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        #if os(iOS)
         .navigationTitle(item.title)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
+            ToolbarItem {
+                Button {
+                    Task { error = await model.setFavorite(!item.isFavorite, for: item.id) }
+                } label: {
+                    Label(
+                        item.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                        systemImage: item.isFavorite ? "star.fill" : "star"
+                    )
+                }
+                .help(item.isFavorite ? "Remove from Favorites" : "Add to Favorites")
+            }
             ToolbarItem {
                 Button("Edit") { isEditing = true }
                     .keyboardShortcut("e")
+                    .help("Edit (⌘E)")
             }
             ToolbarItem {
-                Button(role: .destructive) {
-                    isConfirmingDelete = true
+                Menu {
+                    ItemActions(item: item) { isConfirmingDelete = true }
                 } label: {
-                    Label("Delete", systemImage: "trash")
+                    Label("More", systemImage: "ellipsis.circle")
                 }
+                .help("More")
             }
         }
         .confirmationDialog("Delete “\(item.title)”?", isPresented: $isConfirmingDelete) {
@@ -70,6 +94,27 @@ struct ItemDetailView: View {
         } message: {
             Text("It will be removed from all your devices.")
         }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            ItemIcon(item: item, size: 56)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title)
+                    .font(.title2.weight(.semibold))
+                    .lineLimit(2)
+                HStack(spacing: 10) {
+                    Text(item.kind.name)
+                    if let folder = item.folder {
+                        Label(folder, systemImage: "folder")
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder
@@ -88,7 +133,7 @@ struct ItemDetailView: View {
             if !login.urls.isEmpty {
                 Section("Websites") {
                     ForEach(login.urls, id: \.value) { url in
-                        Text(url.value)
+                        WebsiteRow(address: url.value)
                     }
                 }
             }
@@ -124,6 +169,31 @@ struct ItemDetailView: View {
                 ForEach(Array(item.customFields.enumerated()), id: \.offset) { _, field in
                     CopyRow(label: field.label, value: field.value, isSecret: field.isConcealed)
                 }
+            }
+        }
+    }
+}
+
+private struct WebsiteRow: View {
+    let address: String
+
+    private var url: URL? {
+        URL(string: address.contains("://") ? address : "https://\(address)")
+    }
+
+    var body: some View {
+        HStack {
+            Text(address)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer()
+            if let url, url.scheme == "https" || url.scheme == "http" {
+                Link(destination: url) {
+                    Image(systemName: "arrow.up.forward.app")
+                }
+                .buttonStyle(.borderless)
+                .help("Open in Browser")
+                .accessibilityLabel("Open \(address)")
             }
         }
     }

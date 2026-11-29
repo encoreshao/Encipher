@@ -26,11 +26,13 @@ struct ItemEditView: View {
     @State private var urls: [String]
     @State private var totpInput: String
     @State private var notes: String
+    @State private var folder: String?
     @State private var error: String?
+    @State private var totpError: String?
     @State private var isPasswordRevealed = false
     @State private var isSaving = false
 
-    init(item: VaultItem?, onFinish: @escaping (VaultItem.ID?) -> Void) {
+    init(item: VaultItem?, folder: String? = nil, onFinish: @escaping (VaultItem.ID?) -> Void) {
         original = item
         self.onFinish = onFinish
         var kind = Kind.login
@@ -59,30 +61,48 @@ struct ItemEditView: View {
         _urls = State(initialValue: urls)
         _totpInput = State(initialValue: totp)
         _notes = State(initialValue: item?.notes ?? "")
+        _folder = State(initialValue: item?.folder ?? folder)
     }
 
     var body: some View {
         Form {
-            if original == nil {
-                Picker("Type", selection: $kind) {
-                    Text(Kind.login.rawValue).tag(Kind.login)
-                    Text(Kind.secureNote.rawValue).tag(Kind.secureNote)
-                }
-                .pickerStyle(.segmented)
-            }
-
             Section {
-                TextField("Title", text: $title)
-                    .accessibilityIdentifier("item.title")
+                HStack(spacing: 14) {
+                    ItemIcon(item: preview, size: 48)
+                    TextField("Title", text: $title, prompt: Text("Title"))
+                        .font(.title3.weight(.semibold))
+                        .labelsHidden()
+                        .textFieldStyle(.plain)
+                        .accessibilityIdentifier("item.title")
+                }
+                .padding(.vertical, 4)
+                if original == nil {
+                    Picker("Type", selection: $kind) {
+                        Text(Kind.login.rawValue).tag(Kind.login)
+                        Text(Kind.secureNote.rawValue).tag(Kind.secureNote)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
             }
 
             if kind == .login {
                 loginFields
             }
 
+            Section {
+                Picker("Folder", selection: $folder) {
+                    Text("None").tag(String?.none)
+                    ForEach(model.folders, id: \.self) { name in
+                        Text(name).tag(Optional(name))
+                    }
+                }
+            }
+
             Section("Notes") {
                 TextEditor(text: $notes)
-                    .frame(minHeight: 80)
+                    .frame(minHeight: 100)
+                    .scrollContentBackground(.hidden)
                     .accessibilityIdentifier("item.notes")
             }
 
@@ -91,6 +111,8 @@ struct ItemEditView: View {
             }
         }
         .formStyle(.grouped)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
         .navigationTitle(original == nil ? "New Item" : "Edit Item")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -110,72 +132,108 @@ struct ItemEditView: View {
         }
     }
 
+    /// Drives the header icon so it updates as the title and website are typed.
+    private var preview: VaultItem {
+        switch kind {
+        case .login:
+            VaultItem(title: title, content: .login(Login(username: "", password: "", urls: [LoginURL(urls.first ?? "")])))
+        case .secureNote:
+            VaultItem(title: title, content: .secureNote)
+        case .other:
+            original ?? VaultItem(title: title, content: .secureNote)
+        }
+    }
+
     @ViewBuilder
     private var loginFields: some View {
         Section {
-            TextField("Username or email", text: $username)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("item.username")
-            HStack {
-                Group {
-                    if isPasswordRevealed {
-                        TextField("Password", text: $password)
-                            .font(.body.monospaced())
-                            .autocorrectionDisabled()
-                    } else {
-                        SecureField("Password", text: $password)
+            FieldRow("Username") {
+                TextField("Username", text: $username, prompt: Text("Username or email"))
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                    #endif
+                    .accessibilityIdentifier("item.username")
+            }
+            FieldRow("Password") {
+                HStack {
+                    Group {
+                        if isPasswordRevealed {
+                            TextField("Password", text: $password, prompt: Text("Required"))
+                                .font(.body.monospaced())
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                #endif
+                        } else {
+                            SecureField("Password", text: $password, prompt: Text("Required"))
+                        }
                     }
-                }
-                .accessibilityIdentifier("item.password")
-                Button {
-                    isPasswordRevealed.toggle()
-                } label: {
-                    Image(systemName: isPasswordRevealed ? "eye.slash" : "eye")
-                }
-                .buttonStyle(.borderless)
-                .help(isPasswordRevealed ? "Hide" : "Reveal")
-                .accessibilityLabel(isPasswordRevealed ? "Hide Password" : "Reveal Password")
-                Button {
-                    if let generated = try? PasswordGenerator.characters(CharacterOptions()).value {
-                        password = generated
-                        isPasswordRevealed = true
+                    .accessibilityIdentifier("item.password")
+                    Button {
+                        isPasswordRevealed.toggle()
+                    } label: {
+                        Image(systemName: isPasswordRevealed ? "eye.slash" : "eye")
                     }
-                } label: {
-                    Image(systemName: "dice")
+                    .buttonStyle(.borderless)
+                    .help(isPasswordRevealed ? "Hide" : "Reveal")
+                    .accessibilityLabel(isPasswordRevealed ? "Hide Password" : "Reveal Password")
+                    Button {
+                        if let generated = try? PasswordGenerator.characters(CharacterOptions()).value {
+                            password = generated
+                            isPasswordRevealed = true
+                        }
+                    } label: {
+                        Image(systemName: "dice")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Generate a strong password")
+                    .accessibilityLabel("Generate Password")
                 }
-                .buttonStyle(.borderless)
-                .help("Generate a strong password")
-                .accessibilityLabel("Generate Password")
             }
         }
 
         Section("Websites") {
             ForEach(urls.indices, id: \.self) { index in
-                TextField("Website", text: Binding(
-                    get: { urls[index] },
-                    set: { newValue in
-                        urls[index] = newValue
-                        if index == urls.count - 1 && !newValue.isEmpty {
-                            urls.append("")
+                FieldRow("Website") {
+                    TextField("Website", text: Binding(
+                        get: { urls[index] },
+                        set: { newValue in
+                            urls[index] = newValue
+                            if index == urls.count - 1 && !newValue.isEmpty {
+                                urls.append("")
+                            }
                         }
-                    }
-                ), prompt: Text("example.com"))
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("item.website.\(index)")
+                    ), prompt: Text("example.com"))
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    #endif
+                    .accessibilityIdentifier("item.website.\(index)")
+                }
             }
         }
 
         Section {
-            TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
-                #if os(iOS)
-                .font(.body.monospaced())
-                #endif
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("item.totp")
+            FieldRow("Setup Key") {
+                TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
+                    .font(.body.monospaced())
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .accessibilityIdentifier("item.totp")
+            }
         } header: {
             Text("One-Time Code")
         } footer: {
-            Text("Paste the setup key or link the website shows when you turn on two-factor authentication.")
+            if let totpError {
+                Text(totpError).foregroundStyle(.red)
+            } else {
+                Text("Paste the setup key or link the website shows when you turn on two-factor authentication.")
+            }
         }
     }
 
@@ -186,8 +244,9 @@ struct ItemEditView: View {
             let totp: TOTPConfig?
             do {
                 totp = try parsedTOTP()
+                totpError = nil
             } catch {
-                self.error = "That one-time code setup key isn't valid."
+                totpError = "That one-time code setup key isn't valid."
                 return
             }
             let existingURLs: [LoginURL]
@@ -212,6 +271,7 @@ struct ItemEditView: View {
         item.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         item.content = content
         item.notes = notes
+        item.folder = folder
 
         isSaving = true
         error = await model.save(item)
@@ -232,5 +292,29 @@ struct ItemEditView: View {
         }
         guard let secret = Base32.decode(input), !secret.isEmpty else { throw TOTPError.invalidConfig }
         return TOTPConfig(secret: secret)
+    }
+}
+
+/// A fixed-width label with a left-aligned field, like Contacts, instead of the macOS form
+/// default that right-aligns typed text away from its label.
+private struct FieldRow<Field: View>: View {
+    let label: String
+    let field: Field
+
+    init(_ label: String, @ViewBuilder field: () -> Field) {
+        self.label = label
+        self.field = field()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(label)
+                .foregroundStyle(.secondary)
+                .frame(width: 92, alignment: .leading)
+            field
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.leading)
+        }
     }
 }

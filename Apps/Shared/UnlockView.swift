@@ -28,72 +28,70 @@ struct UnlockView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(.secondary)
-            Text(title)
-                .font(.title2.bold())
-
-            if let notice {
-                Text(notice)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
-            }
-
-            Group {
-                if useRecoveryKey {
-                    TextField("Recovery key", text: $secret)
-                        .font(.body.monospaced())
-                        .autocorrectionDisabled()
-                } else {
-                    SecureField("Master password", text: $secret)
+        AuthLayout(
+            title: title,
+            message: notice ?? (useRecoveryKey ? "Enter your recovery key." : "Enter your master password to unlock your vault.")
+        ) {
+            VStack(spacing: 12) {
+                Group {
+                    if useRecoveryKey {
+                        TextField("Recovery key", text: $secret)
+                            .font(.body.monospaced())
+                            .autocorrectionDisabled()
+                    } else {
+                        SecureField("Master password", text: $secret)
+                    }
                 }
-            }
-            .textFieldStyle(.roundedBorder)
-            .accessibilityIdentifier("unlock.secret")
-            .focused($isFocused)
-            .onSubmit { Task { await submit() } }
-            .frame(maxWidth: 360)
+                .accessibilityIdentifier("unlock.secret")
+                .focused($isFocused)
+                .onSubmit { Task { await submit() } }
+                .authField()
 
-            if let error {
-                Text(error)
-                    .font(.callout)
-                    .foregroundStyle(.red)
-            }
-
-            Button {
-                Task { await submit() }
-            } label: {
-                if isWorking {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text("Unlock")
+                if let error {
+                    Text(error)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
                 }
-            }
-            .buttonStyle(.borderedProminent)
-            .keyboardShortcut(.defaultAction)
-            .disabled(secret.isEmpty || isWorking)
 
-            if let biometric {
                 Button {
-                    Task { await promptBiometrics() }
+                    Task { await submit() }
                 } label: {
-                    Label("Unlock with \(biometric.kind.displayName)", systemImage: biometric.kind.systemImage)
+                    ZStack {
+                        Text("Unlock").opacity(isWorking ? 0 : 1)
+                        if isWorking {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .disabled(isWorking)
-            }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .disabled(secret.isEmpty || isWorking)
 
-            Button(useRecoveryKey ? "Use Master Password" : "Use Recovery Key") {
-                useRecoveryKey.toggle()
-                secret = ""
-                error = nil
+                if let biometric {
+                    Button {
+                        Task { await promptBiometrics() }
+                    } label: {
+                        Label("Unlock with \(biometric.kind.displayName)", systemImage: biometric.kind.systemImage)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .disabled(isWorking)
+                }
+
+                Button(useRecoveryKey ? "Use Master Password" : "Use Recovery Key") {
+                    useRecoveryKey.toggle()
+                    secret = ""
+                    error = nil
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .padding(.top, 4)
             }
-            .buttonStyle(.borderless)
         }
-        .padding(32)
         .onAppear { isFocused = true }
         .task {
             if scenePhase == .active { await autoPrompt() }
@@ -128,5 +126,63 @@ struct UnlockView: View {
         isWorking = true
         error = await biometric.unlock()
         isWorking = false
+    }
+}
+
+/// The centred brand layout shared by the lock, create-vault and recovery-key screens.
+struct AuthLayout<Content: View>: View {
+    let title: String
+    var message: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 28) {
+                    VStack(spacing: 14) {
+                        BrandMark()
+                            .frame(width: 76, height: 76)
+                            .shadow(color: BrandMark.indigo.opacity(0.3), radius: 12, y: 6)
+                        Text(title)
+                            .font(.title.bold())
+                            .multilineTextAlignment(.center)
+                        if let message {
+                            Text(message)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    content
+                }
+                .frame(maxWidth: 380)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 32)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background {
+            LinearGradient(
+                colors: [BrandMark.indigo.opacity(0.10), BrandMark.teal.opacity(0.06)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+        }
+    }
+}
+
+extension View {
+    /// A tall rounded field, easier to hit than the default bordered style on both platforms.
+    func authField() -> some View {
+        textFieldStyle(.plain)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.1))
+            }
     }
 }

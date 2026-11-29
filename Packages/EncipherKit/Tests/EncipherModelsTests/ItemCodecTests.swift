@@ -23,6 +23,7 @@ import Testing
         let item = VaultItem(
             title: "Example",
             content: content,
+            folder: "Work",
             tags: ["work"],
             customFields: [CustomField(label: "PIN", value: "0000", isConcealed: true)],
             passwordHistory: [PasswordHistoryEntry(password: "old", retiredAt: Date(timeIntervalSince1970: 1_700_000_000.25))],

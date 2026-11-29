@@ -111,7 +111,6 @@ public enum PasswordImporter {
             .split(whereSeparator: { $0 == "," || $0 == ";" })
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        if !value(.folder).isEmpty { tags.append(value(.folder)) }
         if isTrue(value(.archived)) { tags.append("Archived") }
 
         var customFields: [CustomField] = []
@@ -130,6 +129,7 @@ public enum PasswordImporter {
         return VaultItem(
             title: title,
             content: content,
+            folder: value(.folder).isEmpty ? nil : value(.folder),
             tags: tags,
             isFavorite: isTrue(value(.favorite)),
             notes: notes,

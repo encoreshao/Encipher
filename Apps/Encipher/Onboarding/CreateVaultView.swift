@@ -15,49 +15,63 @@ struct CreateVaultView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
+        AuthLayout(
+            title: "Create Your Vault",
+            message: "Choose a master password. It's the only password you'll need to remember."
+        ) {
+            VStack(spacing: 12) {
                 SecureField("Master password", text: $password)
                     .accessibilityIdentifier("createVault.password")
+                    .authField()
                 SecureField("Confirm master password", text: $confirmation)
                     .accessibilityIdentifier("createVault.confirmation")
-            } header: {
-                Text("Create Your Vault")
-            } footer: {
-                Text("Use at least \(minimumLength) characters. Encipher can't reset this password: if you forget it, only your recovery key can open the vault.")
-            }
+                    .onSubmit { Task { await submit() } }
+                    .authField()
 
-            if model.iCloudCheckFailed {
-                Label(
-                    "Couldn't reach iCloud to check for an existing vault. If you already use Encipher on another device, connect to the internet and reopen the app instead of creating a new vault.",
-                    systemImage: "icloud.slash"
-                )
-                .foregroundStyle(.orange)
-            }
-
-            if !confirmation.isEmpty && password != confirmation {
-                Text("The passwords don't match.")
-                    .foregroundStyle(.orange)
-            }
-            if let error {
-                Text(error)
-                    .foregroundStyle(.red)
-            }
-
-            Button {
-                Task { await submit() }
-            } label: {
-                if isWorking {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text("Create Vault")
+                VStack(alignment: .leading, spacing: 6) {
+                    Requirement(text: "At least \(minimumLength) characters", isMet: password.count >= minimumLength)
+                    Requirement(text: "Passwords match", isMet: !confirmation.isEmpty && password == confirmation)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+
+                if model.iCloudCheckFailed {
+                    Label(
+                        "Couldn't reach iCloud to check for an existing vault. If you already use Encipher on another device, connect to the internet and reopen the app instead of creating a new vault.",
+                        systemImage: "icloud.slash"
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+                }
+                if let error {
+                    Text(error)
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+
+                Button {
+                    Task { await submit() }
+                } label: {
+                    ZStack {
+                        Text("Create Vault").opacity(isWorking ? 0 : 1)
+                        if isWorking {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canSubmit)
+
+                Text("Encipher can't reset this password. If you forget it, only your recovery key can open the vault.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
             }
-            .keyboardShortcut(.defaultAction)
-            .disabled(!canSubmit)
         }
-        .formStyle(.grouped)
-        .frame(maxWidth: 520)
     }
 
     private func submit() async {
@@ -69,5 +83,22 @@ struct CreateVaultView: View {
             password = ""
             confirmation = ""
         }
+    }
+}
+
+private struct Requirement: View {
+    let text: String
+    let isMet: Bool
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: isMet ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(isMet ? .green : .secondary)
+        }
+        .font(.callout)
+        .foregroundStyle(isMet ? .primary : .secondary)
+        .accessibilityValue(isMet ? "Done" : "Not yet")
     }
 }

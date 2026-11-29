@@ -24,6 +24,7 @@ final class ItemUITests: XCTestCase {
         changeTitlePasswordAndRemoveOneTimeCode(in: app)
         cancelDiscardsChanges(in: app)
         useGeneratedPassword(in: app)
+        moveIntoNewFolder(in: app)
         delete(in: app)
     }
 
@@ -138,16 +139,42 @@ final class ItemUITests: XCTestCase {
     }
 
     @MainActor
+    private func moveIntoNewFolder(in app: XCUIApplication) {
+        showSidebar(in: app)
+        press(app.buttons["New Folder"].firstMatch)
+        let name = app.textFields["folder.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        replaceText(in: name, with: "Work\n", currentLength: "New Folder".count)
+        let folder = app.staticTexts["Work"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 5), "New folder wasn't created")
+
+        press(app.staticTexts["All Items"].firstMatch)
+        press(app.staticTexts["GitHub Work"].firstMatch)
+        press(app.buttons["More"].firstMatch)
+        press(app.buttons["Move to Folder"].firstMatch)
+        press(app.buttons["Work"].firstMatch)
+
+        showSidebar(in: app)
+        press(app.staticTexts["Work"].firstMatch)
+        let moved = app.staticTexts["GitHub Work"].firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 5), "Item isn't in the folder")
+        snapshot(app, "7-folder")
+        press(moved)
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func delete(in app: XCUIApplication) {
-        press(app.buttons["Delete"].firstMatch)
+        press(app.buttons["More"].firstMatch)
+        press(app.buttons["Delete…"].firstMatch)
         let confirm = app.sheets.buttons["Delete"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        snapshot(app, "7-confirm-delete")
+        snapshot(app, "8-confirm-delete")
         press(confirm)
 
         XCTAssertTrue(text("No Items", in: app).waitForExistence(timeout: 10), "List doesn't return to empty after deleting")
         XCTAssertFalse(text("GitHub Work", in: app).exists)
-        snapshot(app, "8-after-delete")
+        snapshot(app, "9-after-delete")
     }
 
     @MainActor

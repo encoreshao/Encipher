@@ -73,7 +73,8 @@ private func login(_ item: VaultItem) -> Login? {
 
         let mail = result.items[0]
         #expect(mail.isFavorite)
-        #expect(mail.tags == ["Work"])
+        #expect(mail.folder == "Work")
+        #expect(mail.tags.isEmpty)
         #expect(login(mail)?.urls == ["https://mail.example.com", "https://example.com"])
         #expect(login(mail)?.totp?.secret == Base32.decode("JBSWY3DPEHPK3PXP"))
 

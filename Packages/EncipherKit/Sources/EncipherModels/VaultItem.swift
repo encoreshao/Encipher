@@ -4,6 +4,8 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var title: String
     public var content: ItemContent
+    /// nil when the item isn't in a folder.
+    public var folder: String?
     public var tags: [String]
     public var isFavorite: Bool
     public var notes: String
@@ -18,6 +20,7 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
         id: UUID = UUID(),
         title: String,
         content: ItemContent,
+        folder: String? = nil,
         tags: [String] = [],
         isFavorite: Bool = false,
         notes: String = "",
@@ -30,6 +33,7 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
         self.id = id
         self.title = title
         self.content = content
+        self.folder = folder
         self.tags = tags
         self.isFavorite = isFavorite
         self.notes = notes

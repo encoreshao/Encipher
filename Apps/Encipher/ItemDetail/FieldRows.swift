@@ -26,15 +26,32 @@ struct CopyRow: View {
                     .help(isRevealed ? "Hide" : "Reveal")
                     .accessibilityLabel(isRevealed ? "Hide" : "Reveal")
                 }
-                Button {
-                    Clipboard.copySecret(value)
-                } label: {
-                    Image(systemName: "doc.on.doc")
-                }
-                .buttonStyle(.borderless)
-                .help("Copy")
-                .accessibilityLabel("Copy")
+                CopyButton(value: value)
             }
+        }
+    }
+}
+
+/// Shows a checkmark briefly so it's clear the copy happened; the clipboard clears itself later.
+struct CopyButton: View {
+    let value: String
+    @State private var didCopy = false
+
+    var body: some View {
+        Button {
+            Clipboard.copySecret(value)
+            didCopy = true
+        } label: {
+            Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.borderless)
+        .help("Copy (cleared from the clipboard after 30 seconds)")
+        .accessibilityLabel("Copy")
+        .task(id: didCopy) {
+            guard didCopy else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            didCopy = false
         }
     }
 }
@@ -52,14 +69,7 @@ struct TOTPRow: View {
                         .font(.title3.monospacedDigit())
                         .accessibilityIdentifier("totp.code")
                     CountdownRing(remaining: remaining, period: config.period)
-                    Button {
-                        Clipboard.copySecret(code)
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                    }
-                    .buttonStyle(.borderless)
-                    .help("Copy")
-                    .accessibilityLabel("Copy")
+                    CopyButton(value: code)
                 }
             }
         }

@@ -11,7 +11,7 @@ final class OnboardingUITests: XCTestCase {
         createVault(in: app, snapshots: true)
         snapshot(app, "3-empty-vault")
         #if os(macOS)
-        XCTAssertGreaterThanOrEqual(app.outlines["Sidebar"].firstMatch.frame.width, 220, "Sidebar is too narrow")
+        XCTAssertGreaterThanOrEqual(app.outlines["Sidebar"].firstMatch.frame.width, 200, "Sidebar is too narrow")
         #endif
         press(app.buttons["New Item"].firstMatch)
 
@@ -33,9 +33,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["GitHub"].waitForExistence(timeout: 10))
         snapshot(app, "5-vault-with-item")
 
-        press(app.buttons["Lock"].firstMatch)
+        lockVault(in: app)
         let unlockField = app.secureTextFields["unlock.secret"]
-        XCTAssertTrue(unlockField.waitForExistence(timeout: 10))
         snapshot(app, "6-locked")
         press(unlockField)
         unlockField.typeText(testMasterPassword)

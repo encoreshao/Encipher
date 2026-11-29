@@ -44,10 +44,8 @@ final class SettingsUITests: XCTestCase {
         press(app.buttons["Change"])
         XCTAssertTrue(app.buttons["Import Passwords"].waitForExistence(timeout: 30), "Didn't return to Settings after changing the password")
 
-        showList(in: app)
-        press(app.buttons["Lock"].firstMatch)
+        lockVault(in: app)
         let unlockField = app.secureTextFields["unlock.secret"]
-        XCTAssertTrue(unlockField.waitForExistence(timeout: 10))
         press(unlockField)
         unlockField.typeText(newMasterPassword)
         press(app.buttons["Unlock"])
@@ -60,6 +58,7 @@ final class SettingsUITests: XCTestCase {
         #if os(macOS)
         app.typeKey(",", modifierFlags: .command)
         #else
+        showSidebar(in: app)
         press(app.buttons["Settings"].firstMatch)
         #endif
         XCTAssertTrue(app.buttons["Import Passwords"].waitForExistence(timeout: 10))

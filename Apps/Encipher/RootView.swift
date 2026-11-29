@@ -45,7 +45,7 @@ struct RootView: View {
             Text("Another device or iCloud settings deleted this vault's data from iCloud. This device still has a full copy. Upload it again to keep syncing, or delete it here too. Deleting can't be undone unless you have a backup.")
         }
         #if os(macOS)
-        .frame(minWidth: 720, minHeight: 480)
+        .frame(minWidth: 860, minHeight: 520)
         #else
         // iOS snapshots the screen for the app switcher before the async lock completes.
         .overlay {

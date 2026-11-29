@@ -44,15 +44,34 @@ extension XCTestCase {
         #endif
     }
 
-    /// On iPhone the detail is a pushed page; go back to the list. On macOS both are visible.
+    /// On iPhone the detail is a pushed page; go back to the list. On macOS all columns are visible.
     @MainActor
     func showList(in app: XCUIApplication) {
         #if os(iOS)
+        let back = app.navigationBars.buttons["All Items"]
+        if back.waitForExistence(timeout: 2) {
+            back.tap()
+        }
+        #endif
+    }
+
+    /// On iPhone, Lock and Settings live on the sidebar page at the root of the stack.
+    @MainActor
+    func showSidebar(in app: XCUIApplication) {
+        #if os(iOS)
+        showList(in: app)
         let back = app.navigationBars.buttons["Encipher"]
         if back.waitForExistence(timeout: 2) {
             back.tap()
         }
         #endif
+    }
+
+    @MainActor
+    func lockVault(in app: XCUIApplication) {
+        showSidebar(in: app)
+        press(app.buttons["Lock"].firstMatch)
+        XCTAssertTrue(app.secureTextFields["unlock.secret"].waitForExistence(timeout: 10))
     }
 
     /// Clears a field by deleting characters rather than select-all, which iOS text fields lack.
