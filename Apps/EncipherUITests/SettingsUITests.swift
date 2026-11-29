@@ -14,7 +14,12 @@ final class SettingsUITests: XCTestCase {
         openSettings(in: app)
         snapshot(app, "1-settings")
 
-        press(app.buttons["Import Passwords"])
+        let importButton = app.buttons["Import Passwords"]
+        #if os(iOS)
+        // The row sits half under the home indicator, where it counts as hittable but taps miss.
+        app.collectionViews.firstMatch.swipeUp()
+        #endif
+        press(importButton)
         XCTAssertTrue(app.buttons["Choose CSV File…"].waitForExistence(timeout: 10))
         snapshot(app, "2-import-page")
         goBack(in: app)

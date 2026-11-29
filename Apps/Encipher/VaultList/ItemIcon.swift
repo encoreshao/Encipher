@@ -1,39 +1,58 @@
 import EncipherModels
 import SwiftUI
 
-/// A coloured tile with the site's initial (or the item type's symbol), so items are easy to
-/// tell apart in the list without fetching website icons, which would leak the vault's contents.
+/// The website's own icon on a white tile when there is one, otherwise a tile in the item's
+/// colour with the site's initial or the item type's symbol.
 struct ItemIcon: View {
+    @Environment(AppModel.self) private var model
     let item: VaultItem
     var size: CGFloat = 32
 
+    /// Apple system colours, darkened where needed so white text on them stays readable.
     static let palette: [Color] = [
-        Color(red: 0.25, green: 0.13, blue: 0.66),
-        Color(red: 0.02, green: 0.55, blue: 0.56),
-        Color(red: 0.85, green: 0.35, blue: 0.20),
-        Color(red: 0.16, green: 0.45, blue: 0.85),
-        Color(red: 0.62, green: 0.20, blue: 0.55),
-        Color(red: 0.20, green: 0.55, blue: 0.30),
-        Color(red: 0.80, green: 0.55, blue: 0.05),
-        Color(red: 0.35, green: 0.38, blue: 0.45),
+        Color(red: 0.00, green: 0.44, blue: 0.89),
+        Color(red: 0.35, green: 0.34, blue: 0.84),
+        Color(red: 0.65, green: 0.28, blue: 0.84),
+        Color(red: 0.88, green: 0.14, blue: 0.37),
+        Color(red: 0.85, green: 0.19, blue: 0.15),
+        Color(red: 0.84, green: 0.42, blue: 0.00),
+        Color(red: 0.10, green: 0.56, blue: 0.65),
+        Color(red: 0.14, green: 0.54, blue: 0.24),
+        Color(red: 0.11, green: 0.11, blue: 0.12),
     ]
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-            .fill(color.gradient)
-            .frame(width: size, height: size)
-            .overlay {
-                if let initial {
-                    Text(initial)
-                        .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                } else {
-                    Image(systemName: item.kind.symbol)
-                        .font(.system(size: size * 0.45, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
+        Group {
+            if let favicon = model.websiteIcons.image(for: item.primaryHost) {
+                RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    .fill(.white)
+                    .overlay {
+                        favicon
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                            .padding(size * 0.14)
+                    }
+                    .overlay(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(.black.opacity(0.08)))
+            } else {
+                RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    .fill(color)
+                    .overlay {
+                        if let initial {
+                            Text(initial)
+                                .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                        } else {
+                            Image(systemName: item.kind.symbol)
+                                .font(.system(size: size * 0.45, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                    }
             }
-            .accessibilityHidden(true)
+        }
+        .frame(width: size, height: size)
+        .task(id: item.primaryHost) { await model.websiteIcons.load(item.primaryHost) }
+        .accessibilityHidden(true)
     }
 
     private var initial: String? { item.initial }
@@ -77,10 +96,10 @@ enum ItemKind: CaseIterable {
     var paletteIndex: Int {
         switch self {
         case .login: 0
-        case .passkey: 3
-        case .secureNote: 6
-        case .card: 5
-        case .identity: 4
+        case .passkey: 1
+        case .secureNote: 8
+        case .card: 7
+        case .identity: 2
         }
     }
 }
@@ -156,7 +175,7 @@ struct CardBackground: View {
     var body: some View {
         ZStack {
             tint
-            LinearGradient(colors: [.white.opacity(0.12), .clear, .black.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [.clear, .black.opacity(0.18)], startPoint: .top, endPoint: .bottom)
         }
     }
 }

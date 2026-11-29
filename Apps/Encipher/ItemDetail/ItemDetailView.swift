@@ -19,9 +19,20 @@ struct ItemDetailView: View {
 
     private var details: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HeroCard(item: item)
+            VStack(alignment: .leading, spacing: 18) {
+                HeroPass(item: item)
+
+                let fields = CopyField.available(in: item)
+                if !fields.isEmpty {
+                    HStack(spacing: 10) {
+                        ForEach(fields, id: \.self) { field in
+                            LargeCopyButton(item: item, field: field)
+                        }
+                    }
+                }
+
                 content
+
                 if !item.notes.isEmpty {
                     Tile(title: "Notes") {
                         Text(item.notes)
@@ -45,31 +56,21 @@ struct ItemDetailView: View {
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
-                Text("Created \(item.createdAt.formatted(date: .abbreviated, time: .shortened)) · Modified \(item.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
+                Text("Created \(item.createdAt.formatted(date: .abbreviated, time: .omitted)) · Modified \(item.modifiedAt.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
             .padding(20)
-            .frame(maxWidth: 640)
+            .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
+        .background(pageBackground)
         .navigationTitle(item.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
-            ToolbarItem {
-                Button {
-                    Task { error = await model.setFavorite(!item.isFavorite, for: item.id) }
-                } label: {
-                    Label(
-                        item.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                        systemImage: item.isFavorite ? "star.fill" : "star"
-                    )
-                }
-                .help(item.isFavorite ? "Remove from Favorites" : "Add to Favorites")
-            }
             ToolbarItem {
                 Button("Edit") { isEditing = true }
                     .keyboardShortcut("e")
@@ -93,6 +94,14 @@ struct ItemDetailView: View {
         }
     }
 
+    private var pageBackground: Color {
+        #if os(iOS)
+        Color(.systemGroupedBackground)
+        #else
+        Color(.windowBackgroundColor)
+        #endif
+    }
+
     @ViewBuilder
     private var content: some View {
         switch item.content {
@@ -103,9 +112,9 @@ struct ItemDetailView: View {
                     TileDivider()
                 }
                 CopyRow(label: "Password", value: login.password, isSecret: true)
-                if let totp = login.totp {
+                if !login.password.isEmpty {
                     TileDivider()
-                    TOTPRow(config: totp)
+                    StrengthRow(password: login.password)
                 }
             }
             if !login.urls.isEmpty {
@@ -158,52 +167,90 @@ struct ItemDetailView: View {
     }
 }
 
-/// The item's card, enlarged: the same colours as on the home grid so it's recognisable.
-struct HeroCard: View {
+/// The item's pass, full size: what it is, where it signs in, its folder and its live code.
+struct HeroPass: View {
     let item: VaultItem
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            // The watermark is an overlay so its large glyph can't grow the card.
-            CardBackground(tint: item.tint)
-                .overlay(alignment: .bottomTrailing) {
-                    Group {
-                        if let initial = item.initial {
-                            Text(initial).font(.system(size: 200, weight: .black, design: .rounded))
-                        } else {
-                            Image(systemName: item.kind.symbol).font(.system(size: 130, weight: .bold))
-                        }
-                    }
-                    .foregroundStyle(.white.opacity(0.1))
-                    .offset(x: 20, y: 60)
-                    .accessibilityHidden(true)
-                }
-
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
                 ItemIcon(item: item, size: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.35)))
-                Spacer(minLength: 0)
-                Text(item.title)
-                    .font(.system(.title, design: .rounded).weight(.bold))
-                    .lineLimit(2)
-                HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.title2.weight(.bold))
+                        .lineLimit(2)
                     Text(item.primaryHost ?? item.kind.name)
-                    if let folder = item.folder {
-                        Label(folder, systemImage: "folder.fill")
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(.white.opacity(0.2), in: Capsule())
+                        .font(.subheadline)
+                        .opacity(0.75)
+                }
+                Spacer(minLength: 8)
+                if let folder = item.folder {
+                    Text(folder)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+            Spacer(minLength: 16)
+            HStack(alignment: .bottom) {
+                if let username = item.username {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("User name")
+                            .font(.caption2.weight(.semibold))
+                            .textCase(.uppercase)
+                            .opacity(0.65)
+                        Text(username)
+                            .font(.headline)
+                            .lineLimit(1)
                     }
                 }
-                .font(.subheadline.weight(.medium))
-                .opacity(0.9)
+                Spacer(minLength: 12)
+                if let totp = item.totp {
+                    LiveCode(config: totp, size: 24)
+                }
             }
-            .foregroundStyle(.white)
-            .padding(20)
         }
-        .frame(height: 190)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: item.tint.opacity(0.35), radius: 16, y: 8)
+        .foregroundStyle(.white)
+        .padding(20)
+        .frame(height: 200)
+        .frame(maxWidth: .infinity)
+        .background(CardBackground(tint: item.tint))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+    }
+}
+
+/// A quick strength estimate from length and character variety; generated passwords score high.
+private struct StrengthRow: View {
+    let password: String
+
+    private var rating: (label: String, color: Color) {
+        var pool = 0
+        if password.contains(where: \.isLowercase) { pool += 26 }
+        if password.contains(where: \.isUppercase) { pool += 26 }
+        if password.contains(where: \.isNumber) { pool += 10 }
+        if password.contains(where: { !$0.isLetter && !$0.isNumber }) { pool += 33 }
+        let bits = Double(password.count) * log2(Double(max(pool, 2)))
+        switch bits {
+        case ..<40: return ("Weak", .red)
+        case ..<64: return ("Fair", .orange)
+        default: return ("Strong", .green)
+        }
+    }
+
+    var body: some View {
+        let rating = rating
+        HStack {
+            Text("Strength")
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(rating.label)
+                .fontWeight(.semibold)
+                .foregroundStyle(rating.color)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }
 
@@ -223,18 +270,12 @@ private struct WebsiteRow: View {
                 .truncationMode(.middle)
             Spacer(minLength: 0)
             if let url, url.scheme == "https" || url.scheme == "http" {
-                Link(destination: url) {
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 32, height: 32)
-                        .background(Color.accentColor.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("Open in Browser")
-                .accessibilityLabel("Open \(address)")
+                Link("Open", destination: url)
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityLabel("Open \(address)")
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
     }
 }

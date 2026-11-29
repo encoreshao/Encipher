@@ -62,6 +62,15 @@ final class AppModel {
     @ObservationIgnored private var quickAccessPanel: QuickAccessPanel?
     #endif
 
+    let websiteIcons = WebsiteIcons()
+    /// Shown briefly after a copy, so it's clear what is on the clipboard and that it will clear.
+    private(set) var copyNotice: String?
+    @ObservationIgnored private var copyNoticeTask: Task<Void, Never>?
+    /// Item IDs, most recently opened or copied first. IDs only, so nothing about the items leaks.
+    private(set) var recentItemIDs: [UUID] = (UserDefaults.standard.stringArray(forKey: AppModel.recentItemsKey) ?? [])
+        .compactMap(UUID.init(uuidString:))
+    private static let recentItemsKey = "recentItemIDs"
+
     @ObservationIgnored private var session: VaultSession?
     @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
@@ -73,6 +82,7 @@ final class AppModel {
             let database = try VaultEnvironment.makeDatabase()
             let session = VaultEnvironment.makeSession(database: database, autoLockInterval: Self.interval(autoLockSeconds))
             self.session = session
+            websiteIcons.session = session
             listen(to: session)
             await session.startAutoLockMonitor()
             lockTriggers = LockTriggers { [weak self] in
@@ -242,6 +252,40 @@ final class AppModel {
         }
     }
 
+    // MARK: Copying and recents
+
+    func copy(_ value: String, notice: String, from item: VaultItem.ID? = nil) {
+        Clipboard.copySecret(value)
+        if let item { markUsed(item) }
+        copyNoticeTask?.cancel()
+        copyNotice = notice
+        copyNoticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            self?.copyNotice = nil
+        }
+    }
+
+    func markUsed(_ id: VaultItem.ID) {
+        recentItemIDs.removeAll { $0 == id }
+        recentItemIDs.insert(id, at: 0)
+        recentItemIDs = Array(recentItemIDs.prefix(20))
+        UserDefaults.standard.set(recentItemIDs.map(\.uuidString), forKey: Self.recentItemsKey)
+    }
+
+    /// Recently used first, then the most recently changed.
+    func recentFirst(_ items: [VaultItem]) -> [VaultItem] {
+        let rank = Dictionary(uniqueKeysWithValues: recentItemIDs.enumerated().map { ($1, $0) })
+        return items.sorted { lhs, rhs in
+            switch (rank[lhs.id], rank[rhs.id]) {
+            case let (l?, r?): l < r
+            case (_?, nil): true
+            case (nil, _?): false
+            case (nil, nil): lhs.modifiedAt > rhs.modifiedAt
+            }
+        }
+    }
+
     // MARK: Folders
 
     var folders: [String] {
@@ -384,6 +428,9 @@ final class AppModel {
             try await session?.deleteLocalVault()
             items = []
             allItems = []
+            websiteIcons.deleteCache()
+            recentItemIDs = []
+            UserDefaults.standard.removeObject(forKey: Self.recentItemsKey)
             phase = .noVault
         } catch {
             phase = .failed(UserMessage.for(error))
@@ -499,6 +546,7 @@ final class AppModel {
                     self.items = []
                     self.allItems = []
                     self.emptyFolders = []
+                    self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
                     Clipboard.clearIfOurs()
                 }

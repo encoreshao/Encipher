@@ -40,6 +40,14 @@ public struct AssociatedData: Equatable, Sendable {
         AssociatedData(domain: "wrap.recovery", vaultID: vaultID, itemID: nil, keyVersion: keyVersion, formatVersion: formatVersion)
     }
 
+    /// Device-only data that never syncs, such as cached website icons; `name` binds each blob to its file.
+    public static func localCache(vaultID: UUID, keyVersion: Int, name: String) -> AssociatedData {
+        AssociatedData(
+            domain: "cache.local", vaultID: vaultID, itemID: nil, keyVersion: keyVersion, formatVersion: 1,
+            extra: Data(name.utf8)
+        )
+    }
+
     /// Binds a backup's ciphertext to its envelope: format version, KDF settings and creation
     /// time, so none can be altered without decryption failing.
     public static func backup(version: Int, kdf: KDFParams, createdAtMilliseconds: Int64) -> AssociatedData {

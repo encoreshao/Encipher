@@ -97,6 +97,17 @@ struct SettingsView: View {
             #endif
 
             Section {
+                Toggle("Show website icons", isOn: Binding(
+                    get: { model.websiteIcons.isEnabled },
+                    set: { model.websiteIcons.isEnabled = $0 }
+                ))
+            } header: {
+                Text("Website Icons")
+            } footer: {
+                Text("Encipher downloads each icon directly from the website, never through another service, and keeps it encrypted on this device. Turning this off deletes the saved icons.")
+            }
+
+            Section {
                 NavigationLink("Import Passwords") { ImportView() }
                     .disabled(!isUnlocked)
             } header: {

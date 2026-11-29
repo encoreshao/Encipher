@@ -29,6 +29,21 @@ private func login(_ title: String, username: String = "alice", password: String
         session = makeSession(db)
     }
 
+    @Test func localCacheIsBoundToNameAndLockedWithTheVault() async throws {
+        _ = try await session.createVault(password: password)
+        let icon = Data("png bytes".utf8)
+        let sealed = try await session.sealLocalCache(icon, name: "github.com")
+        #expect(sealed.range(of: icon) == nil)
+        #expect(try await session.openLocalCache(sealed, name: "github.com") == icon)
+        await #expect(throws: (any Error).self) { try await session.openLocalCache(sealed, name: "evil.com") }
+
+        await session.lock()
+        await #expect(throws: VaultSessionError.locked) { try await session.openLocalCache(sealed, name: "github.com") }
+        try await session.unlock(password: password)
+        _ = try await session.rotateVaultKey(password: password)
+        await #expect(throws: (any Error).self) { try await session.openLocalCache(sealed, name: "github.com") }
+    }
+
     @Test func lifecycleFromNoVaultToLockedAndBack() async throws {
         #expect(try await session.state() == .noVault)
         _ = try await session.createVault(password: password)
