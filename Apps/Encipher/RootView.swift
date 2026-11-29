@@ -46,7 +46,6 @@ struct RootView: View {
         }
         #if os(macOS)
         .frame(minWidth: 860, minHeight: 520)
-        .toolbar(.hidden, for: .windowToolbar)
         .background(WindowFiller())
         #else
         // iOS snapshots the screen for the app switcher before the async lock completes.
@@ -72,6 +71,9 @@ private struct WindowFiller: NSViewRepresentable {
         let view = NSView()
         DispatchQueue.main.async {
             guard let window = view.window, let screen = window.screen ?? NSScreen.main else { return }
+            for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                window.standardWindowButton(button)?.isHidden = false
+            }
             window.setFrame(screen.visibleFrame, display: true)
         }
         return view

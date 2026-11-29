@@ -227,6 +227,7 @@ private struct MacVaultView: View {
                 }
             }
         }
+        .toolbar(removing: .sidebarToggle)
         .onChange(of: selection) { model.recordActivity() }
         .onChange(of: model.allItems.map(\.id)) { _, ids in
             if case .item(let id)? = selection, !ids.contains(id) { selection = nil }
