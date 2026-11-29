@@ -64,8 +64,8 @@ struct VaultRail: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .help(colorScheme == .dark ? "Switch to Light Mode" : "Switch to Dark Mode")
-            .accessibilityLabel(colorScheme == .dark ? "Light Mode" : "Dark Mode")
+            .help(colorScheme == .dark ? LocalizedStringKey("Switch to Light Mode") : LocalizedStringKey("Switch to Dark Mode"))
+            .accessibilityLabel(colorScheme == .dark ? LocalizedStringKey("Light Mode") : LocalizedStringKey("Dark Mode"))
             SettingsLink {
                 Image(systemName: "gearshape")
                     .font(.system(size: 17))
@@ -192,7 +192,7 @@ private struct VaultMenu: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(vault.name)
                             .font(.headline)
-                        Text("\(vault.itemCount) \(vault.itemCount == 1 ? "item" : "items") · \(vault.isMain ? "Main vault" : "Own encryption key")")
+                        (vault.isMain ? Text("\(vault.itemCount) items · Main vault") : Text("\(vault.itemCount) items · Own encryption key"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -204,7 +204,7 @@ private struct VaultMenu: View {
                 if !others.isEmpty {
                     Divider()
                     ForEach(others) { other in
-                        VaultMenuRow(title: other.name, badge: other) {
+                        VaultMenuRow(verbatimTitle: other.name, badge: other) {
                             dismiss()
                             Task { await model.switchVault(to: other.id) }
                         }
@@ -244,13 +244,27 @@ private struct VaultMenu: View {
 }
 
 private struct VaultMenuRow: View {
-    let title: String
+    let title: Text
     var systemImage: String?
     var badge: VaultSummary?
     var shortcut: String?
     var isDestructive = false
     let action: () -> Void
     @State private var isHovering = false
+
+    init(title: LocalizedStringKey, systemImage: String, shortcut: String? = nil, isDestructive: Bool = false, action: @escaping () -> Void) {
+        self.title = Text(title)
+        self.systemImage = systemImage
+        self.shortcut = shortcut
+        self.isDestructive = isDestructive
+        self.action = action
+    }
+
+    init(verbatimTitle: String, badge: VaultSummary, action: @escaping () -> Void) {
+        self.title = Text(verbatim: verbatimTitle)
+        self.badge = badge
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
@@ -261,7 +275,7 @@ private struct VaultMenuRow: View {
                     Image(systemName: systemImage)
                         .frame(width: 22)
                 }
-                Text(title)
+                title
                 Spacer()
                 #if os(macOS)
                 if let shortcut {
@@ -339,9 +353,9 @@ struct VaultEditorView: View {
             }
             Section {
             } footer: {
-                Text(vault?.isMain == true
-                     ? "Your main vault opens with your master password, recovery key or Touch ID / Face ID."
-                     : "Each vault has its own encryption key, kept inside your main vault, so unlocking Encipher opens every vault on all your devices.")
+                vault?.isMain == true
+                    ? Text("Your main vault opens with your master password, recovery key or Touch ID / Face ID.")
+                    : Text("Each vault has its own encryption key, kept inside your main vault, so unlocking Encipher opens every vault on all your devices.")
             }
             if let vault, !vault.isMain {
                 Section {
@@ -353,12 +367,12 @@ struct VaultEditorView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(vaultID == nil ? "New Vault" : "Edit Vault")
+        .navigationTitle(vaultID == nil ? LocalizedStringKey("New Vault") : LocalizedStringKey("Edit Vault"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(vaultID == nil ? "Create" : "Save") { Task { await save() } }
+                Button(vaultID == nil ? LocalizedStringKey("Create") : LocalizedStringKey("Save")) { Task { await save() } }
                     .disabled(trimmedName.isEmpty || isWorking)
             }
         }
@@ -368,9 +382,9 @@ struct VaultEditorView: View {
                 Button("Cancel", action: onFinish)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Text(vaultID == nil ? "New Vault" : "Edit Vault").font(.headline)
+                (vaultID == nil ? Text("New Vault") : Text("Edit Vault")).font(.headline)
                 Spacer()
-                Button(vaultID == nil ? "Create" : "Save") { Task { await save() } }
+                Button(vaultID == nil ? LocalizedStringKey("Create") : LocalizedStringKey("Save")) { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                     .disabled(trimmedName.isEmpty || isWorking)

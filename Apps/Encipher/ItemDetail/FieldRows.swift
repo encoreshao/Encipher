@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A soft rounded card that groups related fields on the item page and in the editor.
 struct Tile<Content: View>: View {
-    var title: String?
+    var title: LocalizedStringKey?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -26,16 +26,28 @@ struct Tile<Content: View>: View {
 
 /// A small caption above its value, with reveal and copy buttons on the right.
 struct CopyRow: View {
-    let label: String
+    let label: Text
     let value: String
     var isSecret = false
 
     @State private var isRevealed = false
 
+    init(label: LocalizedStringKey, value: String, isSecret: Bool = false) {
+        self.label = Text(label)
+        self.value = value
+        self.isSecret = isSecret
+    }
+
+    init(verbatimLabel label: String, value: String, isSecret: Bool = false) {
+        self.label = Text(verbatim: label)
+        self.value = value
+        self.isSecret = isSecret
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(label)
+                label
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(isSecret && !isRevealed ? String(repeating: "•", count: 10) : value)
@@ -46,7 +58,7 @@ struct CopyRow: View {
             }
             Spacer(minLength: 0)
             if isSecret {
-                RoundIconButton(systemImage: isRevealed ? "eye.slash" : "eye", title: isRevealed ? "Hide" : "Reveal") {
+                RoundIconButton(systemImage: isRevealed ? "eye.slash" : "eye", title: isRevealed ? LocalizedStringKey("Hide") : LocalizedStringKey("Reveal")) {
                     isRevealed.toggle()
                 }
             }
@@ -59,7 +71,7 @@ struct CopyRow: View {
 
 struct RoundIconButton: View {
     let systemImage: String
-    let title: String
+    let title: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {

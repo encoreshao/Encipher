@@ -7,6 +7,13 @@ struct GeneratorView: View {
         case passphrase = "Passphrase"
 
         var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .characters: String(localized: "Password")
+            case .passphrase: String(localized: "Passphrase")
+            }
+        }
     }
 
     @State private var mode = Mode.characters
@@ -21,7 +28,7 @@ struct GeneratorView: View {
                 resultCard
 
                 Picker("Type", selection: $mode) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Mode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -123,7 +130,7 @@ struct GeneratorView: View {
             error = nil
         } catch PasswordGeneratorError.noCharacterSets {
             result = nil
-            error = "Turn on at least one character type."
+            error = String(localized: "Turn on at least one character type.")
         } catch {
             result = nil
             self.error = error.localizedDescription
@@ -136,10 +143,10 @@ private struct StrengthBar: View {
 
     private var level: (label: String, fraction: Double) {
         switch bits {
-        case ..<50: ("Weak", 0.25)
-        case ..<80: ("Fair", 0.5)
-        case ..<110: ("Strong", 0.8)
-        default: ("Very strong", 1)
+        case ..<50: (String(localized: "Weak"), 0.25)
+        case ..<80: (String(localized: "Fair"), 0.5)
+        case ..<110: (String(localized: "Strong"), 0.8)
+        default: (String(localized: "Very strong"), 1)
         }
     }
 

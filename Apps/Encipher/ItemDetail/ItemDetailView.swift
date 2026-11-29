@@ -63,7 +63,7 @@ struct ItemDetailView: View {
                         ForEach(Array(item.passwordHistory.reversed().enumerated()), id: \.offset) { index, entry in
                             if index > 0 { TileDivider() }
                             CopyRow(
-                                label: entry.retiredAt.formatted(date: .abbreviated, time: .shortened),
+                                verbatimLabel: entry.retiredAt.formatted(date: .abbreviated, time: .shortened),
                                 value: entry.password,
                                 isSecret: true
                             )
@@ -177,7 +177,7 @@ struct ItemDetailView: View {
             Tile(title: "Other Fields") {
                 ForEach(Array(item.customFields.enumerated()), id: \.offset) { index, field in
                     if index > 0 { TileDivider() }
-                    CopyRow(label: field.label, value: field.value, isSecret: field.isConcealed)
+                    CopyRow(verbatimLabel: field.label, value: field.value, isSecret: field.isConcealed)
                 }
             }
         }
@@ -250,9 +250,9 @@ private struct StrengthRow: View {
         if password.contains(where: { !$0.isLetter && !$0.isNumber }) { pool += 33 }
         let bits = Double(password.count) * log2(Double(max(pool, 2)))
         switch bits {
-        case ..<40: return ("Weak", .red)
-        case ..<64: return ("Fair", .orange)
-        default: return ("Strong", .green)
+        case ..<40: return (String(localized: "Weak"), .red)
+        case ..<64: return (String(localized: "Fair"), .orange)
+        default: return (String(localized: "Strong"), .green)
         }
     }
 

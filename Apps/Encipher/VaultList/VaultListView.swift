@@ -147,7 +147,7 @@ private struct PhoneVaultView: View {
             if items.isEmpty {
                 EmptyVaultMessage(title: "No Results", message: "Nothing matches “\(model.searchText)”.", systemImage: "magnifyingglass")
             } else {
-                SectionLabel("\(items.count) \(items.count == 1 ? "result" : "results")")
+                SectionLabel("\(items.count) results")
                 ForEach(items) { item in
                     ResultPass(item: item, query: model.searchText) { path.append(.item(item.id)) }
                         .contextMenu { ItemActions(item: item) }
@@ -156,7 +156,7 @@ private struct PhoneVaultView: View {
         } else if items.isEmpty {
             EmptyVaultMessage(
                 title: "No Items",
-                message: filter.folder == nil ? "Add your first login or secure note." : "Move items here from their ⋯ menu.",
+                message: filter.folder == nil ? LocalizedStringKey("Add your first login or secure note.") : LocalizedStringKey("Move items here from their ⋯ menu."),
                 systemImage: "rectangle.stack"
             ) {
                 Button("Add Item") { path.append(.newItem(folder: filter.folder)) }
@@ -167,7 +167,7 @@ private struct PhoneVaultView: View {
             SectionLabel("Recently used")
             PassStack(items: recent) { path.append(.item($0.id)) }
             if items.count > recent.count {
-                SectionLabel(filter.folder ?? "All items")
+                (filter.folder.map(SectionLabel.init(verbatim:)) ?? SectionLabel("All items"))
                     .padding(.top, 8)
                 VStack(spacing: 0) {
                     let sorted = items.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -295,7 +295,7 @@ private struct MacVaultView: View {
 #endif
 
 private struct CircleButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var isProminent = false
     let action: () -> Void
@@ -316,14 +316,18 @@ private struct CircleButton: View {
 }
 
 private struct SectionLabel: View {
-    let text: String
+    let text: Text
 
-    init(_ text: String) {
-        self.text = text
+    init(_ key: LocalizedStringKey) {
+        text = Text(key)
+    }
+
+    init(verbatim text: String) {
+        self.text = Text(verbatim: text)
     }
 
     var body: some View {
-        Text(text)
+        text
             .font(.footnote.weight(.semibold))
             .textCase(.uppercase)
             .foregroundStyle(.secondary)
@@ -352,12 +356,12 @@ private struct VaultNotices: View {
 }
 
 private struct EmptyVaultMessage<Actions: View>: View {
-    let title: String
-    let message: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
     let systemImage: String
     @ViewBuilder var actions: Actions
 
-    init(title: String, message: String, systemImage: String, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+    init(title: LocalizedStringKey, message: LocalizedStringKey, systemImage: String, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
         self.title = title
         self.message = message
         self.systemImage = systemImage
@@ -390,7 +394,7 @@ private struct SearchField: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(isFocused ? Color.accentColor : .secondary)
-            TextField("Search", text: $model.searchText, prompt: Text(model.allItems.count == 1 ? "Search 1 item" : "Search \(model.allItems.count) items"))
+            TextField("Search", text: $model.searchText, prompt: Text("Search \(model.allItems.count) items"))
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 #if os(iOS)
@@ -447,7 +451,7 @@ private struct FolderTabs: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 18) {
-                tab("All", isSelected: filter == .all) { filter = .all }
+                tab(String(localized: "All"), isSelected: filter == .all) { filter = .all }
                 ForEach(model.folders, id: \.self) { folder in
                     if renamingFolder == folder {
                         renameField
@@ -526,10 +530,10 @@ private struct FolderTabs: View {
     }
 
     private func newFolder() {
-        var name = "New Folder"
+        var name = String(localized: "New Folder")
         var suffix = 2
         while !model.createFolder(named: name) {
-            name = "New Folder \(suffix)"
+            name = String(localized: "New Folder \(suffix)")
             suffix += 1
         }
         startRenaming(name)
@@ -566,7 +570,7 @@ struct ItemActions: View {
         }
         Divider()
         Button(
-            item.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+            item.isFavorite ? LocalizedStringKey("Remove from Favorites") : LocalizedStringKey("Add to Favorites"),
             systemImage: item.isFavorite ? "star.slash" : "star"
         ) {
             Task { _ = await model.setFavorite(!item.isFavorite, for: item.id) }

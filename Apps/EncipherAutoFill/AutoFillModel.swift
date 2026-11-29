@@ -111,7 +111,7 @@ final class AutoFillModel {
     }
 
     func unlockWithBiometrics() async -> String? {
-        let message = await unlock { try await $0.unlockWithBiometrics(reason: "Unlock Encipher to sign in") }
+        let message = await unlock { try await $0.unlockWithBiometrics(reason: String(localized: "Unlock Encipher to sign in")) }
         if message != nil, let session {
             biometricStatus = (try? await session.biometricStatus()) ?? .unavailable
         }
@@ -119,7 +119,7 @@ final class AutoFillModel {
     }
 
     private func unlock(_ body: (VaultSession) async throws -> Void) async -> String? {
-        guard let session else { return "The vault isn't available." }
+        guard let session else { return String(localized: "The vault isn't available.") }
         do {
             try await body(session)
         } catch BiometricError.cancelled {
@@ -182,7 +182,7 @@ final class AutoFillModel {
                 let assertion = try PasskeyAuthenticator.assert(passkey, clientDataHash: clientDataHash)
                 onPasskeyAssertion(assertion, passkey.relyingPartyID, clientDataHash)
             } catch {
-                phase = .failed("This passkey is damaged and can't be used.")
+                phase = .failed(String(localized: "This passkey is damaged and can't be used."))
             }
         case (.login(let login), .oneTimeCode):
             guard let totp = login.totp, let code = try? TOTP.code(for: totp, at: .now) else { return }
@@ -203,7 +203,7 @@ final class AutoFillModel {
 
     /// Saves a new login for the requesting site and fills it straight away.
     func createLogin(username: String, password: String) async -> String? {
-        guard let session else { return "The vault isn't available." }
+        guard let session else { return String(localized: "The vault isn't available.") }
         let item = VaultItem(
             title: siteName.isEmpty ? newLoginWebsite : siteName,
             content: .login(Login(username: username, password: password, urls: [LoginURL(newLoginWebsite)]))
@@ -220,7 +220,7 @@ final class AutoFillModel {
     /// Creates the passkey and stores it as a vault item. A passkey for the same account on
     /// the same site is replaced, as WebAuthn expects.
     func savePasskey(_ registration: PasskeyRegistrationRequest) async -> String? {
-        guard let session else { return "The vault isn't available." }
+        guard let session else { return String(localized: "The vault isn't available.") }
         do {
             let created = try PasskeyAuthenticator.register(
                 relyingPartyID: registration.relyingPartyID,
@@ -238,7 +238,7 @@ final class AutoFillModel {
             await onPasskeyRegistration(created, registration, saved.id)
             return nil
         } catch PasskeyError.unsupportedAlgorithm {
-            return "This website asked for a passkey type Encipher doesn't support."
+            return String(localized: "This website asked for a passkey type Encipher doesn't support.")
         } catch {
             return UserMessage.for(error)
         }

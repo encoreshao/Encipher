@@ -11,6 +11,14 @@ struct ItemEditView: View {
         case other = "Other"
 
         var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .login: String(localized: "Login")
+            case .secureNote: String(localized: "Secure Note")
+            case .other: String(localized: "Other")
+            }
+        }
     }
 
     /// Return moves to the next field, and the form scrolls it into view above the keyboard.
@@ -77,8 +85,8 @@ struct ItemEditView: View {
                 titleCard
                 if original == nil {
                     Picker("Type", selection: $kind) {
-                        Text(Kind.login.rawValue).tag(Kind.login)
-                        Text(Kind.secureNote.rawValue).tag(Kind.secureNote)
+                        Text(Kind.login.title).tag(Kind.login)
+                        Text(Kind.secureNote.title).tag(Kind.secureNote)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -130,7 +138,7 @@ struct ItemEditView: View {
             withAnimation { proxy.scrollTo(field, anchor: .center) }
         }
         }
-        .navigationTitle(original == nil ? "New Item" : "Edit Item")
+        .navigationTitle(original == nil ? LocalizedStringKey("New Item") : LocalizedStringKey("Edit Item"))
         // Leaving mid-edit would silently drop changes; Cancel and Save are the ways out.
         .navigationBarBackButtonHidden(true)
         #if os(iOS)
@@ -152,7 +160,7 @@ struct ItemEditView: View {
                 Button("Cancel") { onFinish(nil) }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Text(original == nil ? "New Item" : "Edit Item")
+                (original == nil ? Text("New Item") : Text("Edit Item"))
                     .font(.headline)
                 Spacer()
                 Button("Save") { Task { await save() } }
@@ -246,7 +254,7 @@ struct ItemEditView: View {
                     .accessibilityIdentifier("item.password")
                     RoundIconButton(
                         systemImage: isPasswordRevealed ? "eye.slash" : "eye",
-                        title: isPasswordRevealed ? "Hide Password" : "Reveal Password"
+                        title: isPasswordRevealed ? LocalizedStringKey("Hide Password") : LocalizedStringKey("Reveal Password")
                     ) {
                         isPasswordRevealed.toggle()
                     }
@@ -323,7 +331,7 @@ struct ItemEditView: View {
                 totp = try parsedTOTP()
                 totpError = nil
             } catch {
-                totpError = "That one-time code setup key isn't valid."
+                totpError = String(localized: "That one-time code setup key isn't valid.")
                 return
             }
             let existingURLs: [LoginURL]
@@ -374,10 +382,10 @@ struct ItemEditView: View {
 
 /// A fixed-width label with a left-aligned field inside a tile.
 private struct FieldRow<Field: View>: View {
-    let label: String
+    let label: LocalizedStringKey
     let field: Field
 
-    init(_ label: String, @ViewBuilder field: () -> Field) {
+    init(_ label: LocalizedStringKey, @ViewBuilder field: () -> Field) {
         self.label = label
         self.field = field()
     }

@@ -18,6 +18,14 @@ enum AppAppearance: String, CaseIterable, Identifiable {
         case .dark: .dark
         }
     }
+
+    var title: String {
+        switch self {
+        case .system: String(localized: "System")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
+        }
+    }
 }
 
 /// The four groups of settings, shown as tabs on the Mac and as a list on iPhone.
@@ -28,6 +36,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case sync = "iCloud Sync"
 
     var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .general: String(localized: "General")
+        case .security: String(localized: "Security")
+        case .data: String(localized: "Import & Backup")
+        case .sync: String(localized: "iCloud Sync")
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -103,7 +120,7 @@ struct MacSettingsView: View {
         TabView(selection: $selection) {
             ForEach(SettingsSection.allCases) { section in
                 NavigationStack { section.page }
-                    .tabItem { Label(section.rawValue, systemImage: section.symbol) }
+                    .tabItem { Label(section.title, systemImage: section.symbol) }
                     .tag(section)
             }
         }
@@ -121,7 +138,7 @@ private struct SettingsSectionLabel: View {
 
     var body: some View {
         Label {
-            Text(section.rawValue)
+            Text(section.title)
         } icon: {
             Image(systemName: section.symbol)
                 .font(.system(size: 14, weight: .semibold))
@@ -145,14 +162,15 @@ private struct GeneralSettings: View {
         Form {
             Section("Appearance") {
                 Picker("Appearance", selection: $appearance) {
-                    ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(AppAppearance.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                LanguageSetting()
             }
 
             Section {
                 if model.availableBiometry == .none {
-                    LabeledContent("Face ID or Touch ID", value: "Not set up on this device")
+                    LabeledContent("Face ID or Touch ID") { Text("Not set up on this device") }
                 } else {
                     Toggle(
                         "Unlock with \(model.availableBiometry.displayName)",
@@ -179,7 +197,7 @@ private struct GeneralSettings: View {
             } header: {
                 Text("Unlock")
             } footer: {
-                Text(model.biometricStatus.passwordNotice ?? "Your master password is still needed after a restart, at least every 14 days, and when the enrolled faces or fingerprints change. Encipher also locks when the screen locks.")
+                model.biometricStatus.passwordNotice.map { Text($0) } ?? Text("Your master password is still needed after a restart, at least every 14 days, and when the enrolled faces or fingerprints change. Encipher also locks when the screen locks.")
             }
 
             #if os(macOS)
@@ -333,8 +351,8 @@ private struct SyncSettings: View {
 
 /// A setting that opens a page: title, a one-line explanation and an icon.
 private struct SettingsRow: View {
-    let title: String
-    let detail: String
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
     let symbol: String
 
     var body: some View {
@@ -354,5 +372,53 @@ private struct SettingsRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityHint(detail)
+    }
+}
+
+/// The app's language. iOS keeps a per-app language in the Settings app; on the Mac the choice is
+/// stored as the app's preferred language and applies the next time Encipher opens.
+private struct LanguageSetting: View {
+    static let supported = ["en", "zh-Hans", "fr", "ja"]
+
+    #if os(macOS)
+    /// Only Encipher's own choice, not the system-wide list that `UserDefaults.standard` falls back to.
+    @State private var selection = (Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }?["AppleLanguages"] as? [String])?.first
+        .flatMap { code in LanguageSetting.supported.first { code.hasPrefix($0) } } ?? ""
+    @State private var changed = false
+    #endif
+
+    var body: some View {
+        #if os(macOS)
+        Picker("Language", selection: $selection) {
+            Text("System").tag("")
+            ForEach(Self.supported, id: \.self) { code in
+                Text(verbatim: Locale(identifier: code).localizedString(forIdentifier: code)?.localizedCapitalized ?? code).tag(code)
+            }
+        }
+        .onChange(of: selection) { _, code in
+            if code.isEmpty {
+                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+            } else {
+                UserDefaults.standard.set([code], forKey: "AppleLanguages")
+            }
+            changed = true
+        }
+        if changed {
+            Text("The new language applies the next time you open Encipher.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        #else
+        Button {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        } label: {
+            LabeledContent("Language") {
+                Text(verbatim: Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "en")?.localizedCapitalized ?? "")
+            }
+        }
+        .foregroundStyle(.primary)
+        #endif
     }
 }

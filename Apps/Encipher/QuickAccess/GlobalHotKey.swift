@@ -20,7 +20,7 @@ enum QuickAccessShortcut: String, CaseIterable, Identifiable {
         case .optionCommandBackslash: "⌥⌘\\"
         case .controlOptionSpace: "⌃⌥Space"
         case .shiftOptionCommandP: "⇧⌥⌘P"
-        case .off: "Off"
+        case .off: String(localized: "Off")
         }
     }
 

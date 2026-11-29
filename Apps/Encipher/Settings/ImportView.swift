@@ -70,7 +70,7 @@ struct ImportView: View {
             }
             .disabled(isImporting || preview.items.isEmpty)
         } header: {
-            Text("From \(preview.source.rawValue)")
+            Text("From \(preview.source.displayName)")
         } footer: {
             Text("Items already in your vault are skipped.")
         }
@@ -86,7 +86,7 @@ struct ImportView: View {
             }
         }
         Section {
-            Button(isTrashed ? "Moved to Trash" : "Move CSV File to Trash", action: trashFile)
+            Button(isTrashed ? LocalizedStringKey("Moved to Trash") : LocalizedStringKey("Move CSV File to Trash"), action: trashFile)
                 .disabled(isTrashed || fileURL == nil)
         } footer: {
             Text("The exported file contains your passwords in plain text. Delete it now, and empty the Trash.")
@@ -106,10 +106,10 @@ struct ImportView: View {
             fileURL = url
         } catch let failure as PasswordImportError {
             error = switch failure {
-            case .tooLarge: "That file is too large to be a password export."
-            case .notText: "That file isn't a text CSV file."
-            case .empty: "That file is empty."
-            case .unrecognizedColumns: "Encipher couldn't find password or note columns in that file."
+            case .tooLarge: String(localized: "That file is too large to be a password export.")
+            case .notText: String(localized: "That file isn't a text CSV file.")
+            case .empty: String(localized: "That file is empty.")
+            case .unrecognizedColumns: String(localized: "Encipher couldn't find password or note columns in that file.")
             }
         } catch {
             self.error = error.localizedDescription
@@ -134,7 +134,16 @@ struct ImportView: View {
             try FileManager.default.trashItem(at: fileURL, resultingItemURL: nil)
             isTrashed = true
         } catch {
-            self.error = "Couldn't move the file to the Trash. Please delete it yourself."
+            self.error = String(localized: "Couldn't move the file to the Trash. Please delete it yourself.")
+        }
+    }
+}
+
+private extension PasswordImport.Source {
+    var displayName: String {
+        switch self {
+        case .chrome: String(localized: "Chrome or Edge")
+        default: rawValue
         }
     }
 }

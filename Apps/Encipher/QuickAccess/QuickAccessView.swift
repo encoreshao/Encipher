@@ -51,7 +51,7 @@ struct QuickAccessView: View {
             Divider()
 
             if results.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "No Logins" : "No Results", systemImage: "key")
+                ContentUnavailableView(query.isEmpty ? LocalizedStringKey("No Logins") : LocalizedStringKey("No Results"), systemImage: "key")
                     .frame(maxHeight: .infinity)
             } else {
                 List(results, selection: $selection) { item in
@@ -136,7 +136,7 @@ private struct QuickAccessRow: View {
         if case .login(let login) = item.content { login } else { nil }
     }
 
-    private func copyButton(_ help: String, systemImage: String, value: String) -> some View {
+    private func copyButton(_ help: LocalizedStringKey, systemImage: String, value: String) -> some View {
         Button {
             Clipboard.copySecret(value)
             onCopy()

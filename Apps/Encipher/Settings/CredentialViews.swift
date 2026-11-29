@@ -58,9 +58,9 @@ struct ChangePasswordView: View {
 
 /// Asks for the master password before an action that issues a new recovery key.
 struct ConfirmWithPasswordView: View {
-    let title: String
-    let explanation: String
-    let actionLabel: String
+    let title: LocalizedStringKey
+    let explanation: LocalizedStringKey
+    let actionLabel: LocalizedStringKey
     let action: @MainActor (String) async -> String?
 
     @Environment(\.dismiss) private var dismiss

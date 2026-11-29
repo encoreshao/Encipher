@@ -75,21 +75,21 @@ enum ItemKind: CaseIterable {
 
     var pluralName: String {
         switch self {
-        case .login: "Logins"
-        case .passkey: "Passkeys"
-        case .secureNote: "Secure Notes"
-        case .card: "Cards"
-        case .identity: "Identities"
+        case .login: String(localized: "Logins")
+        case .passkey: String(localized: "Passkeys")
+        case .secureNote: String(localized: "Secure Notes")
+        case .card: String(localized: "Cards")
+        case .identity: String(localized: "Identities")
         }
     }
 
     var name: String {
         switch self {
-        case .login: "Login"
-        case .passkey: "Passkey"
-        case .secureNote: "Secure Note"
-        case .card: "Card"
-        case .identity: "Identity"
+        case .login: String(localized: "Login")
+        case .passkey: String(localized: "Passkey")
+        case .secureNote: String(localized: "Secure Note")
+        case .card: String(localized: "Card")
+        case .identity: String(localized: "Identity")
         }
     }
 

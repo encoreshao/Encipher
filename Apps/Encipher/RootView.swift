@@ -8,7 +8,7 @@ struct RootView: View {
     /// The device has Touch ID / Face ID but Encipher isn't set up to use it yet.
     private var biometricHint: String? {
         guard model.biometricOption == nil, model.availableBiometry != .none, model.biometricStatus.passwordNotice == nil else { return nil }
-        return "To unlock with \(model.availableBiometry.displayName), turn it on in Settings › General after unlocking."
+        return String(localized: "To unlock with \(model.availableBiometry.displayName), turn it on in Settings › General after unlocking.")
     }
 
     var body: some View {

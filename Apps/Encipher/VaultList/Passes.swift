@@ -8,13 +8,27 @@ enum CopyField: CaseIterable {
 
     var title: String {
         switch self {
-        case .username: "User name"
-        case .password: "Password"
-        case .code: "Code"
+        case .username: String(localized: "User name")
+        case .password: String(localized: "Password")
+        case .code: String(localized: "Code")
         }
     }
 
-    var accessibilityTitle: String { "Copy \(title)" }
+    var accessibilityTitle: String {
+        switch self {
+        case .username: String(localized: "Copy User name")
+        case .password: String(localized: "Copy Password")
+        case .code: String(localized: "Copy Code")
+        }
+    }
+
+    func copiedNotice(for item: VaultItem) -> String {
+        switch self {
+        case .username: String(localized: "\(item.title) user name copied")
+        case .password: String(localized: "\(item.title) password copied")
+        case .code: String(localized: "\(item.title) code copied")
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -46,7 +60,7 @@ extension VaultItem {
 extension AppModel {
     func copy(_ field: CopyField, from item: VaultItem) {
         guard let value = field.value(in: item) else { return }
-        copy(value, notice: "\(item.title) \(field.title.lowercased()) copied", from: item.id)
+        copy(value, notice: field.copiedNotice(for: item), from: item.id)
     }
 }
 
@@ -358,7 +372,7 @@ struct LargeCopyButton: View {
         }
         .buttonStyle(.plain)
         .keyboardShortcut(shortcut)
-        .help("Copy \(field.title)")
+        .help(field.accessibilityTitle)
         .accessibilityLabel(field.accessibilityTitle)
     }
 }

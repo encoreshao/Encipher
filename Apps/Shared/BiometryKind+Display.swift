@@ -7,7 +7,7 @@ extension BiometryKind {
         case .faceID: "Face ID"
         case .touchID: "Touch ID"
         case .opticID: "Optic ID"
-        case .none: "Biometrics"
+        case .none: String(localized: "Biometrics")
         }
     }
 
@@ -25,11 +25,11 @@ extension PasswordRequiredReason {
     var message: String {
         switch self {
         case .restarted:
-            "Enter your master password after restarting your device."
+            String(localized: "Enter your master password after restarting your device.")
         case .expired:
-            "For your security, enter your master password at least every 14 days."
+            String(localized: "For your security, enter your master password at least every 14 days.")
         case .vaultKeyChanged:
-            "Your vault key was changed on another device. Enter your master password."
+            String(localized: "Your vault key was changed on another device. Enter your master password.")
         }
     }
 }

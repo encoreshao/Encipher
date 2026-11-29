@@ -143,7 +143,7 @@ final class AppModel {
     func unlockWithBiometrics() async -> String? {
         guard let session else { return nil }
         do {
-            try await session.unlockWithBiometrics(reason: "Unlock your Encipher vault")
+            try await session.unlockWithBiometrics(reason: String(localized: "Unlock your Encipher vault"))
             return nil
         } catch BiometricError.cancelled {
             return nil
@@ -388,12 +388,12 @@ final class AppModel {
 
     var syncDescription: String {
         switch syncStatus {
-        case nil: "Off. iCloud sync needs a signed build."
-        case .starting?: "Starting…"
-        case .syncing?: "Syncing…"
-        case .upToDate?: "Up to date"
-        case .noAccount?: "Sign in to iCloud to sync this vault."
-        case .failed(let message)?: "Problem: \(message)"
+        case nil: String(localized: "Off. iCloud sync needs a signed build.")
+        case .starting?: String(localized: "Starting…")
+        case .syncing?: String(localized: "Syncing…")
+        case .upToDate?: String(localized: "Up to date")
+        case .noAccount?: String(localized: "Sign in to iCloud to sync this vault.")
+        case .failed(let message)?: String(localized: "Problem: \(message)")
         }
     }
 
@@ -587,7 +587,7 @@ final class AppModel {
     // MARK: Private
 
     private func perform(_ body: (VaultSession) async throws -> Void) async -> String? {
-        guard let session else { return "The vault isn't open yet." }
+        guard let session else { return String(localized: "The vault isn't open yet.") }
         do {
             try await body(session)
             return nil

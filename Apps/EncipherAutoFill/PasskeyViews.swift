@@ -80,7 +80,7 @@ struct PasskeyRegistrationView: View {
                 if isSaving {
                     ProgressView().controlSize(.small)
                 } else {
-                    Text(model.registrationReplacesExisting ? "Replace Passkey" : "Save Passkey")
+                    model.registrationReplacesExisting ? Text("Replace Passkey") : Text("Save Passkey")
                 }
             }
             .buttonStyle(.borderedProminent)

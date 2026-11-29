@@ -16,7 +16,7 @@ struct BiometricOption {
 }
 
 struct UnlockView: View {
-    var title = "Encipher is Locked"
+    var title: LocalizedStringKey = "Encipher is Locked"
     var notice: String?
     var biometric: BiometricOption?
     /// Shown under the field when biometrics could be used but aren't set up.
@@ -49,7 +49,7 @@ struct UnlockView: View {
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.title2.weight(.semibold))
-                        Text(notice ?? (useRecoveryKey ? "Enter your recovery key" : "Enter your master password"))
+                        (notice.map { Text($0) } ?? (useRecoveryKey ? Text("Enter your recovery key") : Text("Enter your master password")))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -87,7 +87,7 @@ struct UnlockView: View {
             }
             .padding(.horizontal, 24)
             Spacer(minLength: 24)
-            Button(useRecoveryKey ? "Use Master Password Instead" : "Forgot your password? Use Recovery Key") {
+            Button(useRecoveryKey ? LocalizedStringKey("Use Master Password Instead") : LocalizedStringKey("Forgot your password? Use Recovery Key")) {
                 withAnimation(.snappy) { useRecoveryKey.toggle() }
                 secret = ""
                 error = nil
@@ -240,8 +240,8 @@ private struct Shake: GeometryEffect {
 
 /// The centred brand layout shared by the lock, create-vault and recovery-key screens.
 struct AuthLayout<Content: View>: View {
-    let title: String
-    var message: String?
+    let title: LocalizedStringKey
+    var message: LocalizedStringKey?
     @ViewBuilder let content: Content
 
     var body: some View {

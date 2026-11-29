@@ -87,7 +87,7 @@ struct CreateVaultView: View {
 }
 
 private struct Requirement: View {
-    let text: String
+    let text: LocalizedStringKey
     let isMet: Bool
 
     var body: some View {
@@ -99,6 +99,6 @@ private struct Requirement: View {
         }
         .font(.callout)
         .foregroundStyle(isMet ? .primary : .secondary)
-        .accessibilityValue(isMet ? "Done" : "Not yet")
+        .accessibilityValue(isMet ? Text("Done") : Text("Not yet"))
     }
 }

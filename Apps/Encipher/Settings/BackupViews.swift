@@ -85,7 +85,7 @@ struct ExportBackupView: View {
             isPresented: $isExporting,
             document: document,
             contentType: BackupDocument.contentType,
-            defaultFilename: "Encipher Backup \(Date.now.formatted(.iso8601.year().month().day()))"
+            defaultFilename: String(localized: "Encipher Backup \(Date.now.formatted(.iso8601.year().month().day()))")
         ) { result in
             switch result {
             case .success: isSaved = true
@@ -129,7 +129,9 @@ struct RestoreBackupView: View {
                 }
             } else {
                 Section {
-                    Button(fileName ?? "Choose Backup File…") { isPickingFile = true }
+                    Button { isPickingFile = true } label: {
+                        fileName.map { Text($0) } ?? Text("Choose Backup File…")
+                    }
                 }
                 if data != nil {
                     Section {

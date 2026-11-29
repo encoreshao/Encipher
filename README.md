@@ -33,6 +33,7 @@ Encipher is a password manager built only for Mac, iPhone and iPad. Save a login
 | **Quick access on Mac** | A menu bar window and a global shortcut to search and copy from any app |
 | **Moving in** | Import from Chrome, Edge, Safari / Apple Passwords, Firefox, Bitwarden and 1Password |
 | **Backups** | An encrypted backup file in a documented format that can be opened even without Encipher |
+| **Languages** | English, 简体中文, Français and 日本語, with light and dark appearance |
 | **Website icons** | Fetched straight from each site, never through a third-party service, and stored encrypted |
 
 ## How it protects you

@@ -61,7 +61,7 @@ private struct CredentialListView: View {
                     ForEach(model.matches) { row($0) }
                 }
             }
-            Section(model.matches.isEmpty ? "All Logins" : "Other Logins") {
+            Section(model.matches.isEmpty ? LocalizedStringKey("All Logins") : LocalizedStringKey("Other Logins")) {
                 ForEach(model.otherLogins) { row($0) }
             }
         }
