@@ -2,6 +2,24 @@ import EncipherCrypto
 import EncipherVault
 import SwiftUI
 
+/// Light, dark, or following the system.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system = "System"
+    case light = "Light"
+    case dark = "Dark"
+
+    static let storageKey = "appearance"
+    var id: Self { self }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
 /// The four groups of settings, shown as tabs on the Mac and as a list on iPhone.
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general = "General"
@@ -77,6 +95,7 @@ struct SettingsView: View {
 /// Mac: the Settings window, with a tab per section.
 struct MacSettingsView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @Environment(\.dismiss) private var dismiss
     @State private var selection = SettingsSection.general
 
@@ -88,7 +107,8 @@ struct MacSettingsView: View {
                     .tag(section)
             }
         }
-        .frame(width: 560, height: 480)
+        .frame(width: 560, height: 500)
+        .preferredColorScheme(appearance.colorScheme)
         // A new recovery key is shown in the main window; close Settings so it isn't hidden.
         .onChange(of: model.pendingRecoveryKey) { _, key in
             if key != nil { dismiss() }
@@ -117,11 +137,19 @@ private struct GeneralSettings: View {
     #if os(macOS)
     @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true
     #endif
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @State private var error: String?
     @State private var isWorking = false
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(AppAppearance.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
+
             Section {
                 if model.availableBiometry == .none {
                     LabeledContent("Face ID or Touch ID", value: "Not set up on this device")
@@ -180,7 +208,7 @@ private struct GeneralSettings: View {
                     set: { model.websiteIcons.isEnabled = $0 }
                 ))
             } header: {
-                Text("Appearance")
+                Text("Website Icons")
             } footer: {
                 Text("Icons are downloaded directly from each website, never through another service, and kept encrypted on this device. Turning this off deletes them.")
             }

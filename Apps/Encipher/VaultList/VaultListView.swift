@@ -9,6 +9,7 @@ enum VaultDestination: Hashable {
     case settings
     /// nil creates a vault.
     case vault(UUID?)
+    case importPasswords
 }
 
 enum VaultFilter: Hashable {
@@ -78,6 +79,8 @@ private struct DestinationPage: View {
             SettingsView()
         case .vault(let id):
             VaultEditorView(vaultID: id, onFinish: close)
+        case .importPasswords:
+            ImportView()
         }
     }
 }
@@ -125,7 +128,7 @@ private struct PhoneVaultView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            VaultSwitcher(onAddVault: { path.append(.vault(nil)) }, onEditVault: { path.append(.vault($0)) })
+            VaultMenuButton { path.append($0) }
             Spacer(minLength: 4)
             CircleButton(title: "Password Generator", systemImage: "dice") { path.append(.generator) }
             CircleButton(title: "Settings", systemImage: "gearshape") { path.append(.settings) }
@@ -190,6 +193,8 @@ private struct PhoneVaultView: View {
 #endif
 
 #if os(macOS)
+/// Vault rail, then the list column, then the selected item: a fixed layout rather than a split
+/// view, so no sidebar button appears and nothing shifts under the window buttons.
 private struct MacVaultView: View {
     @Environment(AppModel.self) private var model
     @Binding var filter: VaultFilter
@@ -204,26 +209,10 @@ private struct MacVaultView: View {
     var body: some View {
         HStack(spacing: 0) {
             VaultRail { selection = .vault(nil) }
-            Divider()
-            splitView
-        }
-    }
-
-    private var splitView: some View {
-        NavigationSplitView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 12) {
-                    macHeader
-                    SearchField()
-                    FolderTabs(filter: $filter)
-                    VaultNotices()
-                }
-                .padding(.horizontal, 14)
-                list
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-            .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 440)
-        } detail: {
+            Divider().ignoresSafeArea()
+            listColumn
+                .frame(width: 340)
+            Divider().ignoresSafeArea()
             NavigationStack {
                 if let selection {
                     DestinationPage(destination: selection, finishNewItem: { savedID in
@@ -237,27 +226,47 @@ private struct MacVaultView: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar(removing: .sidebarToggle)
+        .ignoresSafeArea(edges: .top)
         .onChange(of: selection) { model.recordActivity() }
         .onChange(of: model.allItems.map(\.id)) { _, ids in
             if case .item(let id)? = selection, !ids.contains(id) { selection = nil }
         }
+        .onChange(of: model.currentVault?.id) { selection = nil }
     }
 
-    /// Sits below the window's close/minimise/zoom buttons, which overlap the content now that
-    /// there is no title bar.
-    private var macHeader: some View {
-        HStack(spacing: 8) {
-            VaultSwitcher(font: .title2.bold(), onAddVault: { selection = .vault(nil) }, onEditVault: { selection = .vault($0) })
-            Spacer()
-            CircleButton(title: "Password Generator", systemImage: "dice") { selection = .generator }
-            CircleButton(title: "New Item", systemImage: "plus", isProminent: true) {
-                selection = .newItem(folder: filter.folder)
+    private var listColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    VaultMenuButton(font: .title2.bold()) { selection = $0 }
+                    Spacer()
+                    CircleButton(title: "Password Generator", systemImage: "dice") { selection = .generator }
+                    CircleButton(title: "New Item", systemImage: "plus", isProminent: true) {
+                        selection = .newItem(folder: filter.folder)
+                    }
+                    .keyboardShortcut("n")
+                }
+                SearchField()
+                FolderTabs(filter: $filter)
+                VaultNotices()
             }
-            .keyboardShortcut("n")
+            .padding(.horizontal, 16)
+            .padding(.top, 44)
+            list
+            HStack {
+                Label(model.syncDescription, systemImage: "icloud")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .overlay(alignment: .top) { Divider() }
         }
-        .padding(.top, 14)
+        .background(Color.primary.opacity(0.025))
     }
 
     private var list: some View {
@@ -271,6 +280,7 @@ private struct MacVaultView: View {
             }
         }
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
         .overlay {
             if items.isEmpty {
                 if model.searchText.isEmpty {
@@ -280,19 +290,6 @@ private struct MacVaultView: View {
                 }
             }
         }
-    }
-
-    private var footer: some View {
-        HStack {
-            Label(model.syncDescription, systemImage: "icloud")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .overlay(alignment: .top) { Divider() }
     }
 }
 #endif

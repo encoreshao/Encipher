@@ -14,6 +14,8 @@ final class VaultUITests: XCTestCase {
         createVault(in: app)
 
         openSwitcher(in: app)
+        XCTAssertTrue(app.buttons["New Vault…"].firstMatch.waitForExistence(timeout: 5))
+        snapshot(app, "0-vault-menu")
         press(app.buttons["New Vault…"].firstMatch)
         let name = app.textFields["vault.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -35,6 +37,8 @@ final class VaultUITests: XCTestCase {
         snapshot(app, "2-work-vault")
 
         openSwitcher(in: app)
+        XCTAssertTrue(app.buttons["Personal"].firstMatch.waitForExistence(timeout: 5))
+        snapshot(app, "2b-vault-menu-two-vaults")
         press(app.buttons["Personal"].firstMatch)
         XCTAssertTrue(app.staticTexts["No Items"].waitForExistence(timeout: 10), "Personal shouldn't show Work's items")
         XCTAssertFalse(app.staticTexts["Team Wiki"].exists)

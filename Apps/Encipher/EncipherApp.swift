@@ -63,6 +63,7 @@ struct EncipherApp: App {
         MenuBarExtra("Encipher", systemImage: "key.horizontal.fill", isInserted: $showsMenuBarExtra) {
             QuickAccessView()
                 .environment(model)
+                .preferredColorScheme(AppAppearance(rawValue: UserDefaults.standard.string(forKey: AppAppearance.storageKey) ?? "")?.colorScheme)
                 .task { await model.start() }
         }
         .menuBarExtraStyle(.window)

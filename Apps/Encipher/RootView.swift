@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @Environment(\.scenePhase) private var scenePhase
 
     /// The device has Touch ID / Face ID but Encipher isn't set up to use it yet.
@@ -44,6 +45,7 @@ struct RootView: View {
                 }
             }
         }
+        .preferredColorScheme(appearance.colorScheme)
         // No "later" option: iCloud reports the deletion once, so the choice has to be made now.
         .alert("Your Vault Was Removed from iCloud", isPresented: $model.vaultRemovedFromICloud) {
             Button("Keep and Upload Again") { Task { await model.keepVaultAndUploadAgain() } }

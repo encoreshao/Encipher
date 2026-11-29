@@ -30,6 +30,8 @@ struct VaultBadge: View {
 /// The Slack-style column of vaults at the window's left edge. ⌘1–⌘9 switch between them.
 struct VaultRail: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     let onAddVault: () -> Void
 
     var body: some View {
@@ -53,6 +55,17 @@ struct VaultRail: View {
 
             Spacer()
 
+            Button {
+                appearance = colorScheme == .dark ? .light : .dark
+            } label: {
+                Image(systemName: colorScheme == .dark ? "sun.max" : "moon")
+                    .font(.system(size: 17))
+                    .frame(width: 40, height: 32)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(colorScheme == .dark ? "Switch to Light Mode" : "Switch to Dark Mode")
+            .accessibilityLabel(colorScheme == .dark ? "Light Mode" : "Dark Mode")
             SettingsLink {
                 Image(systemName: "gearshape")
                     .font(.system(size: 17))
@@ -72,11 +85,12 @@ struct VaultRail: View {
             .help("Lock Encipher (⇧⌘L)")
             .accessibilityLabel("Lock")
         }
-        .padding(.top, 44)
+        // Clears the close, minimise and zoom buttons, which sit over the rail's top.
+        .padding(.top, 56)
         .padding(.bottom, 16)
-        .frame(width: 72)
+        .frame(width: 84)
         .frame(maxHeight: .infinity)
-        .background(Color.primary.opacity(0.05))
+        .background(Color.primary.opacity(0.06))
     }
 
     private func railButton(_ vault: VaultSummary, index: Int) -> some View {
@@ -120,31 +134,16 @@ private struct NumberShortcut: ViewModifier {
 }
 #endif
 
-/// The current vault's name with a menu to switch vaults, add one or edit this one.
-struct VaultSwitcher: View {
+/// The current vault's name; opens a Slack-style menu for that vault.
+struct VaultMenuButton: View {
     @Environment(AppModel.self) private var model
     var font: Font = .largeTitle.bold()
-    let onAddVault: () -> Void
-    let onEditVault: (UUID) -> Void
+    let open: (VaultDestination) -> Void
+    @State private var isShowingMenu = false
 
     var body: some View {
-        Menu {
-            ForEach(model.vaults) { vault in
-                Button {
-                    Task { await model.switchVault(to: vault.id) }
-                } label: {
-                    if vault.id == model.currentVault?.id {
-                        Label(vault.name, systemImage: "checkmark")
-                    } else {
-                        Text(vault.name)
-                    }
-                }
-            }
-            Divider()
-            Button("New Vault…", systemImage: "plus", action: onAddVault)
-            if let current = model.currentVault {
-                Button("Edit “\(current.name)”…", systemImage: "pencil") { onEditVault(current.id) }
-            }
+        Button {
+            isShowingMenu.toggle()
         } label: {
             HStack(spacing: 6) {
                 Text(model.currentVault?.name ?? "Encipher")
@@ -153,15 +152,135 @@ struct VaultSwitcher: View {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isShowingMenu ? 180 : 0))
             }
             .foregroundStyle(.primary)
             .fixedSize()
+            .contentShape(Rectangle())
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .accessibilityLabel("Vault: \(model.currentVault?.name ?? "")")
         .accessibilityIdentifier("vault.switcher")
+        .animation(.snappy, value: isShowingMenu)
+        .popover(isPresented: $isShowingMenu, arrowEdge: .bottom) {
+            VaultMenu { destination in
+                isShowingMenu = false
+                open(destination)
+            } dismiss: {
+                isShowingMenu = false
+            }
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
+/// What you can do with the current vault. On the Mac the rail adds and switches vaults; on
+/// iPhone, which has no rail, the other vaults and New Vault are listed here too.
+private struct VaultMenu: View {
+    @Environment(AppModel.self) private var model
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
+    let open: (VaultDestination) -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        if let vault = model.currentVault {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    VaultBadge(name: vault.name, color: vault.color, size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(vault.name)
+                            .font(.headline)
+                        Text("\(vault.itemCount) \(vault.itemCount == 1 ? "item" : "items") · \(vault.isMain ? "Main vault" : "Own encryption key")")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(14)
+
+                #if os(iOS)
+                let others = model.vaults.filter { $0.id != vault.id }
+                if !others.isEmpty {
+                    Divider()
+                    ForEach(others) { other in
+                        VaultMenuRow(title: other.name, badge: other) {
+                            dismiss()
+                            Task { await model.switchVault(to: other.id) }
+                        }
+                    }
+                }
+                VaultMenuRow(title: "New Vault…", systemImage: "plus") { open(.vault(nil)) }
+                #endif
+
+                Divider()
+                VaultMenuRow(title: "Edit Name & Color…", systemImage: "pencil") { open(.vault(vault.id)) }
+                VaultMenuRow(title: "Import Passwords…", systemImage: "square.and.arrow.down") { open(.importPasswords) }
+
+                Divider()
+                #if os(macOS)
+                VaultMenuRow(title: "Settings…", systemImage: "gearshape", shortcut: "⌘,") {
+                    dismiss()
+                    openSettings()
+                }
+                #else
+                VaultMenuRow(title: "Settings", systemImage: "gearshape") { open(.settings) }
+                #endif
+                VaultMenuRow(title: "Lock Encipher", systemImage: "lock", shortcut: "⇧⌘L") {
+                    dismiss()
+                    Task { await model.lock() }
+                }
+                if !vault.isMain {
+                    Divider()
+                    VaultMenuRow(title: "Delete “\(vault.name)”…", systemImage: "trash", isDestructive: true) {
+                        open(.vault(vault.id))
+                    }
+                }
+            }
+            .padding(.vertical, 6)
+            .frame(width: 300)
+        }
+    }
+}
+
+private struct VaultMenuRow: View {
+    let title: String
+    var systemImage: String?
+    var badge: VaultSummary?
+    var shortcut: String?
+    var isDestructive = false
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let badge {
+                    VaultBadge(name: badge.name, color: badge.color, size: 22)
+                } else if let systemImage {
+                    Image(systemName: systemImage)
+                        .frame(width: 22)
+                }
+                Text(title)
+                Spacer()
+                #if os(macOS)
+                if let shortcut {
+                    Text(shortcut)
+                        .font(.callout)
+                        .foregroundStyle(isHovering ? Color.white.opacity(0.8) : .secondary)
+                }
+                #endif
+            }
+            .foregroundStyle(isHovering ? .white : (isDestructive ? .red : .primary))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(isHovering ? Color.accentColor : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .padding(.horizontal, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(title)
     }
 }
 
