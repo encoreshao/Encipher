@@ -3,7 +3,7 @@ import EncipherUtilities
 import SwiftUI
 
 /// Shown in place of the item's page (or in the detail pane for a new item), not as a sheet.
-/// Creates logins and secure notes; for other item types only the title and notes are editable for now.
+/// Creates logins and secure notes; for other item types only the title, other fields and notes are editable for now.
 struct ItemEditView: View {
     enum Kind: String, CaseIterable, Identifiable {
         case login = "Login"
@@ -23,7 +23,14 @@ struct ItemEditView: View {
 
     /// Return moves to the next field, and the form scrolls it into view above the keyboard.
     private enum Field: Hashable {
-        case title, username, password, website(Int), totp, notes
+        case title, username, password, website(Int), totp, customLabel(UUID), customValue(UUID), notes
+    }
+
+    private struct CustomFieldDraft: Identifiable {
+        let id = UUID()
+        var label: String
+        var value: String
+        var isConcealed: Bool
     }
 
     @Environment(AppModel.self) private var model
@@ -40,6 +47,8 @@ struct ItemEditView: View {
     @State private var urls: [String]
     @State private var totpInput: String
     @State private var notes: String
+    @State private var customFields: [CustomFieldDraft]
+    @State private var revealedCustomFields: Set<UUID> = []
     @State private var folder: String?
     @State private var error: String?
     @State private var totpError: String?
@@ -75,6 +84,9 @@ struct ItemEditView: View {
         _urls = State(initialValue: urls)
         _totpInput = State(initialValue: totp)
         _notes = State(initialValue: item?.notes ?? "")
+        _customFields = State(initialValue: (item?.customFields ?? []).map {
+            CustomFieldDraft(label: $0.label, value: $0.value, isConcealed: $0.isConcealed)
+        })
         _folder = State(initialValue: item?.folder ?? folder)
     }
 
@@ -95,6 +107,8 @@ struct ItemEditView: View {
                 if kind == .login {
                     loginFields
                 }
+
+                customFieldsTile
 
                 Tile {
                     HStack {
@@ -322,6 +336,76 @@ struct ItemEditView: View {
         }
     }
 
+    private var customFieldsTile: some View {
+        Tile(title: "Other Fields") {
+            ForEach($customFields) { $field in
+                customFieldRow($field)
+                TileDivider()
+            }
+            Button {
+                let draft = CustomFieldDraft(label: "", value: "", isConcealed: false)
+                customFields.append(draft)
+                focusedField = .customLabel(draft.id)
+            } label: {
+                Label("Add Field", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 16)
+            .accessibilityIdentifier("item.addField")
+        }
+    }
+
+    private func customFieldRow(_ field: Binding<CustomFieldDraft>) -> some View {
+        let id = field.wrappedValue.id
+        let isHidden = field.wrappedValue.isConcealed && !revealedCustomFields.contains(id)
+        return HStack(spacing: 12) {
+            TextField("Label", text: field.label, prompt: Text("Label"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(width: 84, alignment: .leading)
+                .focused($focusedField, equals: .customLabel(id))
+                .onSubmit { focusedField = .customValue(id) }
+            Group {
+                if isHidden {
+                    SecureField("Value", text: field.value, prompt: Text("Value"))
+                } else {
+                    TextField("Value", text: field.value, prompt: Text("Value"))
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                }
+            }
+            .focused($focusedField, equals: .customValue(id))
+            .onSubmit { focusedField = .notes }
+            RoundIconButton(
+                systemImage: field.wrappedValue.isConcealed ? "lock.fill" : "lock.open",
+                title: field.wrappedValue.isConcealed ? LocalizedStringKey("Hidden Field") : LocalizedStringKey("Visible Field")
+            ) {
+                field.wrappedValue.isConcealed.toggle()
+                revealedCustomFields.remove(id)
+            }
+            Button {
+                customFields.removeAll { $0.id == id }
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.red)
+            }
+            .buttonStyle(.plain)
+            .help("Remove Field")
+            .accessibilityLabel("Remove Field")
+        }
+        .labelsHidden()
+        .textFieldStyle(.plain)
+        .padding(.horizontal, 16)
+        .frame(minHeight: 50)
+        .id(Field.customValue(id))
+    }
+
     private func save() async {
         let content: ItemContent
         switch kind {
@@ -356,6 +440,11 @@ struct ItemEditView: View {
         item.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         item.content = content
         item.notes = notes
+        item.customFields = customFields.compactMap { draft in
+            let label = draft.label.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !label.isEmpty || !draft.value.isEmpty else { return nil }
+            return CustomField(label: label.isEmpty ? String(localized: "Field") : label, value: draft.value, isConcealed: draft.isConcealed)
+        }
         item.folder = folder
 
         isSaving = true
