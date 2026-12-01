@@ -57,6 +57,25 @@ final class VaultUITests: XCTestCase {
     }
 
     @MainActor
+    func testSwipeRightOpensVaultDrawer() throws {
+        #if os(macOS)
+        throw XCTSkip("The drawer is iPhone-only; the Mac has the vault rail.")
+        #endif
+        let app = launchFreshApp()
+        createVault(in: app)
+        XCTAssertTrue(app.buttons["vault.switcher"].waitForExistence(timeout: 10))
+
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6)))
+        XCTAssertTrue(app.staticTexts["Vaults"].waitForExistence(timeout: 5), "Swiping right didn't open the vault drawer")
+        XCTAssertTrue(app.buttons["New Vault…"].firstMatch.exists)
+        snapshot(app, "drawer-open")
+
+        press(app.buttons["New Vault…"].firstMatch)
+        XCTAssertTrue(app.textFields["vault.name"].waitForExistence(timeout: 5), "New Vault in the drawer didn't open the editor")
+    }
+
+    @MainActor
     private func openSwitcher(in app: XCUIApplication) {
         let switcher = app.buttons["vault.switcher"]
         XCTAssertTrue(switcher.waitForExistence(timeout: 10))

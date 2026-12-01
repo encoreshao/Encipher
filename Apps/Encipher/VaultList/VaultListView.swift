@@ -90,10 +90,28 @@ private struct PhoneVaultView: View {
     @Environment(AppModel.self) private var model
     @Binding var filter: VaultFilter
     @State private var path: [VaultDestination] = []
+    @State private var isDrawerOpen = false
 
     private var items: [VaultItem] { model.items.filter(filter.includes) }
 
     var body: some View {
+        VaultDrawerContainer(isOpen: $isDrawerOpen, isEnabled: path.isEmpty) {
+            VaultDrawer(open: { path.append($0) }, close: { isDrawerOpen = false })
+        } content: {
+            stack
+        }
+        .onChange(of: path) {
+            model.recordActivity()
+            if !path.isEmpty { isDrawerOpen = false }
+        }
+        .onChange(of: model.allItems.map(\.id)) { _, ids in
+            path.removeAll { destination in
+                if case .item(let id) = destination { !ids.contains(id) } else { false }
+            }
+        }
+    }
+
+    private var stack: some View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -118,17 +136,12 @@ private struct PhoneVaultView: View {
                 }, close: { path.removeLast() })
             }
         }
-        .onChange(of: path) { model.recordActivity() }
-        .onChange(of: model.allItems.map(\.id)) { _, ids in
-            path.removeAll { destination in
-                if case .item(let id) = destination { !ids.contains(id) } else { false }
-            }
-        }
     }
 
     private var header: some View {
         HStack(spacing: 8) {
             VaultMenuButton { path.append($0) }
+                .accessibilityAction(named: "Show Vaults") { isDrawerOpen = true }
             Spacer(minLength: 4)
             CircleButton(title: "Password Generator", systemImage: "dice") { path.append(.generator) }
             CircleButton(title: "Settings", systemImage: "gearshape") { path.append(.settings) }
