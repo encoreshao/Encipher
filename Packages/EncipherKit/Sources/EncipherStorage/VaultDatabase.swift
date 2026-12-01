@@ -139,8 +139,8 @@ public final class VaultDatabase: Sendable {
         try VaultDatabase(writer: DatabaseQueue(configuration: configuration))
     }
 
-    public static func defaultURL() throws -> URL {
-        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+    public static func defaultURL(appGroup: String = appGroupIdentifier) throws -> URL {
+        guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else {
             throw StorageError.appGroupUnavailable
         }
         return container.appending(path: "Vault/vault.sqlite")

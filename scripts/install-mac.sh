@@ -20,10 +20,10 @@ fi
 
 BACKUPS="$HOME/Library/Application Support/Encipher Install Backups"
 STAMP=$(date +%Y%m%d-%H%M%S)
-for SOURCE in "$HOME/Library/Application Support/Encipher-Debug" "$HOME/Library/Group Containers/group.com.ekohe.encipher/Vault"; do
+for SOURCE in "$HOME/Library/Application Support/Encipher-Debug" "$HOME/Library/Group Containers/"*.com.ekohe.encipher/Vault; do
   if [ -d "$SOURCE" ]; then
     mkdir -p "$BACKUPS/$STAMP"
-    ditto "$SOURCE" "$BACKUPS/$STAMP/$(basename "$SOURCE")"
+    ditto "$SOURCE" "$BACKUPS/$STAMP/$(basename "$SOURCE")" || echo "Couldn't back up $SOURCE"
   fi
 done
 # Keep the ten newest backups.

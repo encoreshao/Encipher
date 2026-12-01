@@ -15,7 +15,7 @@ enum VaultEnvironment {
             return unsignedBuildDatabaseURL
         }
         #endif
-        let url = try VaultDatabase.defaultURL()
+        let url = try VaultDatabase.defaultURL(appGroup: appGroupIdentifier)
         // A vault made by an unsigned build moves into the shared container the first time a signed
         // build runs. The original stays where it was.
         try? VaultDatabase.copyIfMissing(from: unsignedBuildDatabaseURL, to: url)
@@ -36,10 +36,23 @@ enum VaultEnvironment {
     /// The keychain group shared by the app and the AutoFill extension. The team prefix is
     /// injected into Info.plist at build time; unsigned builds fall back to the default group.
     static var keychainAccessGroup: String? {
+        appIdentifierPrefix.map { $0 + "com.ekohe.encipher.shared" }
+    }
+
+    /// macOS only lets a `group.` App Group through when the provisioning profile lists it, and Xcode
+    /// leaves it out of Mac profiles; a team-prefixed group is authorized by the signature alone.
+    static var appGroupIdentifier: String {
+        #if os(macOS)
+        if let appIdentifierPrefix { return appIdentifierPrefix + "com.ekohe.encipher" }
+        #endif
+        return VaultDatabase.appGroupIdentifier
+    }
+
+    private static var appIdentifierPrefix: String? {
         guard let prefix = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String,
               !prefix.isEmpty, !prefix.contains("$(")
         else { return nil }
-        return prefix + "com.ekohe.encipher.shared"
+        return prefix
     }
 
     static let cloudKitContainerIdentifier = "iCloud.com.ekohe.encipher"
