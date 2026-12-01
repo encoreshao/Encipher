@@ -325,6 +325,8 @@ public actor VaultSession {
         public let id: UUID
         public let name: String
         public let colorIndex: Int
+        public let website: String?
+        public let logoURL: String?
         public let isMain: Bool
         public let itemCount: Int
     }
@@ -335,11 +337,16 @@ public actor VaultSession {
         let mainProfile = profile(for: session.header.vaultID, in: session)
         let main = VaultSummary(
             id: session.header.vaultID, name: mainProfile?.name ?? Self.defaultMainVaultName,
-            colorIndex: mainProfile?.colorIndex ?? 0, isMain: true,
+            colorIndex: mainProfile?.colorIndex ?? 0, website: mainProfile?.website, logoURL: mainProfile?.logoURL, isMain: true,
             itemCount: session.items.values.filter { $0.vaultProfile == nil }.count
         )
         let others = session.others.values
-            .map { VaultSummary(id: $0.profile.vaultID, name: $0.profile.name, colorIndex: $0.profile.colorIndex, isMain: false, itemCount: $0.items.count) }
+            .map {
+                VaultSummary(
+                    id: $0.profile.vaultID, name: $0.profile.name, colorIndex: $0.profile.colorIndex,
+                    website: $0.profile.website, logoURL: $0.profile.logoURL, isMain: false, itemCount: $0.items.count
+                )
+            }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return [main] + others
     }
@@ -349,27 +356,32 @@ public actor VaultSession {
     /// Creates an empty vault with its own random key. The key is stored, encrypted, in the main
     /// vault, so every device that can open the main vault can open this one.
     @discardableResult
-    public func addVault(named name: String, colorIndex: Int, now: Date = Date()) throws -> UUID {
+    public func addVault(named name: String, colorIndex: Int, website: String? = nil, logoURL: String? = nil, now: Date = Date()) throws -> UUID {
         let session = try requireUnlocked()
         let vaultID = UUID()
         let key = SymmetricKey(size: .bits256)
-        let profile = VaultProfile(vaultID: vaultID, name: name, colorIndex: colorIndex, key: key.withUnsafeBytes { Data($0) })
+        let profile = VaultProfile(
+            vaultID: vaultID, name: name, colorIndex: colorIndex, website: website, logoURL: logoURL,
+            key: key.withUnsafeBytes { Data($0) }
+        )
         try save(VaultItem(title: name, content: .vault(profile)), inVault: session.header.vaultID, now: now)
         unlocked?.others[vaultID] = OtherVault(profile: profile, key: key, items: [:], undecryptable: [])
         return vaultID
     }
 
-    public func updateVault(_ vaultID: UUID, name: String, colorIndex: Int, now: Date = Date()) throws {
+    public func updateVault(_ vaultID: UUID, name: String, colorIndex: Int, website: String? = nil, logoURL: String? = nil, now: Date = Date()) throws {
         let session = try requireUnlocked()
         if var item = session.items.values.first(where: { $0.vaultProfile?.vaultID == vaultID }), var profile = item.vaultProfile {
             profile.name = name
             profile.colorIndex = colorIndex
+            profile.website = website
+            profile.logoURL = logoURL
             item.title = name
             item.content = .vault(profile)
             try save(item, now: now)
             unlocked?.others[vaultID]?.profile = profile
         } else if vaultID == session.header.vaultID {
-            let profile = VaultProfile(vaultID: vaultID, name: name, colorIndex: colorIndex, key: nil)
+            let profile = VaultProfile(vaultID: vaultID, name: name, colorIndex: colorIndex, website: website, logoURL: logoURL, key: nil)
             try save(VaultItem(title: name, content: .vault(profile)), inVault: vaultID, now: now)
         } else {
             throw VaultSessionError.noVault

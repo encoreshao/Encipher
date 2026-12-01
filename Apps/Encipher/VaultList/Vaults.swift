@@ -7,22 +7,55 @@ extension VaultSummary {
     var color: Color { ItemIcon.palette[colorIndex % ItemIcon.palette.count] }
 }
 
-/// A vault's square badge: its colour and initial, like a workspace icon in Slack.
+/// A vault's square badge: its logo or website's icon when it has one, otherwise its colour
+/// and initial, like a workspace icon in Slack.
 struct VaultBadge: View {
+    @Environment(AppModel.self) private var model
     let name: String
     let color: Color
+    var website: String?
+    var logoURL: String?
     var size: CGFloat = 40
 
+    init(name: String, color: Color, website: String? = nil, logoURL: String? = nil, size: CGFloat = 40) {
+        self.name = name
+        self.color = color
+        self.website = website
+        self.logoURL = logoURL
+        self.size = size
+    }
+
+    init(_ vault: VaultSummary, size: CGFloat = 40) {
+        self.init(name: vault.name, color: vault.color, website: vault.website, logoURL: vault.logoURL, size: size)
+    }
+
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-            .fill(color)
-            .frame(width: size, height: size)
-            .overlay {
-                Text(name.first.map { String($0).uppercased() } ?? "?")
-                    .font(.system(size: size * 0.45, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+        let shape = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+        Group {
+            if let logo = model.websiteIcons.vaultLogo(website: website, logoURL: logoURL) {
+                shape
+                    .fill(.white)
+                    .overlay {
+                        logo
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFit()
+                            .padding(size * 0.14)
+                    }
+                    .overlay(shape.strokeBorder(.black.opacity(0.08)))
+            } else {
+                shape
+                    .fill(color)
+                    .overlay {
+                        Text(name.first.map { String($0).uppercased() } ?? "?")
+                            .font(.system(size: size * 0.45, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    }
             }
-            .accessibilityHidden(true)
+        }
+        .frame(width: size, height: size)
+        .task(id: [website, logoURL]) { await model.websiteIcons.loadVaultLogo(website: website, logoURL: logoURL) }
+        .accessibilityHidden(true)
     }
 }
 
@@ -37,7 +70,7 @@ struct VaultRail: View {
     var body: some View {
         VStack(spacing: 14) {
             ForEach(Array(model.vaults.enumerated()), id: \.element.id) { index, vault in
-                railButton(vault, index: index)
+                VaultRailButton(vault: vault, index: index)
             }
             Button(action: onAddVault) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -92,33 +125,64 @@ struct VaultRail: View {
         .frame(maxHeight: .infinity)
         .background(Color.primary.opacity(0.06))
     }
+}
 
-    private func railButton(_ vault: VaultSummary, index: Int) -> some View {
-        let isCurrent = vault.id == model.currentVault?.id
-        return Button {
+/// The current vault gets a pill at the rail's edge and a ring in its own colour, lifted off
+/// the rail by a soft glow; the others brighten and show a short pill on hover.
+private struct VaultRailButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    let vault: VaultSummary
+    let index: Int
+    @State private var isHovering = false
+
+    private var isCurrent: Bool { vault.id == model.currentVault?.id }
+
+    var body: some View {
+        Button {
             Task { await model.switchVault(to: vault.id) }
         } label: {
-            VStack(spacing: 4) {
-                VaultBadge(name: vault.name, color: vault.color)
+            VStack(spacing: 5) {
+                VaultBadge(vault)
                     .padding(3)
+                    .background {
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(isCurrent ? ringGap : .clear)
+                    }
                     .overlay {
                         RoundedRectangle(cornerRadius: 13, style: .continuous)
-                            .strokeBorder(isCurrent ? Color.primary : .clear, lineWidth: 2)
+                            .strokeBorder(isCurrent ? vault.color : .clear, lineWidth: 2)
                     }
+                    .shadow(color: isCurrent ? vault.color.opacity(colorScheme == .dark ? 0.45 : 0.35) : .clear, radius: 8, y: 3)
+                    .scaleEffect(isHovering && !isCurrent ? 1.06 : 1)
+                    .opacity(isCurrent || isHovering ? 1 : 0.82)
                 Text(vault.name)
                     .font(.system(size: 10, weight: isCurrent ? .semibold : .regular))
                     .foregroundStyle(isCurrent ? .primary : .secondary)
                     .lineLimit(1)
                     .frame(maxWidth: 64)
             }
+            .frame(width: 84)
+            .overlay(alignment: .leading) {
+                UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3, style: .continuous)
+                    .fill(isCurrent ? vault.color : Color.primary.opacity(0.35))
+                    .frame(width: 4, height: isCurrent ? 28 : (isHovering ? 10 : 0))
+                    .offset(y: -9)
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .animation(.snappy(duration: 0.22), value: isCurrent)
+        .animation(.snappy(duration: 0.18), value: isHovering)
         .help(index < 9 ? "\(vault.name) (⌘\(index + 1))" : vault.name)
         .accessibilityLabel(vault.name)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .modifier(NumberShortcut(index: index))
     }
+
+    /// The thin gap between badge and ring: white in light mode, so the ring reads as a frame.
+    private var ringGap: Color { colorScheme == .dark ? Color.black.opacity(0.35) : .white }
 }
 
 private struct NumberShortcut: ViewModifier {
@@ -188,10 +252,15 @@ private struct VaultMenu: View {
         if let vault = model.currentVault {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    VaultBadge(name: vault.name, color: vault.color, size: 44)
+                    VaultBadge(vault, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(vault.name)
                             .font(.headline)
+                        if let host = vault.website.flatMap(WebsiteIcons.host(fromWebsite:)) {
+                            Text(verbatim: host)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                         (vault.isMain ? Text("\(vault.itemCount) items · Main vault") : Text("\(vault.itemCount) items · Own encryption key"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -214,7 +283,7 @@ private struct VaultMenu: View {
                 #endif
 
                 Divider()
-                VaultMenuRow(title: "Edit Name & Color…", systemImage: "pencil") { open(.vault(vault.id)) }
+                VaultMenuRow(title: "Edit Vault…", systemImage: "pencil") { open(.vault(vault.id)) }
                 VaultMenuRow(title: "Import Passwords…", systemImage: "square.and.arrow.down") { open(.importPasswords) }
 
                 Divider()
@@ -270,7 +339,7 @@ private struct VaultMenuRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if let badge {
-                    VaultBadge(name: badge.name, color: badge.color, size: 22)
+                    VaultBadge(badge, size: 22)
                 } else if let systemImage {
                     Image(systemName: systemImage)
                         .frame(width: 22)
@@ -298,7 +367,7 @@ private struct VaultMenuRow: View {
     }
 }
 
-/// Creates a vault, or renames, recolours or deletes one. A page, not a sheet.
+/// Creates a vault, or edits or deletes one. A page, not a sheet.
 struct VaultEditorView: View {
     @Environment(AppModel.self) private var model
     let vaultID: UUID?
@@ -306,18 +375,33 @@ struct VaultEditorView: View {
 
     @State private var name = ""
     @State private var colorIndex = 1
+    @State private var website = ""
+    @State private var logoURL = ""
+    /// Trails the fields by a moment so typing doesn't fetch an icon per keystroke.
+    @State private var previewLogo = LogoSource()
     @State private var error: String?
     @State private var isConfirmingDelete = false
     @State private var isWorking = false
 
     private var vault: VaultSummary? { vaultID.flatMap { id in model.vaults.first { $0.id == id } } }
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var logoSource: LogoSource { LogoSource(website: website.trimmedOrNil, logoURL: logoURL.trimmedOrNil) }
+    private var isLogoURLInvalid: Bool { logoSource.logoURL != nil && WebsiteIcons.logoURL(from: logoSource.logoURL) == nil }
+    private var canSave: Bool { !trimmedName.isEmpty && !isLogoURLInvalid && !isWorking }
+
+    private struct LogoSource: Equatable {
+        var website: String?
+        var logoURL: String?
+    }
 
     var body: some View {
         Form {
             Section {
                 HStack(spacing: 14) {
-                    VaultBadge(name: trimmedName.isEmpty ? "?" : trimmedName, color: ItemIcon.palette[colorIndex % ItemIcon.palette.count], size: 52)
+                    VaultBadge(
+                        name: trimmedName.isEmpty ? "?" : trimmedName, color: ItemIcon.palette[colorIndex % ItemIcon.palette.count],
+                        website: previewLogo.website, logoURL: previewLogo.logoURL, size: 52
+                    )
                     TextField("Name", text: $name, prompt: Text("Vault name, e.g. Work"))
                         .font(.title3.weight(.semibold))
                         .textFieldStyle(.plain)
@@ -352,6 +436,31 @@ struct VaultEditorView: View {
                 .padding(.vertical, 4)
             }
             Section {
+                TextField("Website", text: $website, prompt: Text(verbatim: "example.com"))
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("vault.website")
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                TextField("Logo URL", text: $logoURL, prompt: Text("Optional, https://…"))
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("vault.logoURL")
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    #endif
+            } header: {
+                Text("Icon")
+            } footer: {
+                if isLogoURLInvalid {
+                    Text("The logo URL must be an https:// link to a PNG, JPEG, GIF or ICO image.")
+                        .foregroundStyle(.red)
+                } else {
+                    Text("The vault uses the website's own icon, or the image at the logo URL if you add one. Without either it shows its colour and initial.")
+                }
+            }
+            Section {
             } footer: {
                 vault?.isMain == true
                     ? Text("Your main vault opens with your master password, recovery key or Touch ID / Face ID.")
@@ -373,7 +482,7 @@ struct VaultEditorView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(vaultID == nil ? LocalizedStringKey("Create") : LocalizedStringKey("Save")) { Task { await save() } }
-                    .disabled(trimmedName.isEmpty || isWorking)
+                    .disabled(!canSave)
             }
         }
         #else
@@ -387,7 +496,7 @@ struct VaultEditorView: View {
                 Button(vaultID == nil ? LocalizedStringKey("Create") : LocalizedStringKey("Save")) { Task { await save() } }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
-                    .disabled(trimmedName.isEmpty || isWorking)
+                    .disabled(!canSave)
             }
             .controlSize(.large)
             .padding(.horizontal, 20)
@@ -411,21 +520,38 @@ struct VaultEditorView: View {
             if let vault {
                 name = vault.name
                 colorIndex = vault.colorIndex
+                website = vault.website ?? ""
+                logoURL = vault.logoURL ?? ""
+                previewLogo = logoSource
             } else {
                 colorIndex = model.vaults.count % ItemIcon.palette.count
             }
         }
+        .task(id: logoSource) {
+            guard logoSource != previewLogo else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            previewLogo = logoSource
+        }
     }
 
     private func save() async {
-        guard !trimmedName.isEmpty, !isWorking else { return }
+        guard canSave else { return }
         isWorking = true
+        let logo = logoSource
         if let vaultID {
-            error = await model.updateVault(vaultID, name: trimmedName, colorIndex: colorIndex)
+            error = await model.updateVault(vaultID, name: trimmedName, colorIndex: colorIndex, website: logo.website, logoURL: logo.logoURL)
         } else {
-            error = await model.addVault(named: trimmedName, colorIndex: colorIndex)
+            error = await model.addVault(named: trimmedName, colorIndex: colorIndex, website: logo.website, logoURL: logo.logoURL)
         }
         isWorking = false
         if error == nil { onFinish() }
+    }
+}
+
+private extension String {
+    var trimmedOrNil: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 }

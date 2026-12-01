@@ -34,21 +34,55 @@ final class WebsiteIcons {
     }
 
     func load(_ host: String?) async {
-        guard isEnabled, let host = host.flatMap(Self.normalized), let session, attempted.insert(host).inserted else { return }
-        let file = Self.file(for: host)
+        guard isEnabled, let host = host.flatMap(Self.normalized) else { return }
+        await load(key: host) { await $0.iconPNG(for: host) }
+    }
+
+    /// A vault's icon: the logo image it names, else its website's icon. A logo the person
+    /// entered themselves is fetched even when website icons are turned off.
+    func vaultLogo(website: String?, logoURL: String?) -> Image? {
+        Self.logoURL(from: logoURL).flatMap { images[$0.absoluteString] } ?? image(for: website.flatMap(Self.host(fromWebsite:)))
+    }
+
+    func loadVaultLogo(website: String?, logoURL: String?) async {
+        if let url = Self.logoURL(from: logoURL) {
+            await load(key: url.absoluteString) { await $0.imagePNG(at: url) }
+            if images[url.absoluteString] != nil { return }
+        }
+        await load(website.flatMap(Self.host(fromWebsite:)))
+    }
+
+    /// "github.com", "https://www.github.com/login" → "github.com".
+    nonisolated static func host(fromWebsite website: String) -> String? {
+        let website = website.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !website.isEmpty, let url = URL(string: website.contains("://") ? website : "https://\(website)") else { return nil }
+        return url.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
+    }
+
+    /// HTTPS only; a URL typed without a scheme is taken to be HTTPS.
+    nonisolated static func logoURL(from text: String?) -> URL? {
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty,
+              let url = URL(string: text.contains("://") ? text : "https://\(text)"),
+              url.scheme?.lowercased() == "https", url.host() != nil else { return nil }
+        return url
+    }
+
+    private func load(key: String, fetch: (IconFetcher) async -> Data?) async {
+        guard let session, attempted.insert(key).inserted else { return }
+        let file = Self.file(for: key)
 
         if let values = try? file.resourceValues(forKeys: [.contentModificationDateKey]),
            let modified = values.contentModificationDate, modified.timeIntervalSinceNow > -Self.maxAge,
            let sealed = try? Data(contentsOf: file),
-           let png = try? await session.openLocalCache(sealed, name: host),
+           let png = try? await session.openLocalCache(sealed, name: key),
            let image = Self.image(fromPNG: png) {
-            images[host] = image
+            images[key] = image
             return
         }
 
-        guard let png = await fetcher.iconPNG(for: host), let image = Self.image(fromPNG: png) else { return }
-        images[host] = image
-        if let sealed = try? await session.sealLocalCache(png, name: host) {
+        guard let png = await fetch(fetcher), let image = Self.image(fromPNG: png) else { return }
+        images[key] = image
+        if let sealed = try? await session.sealLocalCache(png, name: key) {
             try? FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             try? sealed.write(to: file, options: [.atomic, .completeFileProtection])
         }
@@ -66,8 +100,8 @@ final class WebsiteIcons {
     }
 
     /// Hashed so the cache folder doesn't list the sites in the vault.
-    private static func file(for host: String) -> URL {
-        let digest = SHA256.hash(data: Data(host.utf8)).map { String(format: "%02x", $0) }.joined()
+    private static func file(for key: String) -> URL {
+        let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         return directory.appending(path: digest)
     }
 
@@ -99,6 +133,7 @@ private actor IconFetcher {
 
     private static let maxPageBytes = 512 * 1024
     private static let maxIconBytes = 1024 * 1024
+    private static let maxLogoBytes = 5 * 1024 * 1024
     private static let outputSize = 128
 
     func iconPNG(for host: String) async -> Data? {
@@ -116,6 +151,11 @@ private actor IconFetcher {
             }
         }
         return nil
+    }
+
+    func imagePNG(at url: URL) async -> Data? {
+        guard url.scheme == "https", let data = await download(url, limit: Self.maxLogoBytes) else { return nil }
+        return Self.thumbnailPNG(data)
     }
 
     private func download(_ url: URL, limit: Int) async -> Data? {

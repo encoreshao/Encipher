@@ -439,19 +439,19 @@ final class AppModel {
     }
 
     /// Creates a vault and switches to it.
-    func addVault(named name: String, colorIndex: Int) async -> String? {
+    func addVault(named name: String, colorIndex: Int, website: String?, logoURL: String?) async -> String? {
         var created: UUID?
         let message = await perform { session in
-            created = try await session.addVault(named: name, colorIndex: colorIndex)
+            created = try await session.addVault(named: name, colorIndex: colorIndex, website: website, logoURL: logoURL)
             await self.uploadLocalChanges()
         }
         if let created { await switchVault(to: created) }
         return message
     }
 
-    func updateVault(_ id: UUID, name: String, colorIndex: Int) async -> String? {
+    func updateVault(_ id: UUID, name: String, colorIndex: Int, website: String?, logoURL: String?) async -> String? {
         await perform { session in
-            try await session.updateVault(id, name: name, colorIndex: colorIndex)
+            try await session.updateVault(id, name: name, colorIndex: colorIndex, website: website, logoURL: logoURL)
             await self.refreshItems()
             await self.uploadLocalChanges()
         }

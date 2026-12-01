@@ -76,6 +76,24 @@ private func login(_ title: String, username: String = "alice", password: String
         await #expect(throws: VaultSessionError.noVault) { try await session.removeVault(main) }
     }
 
+    @Test func vaultsKeepWebsiteAndLogo() async throws {
+        _ = try await session.createVault(password: password)
+        let main = try #require(await session.vaultID())
+        let work = try await session.addVault(named: "Work", colorIndex: 1, website: "ekohe.com", logoURL: nil)
+        try await session.updateVault(main, name: "Home", colorIndex: 0, website: nil, logoURL: "https://example.com/logo.png")
+
+        var vaults = try await session.vaults()
+        #expect(vaults.map(\.website) == [nil, "ekohe.com"])
+        #expect(vaults.map(\.logoURL) == ["https://example.com/logo.png", nil])
+
+        try await session.updateVault(work, name: "Work", colorIndex: 1, website: nil, logoURL: "https://ekohe.com/logo.png")
+        await session.lock()
+        try await session.unlock(password: password)
+        vaults = try await session.vaults()
+        #expect(vaults.last?.website == nil)
+        #expect(vaults.last?.logoURL == "https://ekohe.com/logo.png")
+    }
+
     @Test func otherVaultsSurviveRotationAndBackupIncludesThem() async throws {
         _ = try await session.createVault(password: password)
         let work = try await session.addVault(named: "Work", colorIndex: 1)

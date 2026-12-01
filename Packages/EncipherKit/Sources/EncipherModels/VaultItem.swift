@@ -95,13 +95,18 @@ public struct VaultProfile: Codable, Equatable, Sendable {
     public var vaultID: UUID
     public var name: String
     public var colorIndex: Int
+    public var website: String?
+    /// An image to use as the vault's icon instead of the website's own.
+    public var logoURL: String?
     /// The additional vault's 256-bit key; nil for the main vault, whose key comes from the password.
     public var key: Data?
 
-    public init(vaultID: UUID, name: String, colorIndex: Int, key: Data?) {
+    public init(vaultID: UUID, name: String, colorIndex: Int, website: String? = nil, logoURL: String? = nil, key: Data?) {
         self.vaultID = vaultID
         self.name = name
         self.colorIndex = colorIndex
+        self.website = website
+        self.logoURL = logoURL
         self.key = key
     }
 }

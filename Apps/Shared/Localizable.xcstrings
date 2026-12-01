@@ -2435,28 +2435,6 @@
         }
       }
     },
-    "Edit Name & Color…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifier le nom et la couleur…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "名前とカラーを編集…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑名称和颜色…"
-          }
-        }
-      }
-    },
     "Edit Vault": {
       "localizations": {
         "fr": {
@@ -2475,6 +2453,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑保险库"
+          }
+        }
+      }
+    },
+    "Edit Vault…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier le coffre…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保管庫を編集…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑保险库…"
           }
         }
       }
@@ -3365,6 +3365,28 @@
         }
       }
     },
+    "Icon": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icône"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图标"
+          }
+        }
+      }
+    },
     "Icons are downloaded directly from each website, never through another service, and kept encrypted on this device. Turning this off deletes them.": {
       "localizations": {
         "fr": {
@@ -4057,6 +4079,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录信息"
+          }
+        }
+      }
+    },
+    "Logo URL": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URL du logo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴのURL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logo 网址"
           }
         }
       }
@@ -4959,6 +5003,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "光学 ID"
+          }
+        }
+      }
+    },
+    "Optional, https://…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Facultatif, https://…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任意、https://…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选，https://…"
           }
         }
       }
@@ -6875,6 +6941,28 @@
         }
       }
     },
+    "The logo URL must be an https:// link to a PNG, JPEG, GIF or ICO image.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’URL du logo doit être un lien https:// vers une image PNG, JPEG, GIF ou ICO."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロゴのURLは、PNG、JPEG、GIF、ICO画像への https:// リンクである必要があります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logo 网址必须是指向 PNG、JPEG、GIF 或 ICO 图片的 https:// 链接。"
+          }
+        }
+      }
+    },
     "The new language applies the next time you open Encipher.": {
       "localizations": {
         "fr": {
@@ -7003,6 +7091,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "保险库尚未打开。"
+          }
+        }
+      }
+    },
+    "The vault uses the website's own icon, or the image at the logo URL if you add one. Without either it shows its colour and initial.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le coffre utilise l’icône du site web, ou l’image de l’URL du logo si vous en ajoutez une. Sans l’une ni l’autre, il affiche sa couleur et son initiale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保管庫にはWebサイトのアイコンが使われます。ロゴのURLを追加した場合はその画像が使われます。どちらもない場合は、カラーと頭文字が表示されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保险库会使用网站自身的图标；如果填写了 Logo 网址，则使用该图片。两者都没有时，显示颜色和首字母。"
           }
         }
       }

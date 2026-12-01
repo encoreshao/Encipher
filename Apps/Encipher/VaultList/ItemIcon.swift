@@ -118,9 +118,7 @@ extension VaultItem {
     var primaryHost: String? {
         switch content {
         case .login(let login):
-            guard let value = login.urls.first?.value, !value.isEmpty else { return nil }
-            let url = URL(string: value.contains("://") ? value : "https://\(value)")
-            return url?.host().map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
+            return login.urls.first.flatMap { WebsiteIcons.host(fromWebsite: $0.value) }
         case .passkey(let passkey):
             return passkey.relyingPartyID
         default:
