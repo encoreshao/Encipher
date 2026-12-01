@@ -42,3 +42,181 @@ struct PasswordField: View {
         #endif
     }
 }
+
+/// A page of settings: a grouped form on iPhone; on the Mac, titled groups of plain rows.
+struct SettingsPage<Content: View>: View {
+    private let title: LocalizedStringKey
+    private let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        #if os(macOS)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) { content }
+                .padding(.horizontal, 28)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .navigationTitle(title)
+        #else
+        Form { content }
+            .formStyle(.grouped)
+            .navigationTitle(title)
+        #endif
+    }
+}
+
+struct SettingsGroup<Content: View>: View {
+    private let title: LocalizedStringKey
+    private let footer: Text?
+    private let content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content, footer: () -> Text? = { nil }) {
+        self.title = title
+        self.content = content()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        #if os(macOS)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.title3.weight(.semibold))
+            _VariadicView.Tree(DividedRows()) { content }
+            if let footer {
+                footer
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        #else
+        Section {
+            content
+        } header: {
+            Text(title)
+        } footer: {
+            footer
+        }
+        #endif
+    }
+}
+
+#if os(macOS)
+private struct DividedRows: _VariadicView_MultiViewRoot {
+    func body(children: _VariadicView.Children) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(children) { child in
+                if child.id != children.first?.id {
+                    Divider()
+                }
+                child
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+            }
+        }
+    }
+}
+#endif
+
+/// One setting: its title and an optional description, with the control on the trailing side.
+struct SettingsItem<Control: View>: View {
+    private let title: LocalizedStringKey
+    private let description: Text?
+    private let control: Control
+
+    init(_ title: LocalizedStringKey, description: Text? = nil, @ViewBuilder control: () -> Control) {
+        self.title = title
+        self.description = description
+        self.control = control()
+    }
+
+    var body: some View {
+        #if os(macOS)
+        HStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                if let description {
+                    description
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            control
+                .labelsHidden()
+                .fixedSize()
+        }
+        #else
+        LabeledContent {
+            control.labelsHidden()
+        } label: {
+            Text(title)
+            if let description { description }
+        }
+        #endif
+    }
+}
+
+/// A setting that opens its own page.
+struct SettingsPageLink<Destination: View>: View {
+    private let title: LocalizedStringKey
+    private let detail: LocalizedStringKey
+    private let symbol: String
+    private let destination: Destination
+
+    init(_ title: LocalizedStringKey, detail: LocalizedStringKey, symbol: String, @ViewBuilder destination: () -> Destination) {
+        self.title = title
+        self.detail = detail
+        self.symbol = symbol
+        self.destination = destination()
+    }
+
+    var body: some View {
+        NavigationLink {
+            destination
+        } label: {
+            #if os(macOS)
+            HStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                    Text(detail)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+            #else
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 2)
+            #endif
+        }
+        #if os(macOS)
+        .buttonStyle(.plain)
+        #endif
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+        .accessibilityAddTraits(.isButton)
+    }
+}
