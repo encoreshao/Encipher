@@ -35,4 +35,7 @@ try MainActor.assumeIsolated {
     // iOS masks the corners itself, so its icon is a full-bleed square.
     try render(BrandMark(cornerRadiusRatio: 0), side: 1024, opaque: true, to: "\(output)/icon-ios.png")
     try render(MacIcon(), side: 1024, to: "\(output)/icon-mac-1024.png")
+    // Foreground layer for AppIcon.icon and the iOS dark icon; the background comes from the system.
+    try render(BrandMark(showsTile: false), side: 1024, to: "\(output)/glyph.png")
+    try render(BrandMark(showsTile: false).grayscale(1), side: 1024, to: "\(output)/glyph-tinted.png")
 }

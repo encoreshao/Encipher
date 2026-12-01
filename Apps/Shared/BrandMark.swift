@@ -4,6 +4,8 @@ import SwiftUI
 /// Also rendered into the app icon by `scripts/render-app-icon.sh`.
 struct BrandMark: View {
     var cornerRadiusRatio: CGFloat = 0.225
+    /// Off for the app icon's foreground layer, which sits on a background the system draws.
+    var showsTile = true
 
     static let indigo = Color(red: 0.25, green: 0.13, blue: 0.66)
     static let teal = Color(red: 0.02, green: 0.62, blue: 0.60)
@@ -13,15 +15,17 @@ struct BrandMark: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
             ZStack {
-                RoundedRectangle(cornerRadius: side * cornerRadiusRatio, style: .continuous)
-                    .fill(LinearGradient(colors: [Self.indigo, Self.teal], startPoint: .topLeading, endPoint: .bottomTrailing))
-                RoundedRectangle(cornerRadius: side * cornerRadiusRatio, style: .continuous)
-                    .fill(RadialGradient(
-                        colors: [.white.opacity(0.22), .clear],
-                        center: UnitPoint(x: 0.3, y: 0.2),
-                        startRadius: 0,
-                        endRadius: side * 0.7
-                    ))
+                if showsTile {
+                    RoundedRectangle(cornerRadius: side * cornerRadiusRatio, style: .continuous)
+                        .fill(LinearGradient(colors: [Self.indigo, Self.teal], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    RoundedRectangle(cornerRadius: side * cornerRadiusRatio, style: .continuous)
+                        .fill(RadialGradient(
+                            colors: [.white.opacity(0.22), .clear],
+                            center: UnitPoint(x: 0.3, y: 0.2),
+                            startRadius: 0,
+                            endRadius: side * 0.7
+                        ))
+                }
                 CipherWheel(side: side)
             }
             .frame(width: side, height: side)
