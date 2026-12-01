@@ -77,6 +77,7 @@ struct SettingsPage<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(title)
+        .hidingToolbarTitle()
         #else
         Form { content }
             .formStyle(.grouped)
@@ -241,3 +242,17 @@ struct SettingsPageLink<Destination: View>: View {
         .accessibilityAddTraits(.isButton)
     }
 }
+
+#if os(macOS)
+private extension View {
+    /// The page shows its own title, so the toolbar doesn't repeat it.
+    @ViewBuilder
+    func hidingToolbarTitle() -> some View {
+        if #available(macOS 15, *) {
+            toolbar(removing: .title)
+        } else {
+            self
+        }
+    }
+}
+#endif
