@@ -9,11 +9,11 @@ if [ -f Config/Signing.local.xcconfig ] && [ "$1" = "--signed" ]; then SIGNED=1;
 
 xcodegen generate -q
 if [ "$SIGNED" = 1 ]; then
-  xcodebuild -project Encipher.xcodeproj -scheme Encipher -destination 'platform=macOS' \
-    -derivedDataPath .build/xcode-signed -allowProvisioningUpdates build -quiet
+  xcodebuild -project Encipher.xcodeproj -scheme Encipher -destination 'platform=macOS,arch=arm64' \
+    -derivedDataPath .build/xcode-signed -allowProvisioningUpdates -allowProvisioningDeviceRegistration build -quiet
   APP=.build/xcode-signed/Build/Products/Debug/Encipher.app
 else
-  xcodebuild -project Encipher.xcodeproj -scheme Encipher -destination 'platform=macOS' \
+  xcodebuild -project Encipher.xcodeproj -scheme Encipher -destination 'platform=macOS,arch=arm64' \
     -derivedDataPath .build/xcode-mac CODE_SIGNING_ALLOWED=NO build -quiet
   APP=.build/xcode-mac/Build/Products/Debug/Encipher.app
 fi
