@@ -17,13 +17,13 @@ struct ChangePasswordView: View {
     var body: some View {
         Form {
             Section {
-                SecureField("Current master password", text: $current)
+                PasswordField("Current master password", text: $current)
                     .accessibilityIdentifier("changePassword.current")
             }
             Section {
-                SecureField("New master password", text: $new)
+                PasswordField("New master password", text: $new)
                     .accessibilityIdentifier("changePassword.new")
-                SecureField("Confirm new master password", text: $confirmation)
+                PasswordField("Confirm new master password", text: $confirmation)
                     .accessibilityIdentifier("changePassword.confirmation")
             } footer: {
                 Text("At least \(VaultSession.minimumPasswordLength) characters. Your other devices will ask for the new password next time they need it. Your recovery key keeps working.")
@@ -40,11 +40,9 @@ struct ChangePasswordView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Change") { Task { await submit() } }
-                    .disabled(!canSubmit)
-            }
+        .settingsAction {
+            Button("Change") { Task { await submit() } }
+                .disabled(!canSubmit)
         }
     }
 
@@ -71,7 +69,7 @@ struct ConfirmWithPasswordView: View {
     var body: some View {
         Form {
             Section {
-                SecureField("Master password", text: $password)
+                PasswordField("Master password", text: $password)
             } footer: {
                 Text(explanation)
             }
@@ -84,11 +82,9 @@ struct ConfirmWithPasswordView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button(actionLabel) { Task { await submit() } }
-                    .disabled(password.isEmpty || isWorking)
-            }
+        .settingsAction {
+            Button(actionLabel) { Task { await submit() } }
+                .disabled(password.isEmpty || isWorking)
         }
     }
 

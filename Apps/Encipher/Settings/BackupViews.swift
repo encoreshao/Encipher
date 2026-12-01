@@ -47,13 +47,13 @@ struct ExportBackupView: View {
                     .foregroundStyle(.secondary)
             } else {
                 Section {
-                    SecureField("Master password", text: $masterPassword)
+                    PasswordField("Master password", text: $masterPassword)
                 } footer: {
                     Text("Required because a backup contains every password in your vault.")
                 }
                 Section {
-                    SecureField("Backup password", text: $backupPassword)
-                    SecureField("Confirm backup password", text: $confirmation)
+                    PasswordField("Backup password", text: $backupPassword)
+                    PasswordField("Confirm backup password", text: $confirmation)
                 } footer: {
                     Text("At least \(VaultSession.minimumPasswordLength) characters. You'll need it to restore; it's separate from your master password.")
                 }
@@ -71,14 +71,12 @@ struct ExportBackupView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                if isSaved {
-                    Button("Done") { dismiss() }
-                } else {
-                    Button("Export…") { Task { await export() } }
-                        .disabled(!canExport)
-                }
+        .settingsAction {
+            if isSaved {
+                Button("Done") { dismiss() }
+            } else {
+                Button("Export…") { Task { await export() } }
+                    .disabled(!canExport)
             }
         }
         .fileExporter(
@@ -135,7 +133,7 @@ struct RestoreBackupView: View {
                 }
                 if data != nil {
                     Section {
-                        SecureField("Backup password", text: $password)
+                        PasswordField("Backup password", text: $password)
                     } footer: {
                         Text("Items already in your vault are skipped; nothing is overwritten.")
                     }
@@ -150,14 +148,12 @@ struct RestoreBackupView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                if summary == nil {
-                    Button("Restore") { Task { await restore() } }
-                        .disabled(data == nil || password.isEmpty || isWorking)
-                } else {
-                    Button("Done") { dismiss() }
-                }
+        .settingsAction {
+            if summary == nil {
+                Button("Restore") { Task { await restore() } }
+                    .disabled(data == nil || password.isEmpty || isWorking)
+            } else {
+                Button("Done") { dismiss() }
             }
         }
         .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [BackupDocument.contentType, .json]) { result in
