@@ -64,6 +64,7 @@ final class VaultUITests: XCTestCase {
         let app = launchFreshApp()
         createVault(in: app)
         XCTAssertTrue(app.buttons["vault.switcher"].waitForExistence(timeout: 10))
+        snapshot(app, "drawer-closed")
 
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6))
         start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6)))

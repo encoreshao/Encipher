@@ -14,9 +14,9 @@ struct VaultDrawer: View {
                 BrandMark()
                     .frame(width: 30, height: 30)
                 Text("Vaults")
-                    .font(.title2.bold())
+                    .font(.title3.bold())
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.top, 16)
             .padding(.bottom, 18)
 
@@ -29,13 +29,14 @@ struct VaultDrawer: View {
                         close()
                         open(.vault(nil))
                     } label: {
-                        HStack(spacing: 14) {
+                        HStack(spacing: 10) {
                             Image(systemName: "plus")
-                                .font(.system(size: 18, weight: .semibold))
+                                .font(.system(size: 16, weight: .semibold))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 46, height: 46)
-                                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .frame(width: 38, height: 38)
+                                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             Text("New Vault…")
+                                .font(.subheadline)
                             Spacer(minLength: 0)
                         }
                         .padding(.horizontal, 10)
@@ -44,7 +45,7 @@ struct VaultDrawer: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 8)
             }
 
             Divider()
@@ -59,7 +60,7 @@ struct VaultDrawer: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             .padding(.vertical, 14)
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -72,21 +73,21 @@ struct VaultDrawer: View {
             close()
             if !isCurrent { Task { await model.switchVault(to: vault.id) } }
         } label: {
-            HStack(spacing: 14) {
-                VaultBadge(vault, size: 46)
+            HStack(spacing: 10) {
+                VaultBadge(vault, size: 38)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(vault.name)
-                        .font(.body.weight(isCurrent ? .semibold : .regular))
+                        .font(.subheadline.weight(isCurrent ? .semibold : .regular))
                         .lineLimit(1)
                     (vault.isMain ? Text("\(vault.itemCount) items · Main vault") : Text("\(vault.itemCount) items · Own encryption key"))
-                        .font(.footnote)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
             .background(
                 isCurrent ? Color.accentColor.opacity(0.14) : .clear,
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -128,7 +129,7 @@ struct VaultDrawerContainer<Drawer: View, Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let width = min(320, proxy.size.width * 0.82)
+            let width = max(210, proxy.size.width * 0.52)
             let progress = dragProgress ?? (isOpen ? 1 : 0)
 
             ZStack(alignment: .leading) {
@@ -140,12 +141,16 @@ struct VaultDrawerContainer<Drawer: View, Content: View>: View {
                 }
 
                 content
-                    .clipShape(RoundedRectangle(cornerRadius: progress > 0 ? 28 : 0, style: .continuous))
+                    // The mask ignores the safe area so the list's background still runs under the status bar.
+                    .mask {
+                        RoundedRectangle(cornerRadius: 28 * min(1, progress * 4), style: .continuous)
+                            .ignoresSafeArea()
+                    }
                     .shadow(color: .black.opacity(0.18 * progress), radius: 20, x: -4)
                     .overlay {
                         if progress > 0 {
                             Color.black.opacity(0.12 * progress)
-                                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                                .ignoresSafeArea()
                                 .contentShape(Rectangle())
                                 .onTapGesture { isOpen = false }
                                 .accessibilityLabel("Close")
