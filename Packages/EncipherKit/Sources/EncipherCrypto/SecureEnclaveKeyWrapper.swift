@@ -1,7 +1,11 @@
 import CryptoKit
+import CryptoTokenKit
 import Foundation
 import LocalAuthentication
+import OSLog
 import Security
+
+private let logger = Logger(subsystem: "com.ekohe.encipher", category: "biometrics")
 
 /// P-256 key generated inside the Secure Enclave (never exportable). The vault key is
 /// ECIES-encrypted to its public half; decrypting needs Face ID / Touch ID, and stops working
@@ -120,6 +124,18 @@ public struct SecureEnclaveKeyWrapper: VaultKeyWrapper {
     private static func map(_ error: Unmanaged<CFError>?) -> BiometricError {
         guard let error = error?.takeRetainedValue() else { return .failed(-1) }
         let nsError = error as Error as NSError
+        logger.error("Secure Enclave operation failed: \(nsError.domain, privacy: .public) \(nsError.code, privacy: .public)")
+        if nsError.domain == TKError.errorDomain {
+            switch TKError.Code(rawValue: nsError.code) {
+            case .canceledByUser?:
+                return .cancelled
+            // The wrapped vault key doesn't belong to this Secure Enclave key, so it can never be unwrapped.
+            case .corruptedData?, .objectNotFound?:
+                return .keyInvalidated
+            default:
+                return .failed(nsError.code)
+            }
+        }
         if nsError.domain == LAError.errorDomain {
             switch LAError.Code(rawValue: nsError.code) {
             case .userCancel?, .systemCancel?, .appCancel?, .userFallback?:
