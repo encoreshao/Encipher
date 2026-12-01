@@ -205,6 +205,14 @@ struct VaultMenuButton: View {
     let open: (VaultDestination) -> Void
     @State private var isShowingMenu = false
 
+    /// The Mac names the anchor's edge to open from; iOS names the popover's edge that carries the arrow.
+    /// Both mean "drop down below the vault name".
+    #if os(macOS)
+    private static let arrowEdge = Edge.bottom
+    #else
+    private static let arrowEdge = Edge.top
+    #endif
+
     var body: some View {
         Button {
             isShowingMenu.toggle()
@@ -226,7 +234,7 @@ struct VaultMenuButton: View {
         .accessibilityLabel("Vault: \(model.currentVault?.name ?? "")")
         .accessibilityIdentifier("vault.switcher")
         .animation(.snappy, value: isShowingMenu)
-        .popover(isPresented: $isShowingMenu, arrowEdge: .bottom) {
+        .popover(isPresented: $isShowingMenu, arrowEdge: Self.arrowEdge) {
             VaultMenu { destination in
                 isShowingMenu = false
                 open(destination)
