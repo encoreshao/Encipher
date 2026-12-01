@@ -523,6 +523,28 @@
         }
       }
     },
+    "Add Item": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter un élément"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "項目を追加"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加项目"
+          }
+        }
+      }
+    },
     "Add to Favorites": {
       "localizations": {
         "fr": {
@@ -541,6 +563,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加到个人收藏"
+          }
+        }
+      }
+    },
+    "Add your first login or secure note.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez votre premier identifiant ou votre première note sécurisée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最初のログインまたはセキュアメモを追加しましょう。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加你的第一个登录信息或安全备注。"
           }
         }
       }
@@ -629,6 +673,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "所有登录信息"
+          }
+        }
+      }
+    },
+    "All items": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les éléments"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての項目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有项目"
           }
         }
       }
@@ -4303,6 +4369,28 @@
         }
       }
     },
+    "Move items here from their ⋯ menu.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déplacez des éléments ici depuis leur menu ⋯."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各項目の ⋯ メニューからここに移動できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从项目的 ⋯ 菜单将其移到这里。"
+          }
+        }
+      }
+    },
     "Move to Folder": {
       "localizations": {
         "fr": {
@@ -4563,6 +4651,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "新建保险库"
+          }
+        }
+      }
+    },
+    "New Vault…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouveau coffre…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新規保管庫…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建保险库…"
           }
         }
       }
