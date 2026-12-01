@@ -63,10 +63,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         }
     }
 
-    var outlineSymbol: String {
-        symbol.replacingOccurrences(of: ".fill", with: "")
-    }
-
     /// Whether the section's name or one of its settings contains `query`.
     func matches(_ query: String) -> Bool {
         let query = query.trimmingCharacters(in: .whitespaces)
@@ -158,18 +154,29 @@ struct MacSettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(sections, selection: $selection) { section in
-                Label(section.title, systemImage: section.outlineSymbol)
-                    .tag(section)
+                HStack(spacing: 12) {
+                    Image(systemName: section.symbol)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(section.tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    Text(section.title)
+                        .font(.system(size: 14))
+                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 4)
+                .tag(section)
             }
             .searchable(text: $query, placement: .sidebar, prompt: Text("Search"))
-            .frame(minWidth: 220)
-            .navigationSplitViewColumnWidth(min: 230, ideal: 230, max: 280)
+            .safeAreaInset(edge: .bottom) { SidebarFooter() }
+            .frame(minWidth: 240)
+            .navigationSplitViewColumnWidth(min: 250, ideal: 250, max: 300)
             .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack { (selection ?? .general).page }
                 .id(selection)
         }
-        .frame(width: 800, height: 580)
+        .frame(width: 900, height: 660)
         .preferredColorScheme(appearance.colorScheme)
         .onChange(of: query) {
             if let first = sections.first, !sections.contains(where: { $0 == selection }) {
@@ -182,6 +189,31 @@ struct MacSettingsView: View {
         }
     }
 }
+
+#if os(macOS)
+private struct SidebarFooter: View {
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            BrandMark()
+                .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: "Encipher")
+                    .font(.callout.weight(.semibold))
+                Text(verbatim: version)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+    }
+}
+#endif
 
 private struct SettingsSectionLabel: View {
     let section: SettingsSection
@@ -209,7 +241,7 @@ private struct GeneralSettings: View {
     @State private var isWorking = false
 
     var body: some View {
-        SettingsPage("General") {
+        SettingsPage("General", subtitle: "Appearance, unlocking and Quick Access") {
             SettingsGroup("Appearance") {
                 SettingsItem("Theme") {
                     Picker("Theme", selection: $appearance) {
@@ -311,7 +343,7 @@ private struct SecuritySettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        SettingsPage("Security") {
+        SettingsPage("Security", subtitle: "Your master password and recovery key") {
             SettingsGroup("Master Password") {
                 SettingsPageLink("Change Master Password", detail: "Your other devices will ask for the new one", symbol: "key") {
                     ChangePasswordView()
@@ -345,7 +377,7 @@ private struct DataSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        SettingsPage("Import & Backup") {
+        SettingsPage("Import & Backup", subtitle: "Bring passwords in and keep encrypted backups") {
             SettingsGroup("Import") {
                 SettingsPageLink("Import Passwords", detail: "From Chrome, Safari, Firefox, Bitwarden or 1Password", symbol: "square.and.arrow.down") {
                     ImportView()
@@ -371,7 +403,7 @@ private struct SyncSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        SettingsPage("iCloud Sync") {
+        SettingsPage("iCloud Sync", subtitle: "Keep your vault up to date on every device") {
             SettingsGroup("iCloud Sync") {
                 SettingsItem("Status", description: Text(model.syncDescription)) {
                     EmptyView()

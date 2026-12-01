@@ -721,6 +721,28 @@
         }
       }
     },
+    "Appearance, unlocking and Quick Access": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apparence, déverrouillage et accès rapide"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外観、ロック解除、クイックアクセス"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外观、解锁与快速访问"
+          }
+        }
+      }
+    },
     "At least %lld characters": {
       "localizations": {
         "fr": {
@@ -951,6 +973,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "生物识别"
+          }
+        }
+      }
+    },
+    "Bring passwords in and keep encrypted backups": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importez vos mots de passe et gardez des sauvegardes chiffrées"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードの読み込みと暗号化バックアップ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入密码并保留加密备份"
           }
         }
       }
@@ -3815,6 +3859,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "请妥善保管备份密码。Encipher 无法找回此密码。"
+          }
+        }
+      }
+    },
+    "Keep your vault up to date on every device": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gardez votre coffre à jour sur tous vos appareils"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのデバイスで保管庫を最新に保つ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让你的保险库在每台设备上保持最新"
           }
         }
       }
@@ -7983,6 +8049,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "可使用主密码、恢复密钥或触控 ID / 面容 ID 打开主保险库。"
+          }
+        }
+      }
+    },
+    "Your master password and recovery key": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre mot de passe principal et votre clé de récupération"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "マスターパスワードと復旧キー"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的主密码和恢复密钥"
           }
         }
       }
