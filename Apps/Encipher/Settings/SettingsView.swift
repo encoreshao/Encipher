@@ -190,7 +190,6 @@ struct MacSettingsView: View {
     }
 }
 
-#if os(macOS)
 private struct SidebarFooter: View {
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
@@ -213,7 +212,6 @@ private struct SidebarFooter: View {
         .padding(.vertical, 14)
     }
 }
-#endif
 
 private struct SettingsSectionLabel: View {
     let section: SettingsSection
