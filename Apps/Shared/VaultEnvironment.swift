@@ -71,14 +71,13 @@ enum VaultEnvironment {
     }
 
     static func makeSession(database: VaultDatabase, autoLockInterval: TimeInterval? = 300) -> VaultSession {
-        let group = keychainAccessGroup
-        return VaultSession(
-            database: database,
-            autoLockInterval: autoLockInterval,
-            biometrics: BiometricConfiguration(
+        // The Secure Enclave key and enrollment live in the data protection keychain, which needs a signed build.
+        let biometrics = keychainAccessGroup.map { group in
+            BiometricConfiguration(
                 wrapper: SecureEnclaveKeyWrapper(accessGroup: group),
                 store: KeychainEnrollmentStore(accessGroup: group)
             )
-        )
+        }
+        return VaultSession(database: database, autoLockInterval: autoLockInterval, biometrics: biometrics)
     }
 }

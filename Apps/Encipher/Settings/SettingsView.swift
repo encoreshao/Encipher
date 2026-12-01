@@ -170,7 +170,9 @@ private struct GeneralSettings: View {
 
             Section {
                 if model.availableBiometry == .none {
-                    LabeledContent("Face ID or Touch ID") { Text("Not set up on this device") }
+                    if VaultEnvironment.keychainAccessGroup != nil {
+                        LabeledContent("Face ID or Touch ID") { Text("Not set up on this device") }
+                    }
                 } else {
                     Toggle(
                         "Unlock with \(model.availableBiometry.displayName)",

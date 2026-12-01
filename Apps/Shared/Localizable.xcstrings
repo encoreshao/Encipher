@@ -911,24 +911,24 @@
         }
       }
     },
-    "Biometric unlock failed (%lld).": {
+    "Biometric unlock failed (%@).": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Échec du déverrouillage biométrique (%lld)."
+            "value": "Échec du déverrouillage biométrique (%@)."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "生体認証によるロック解除に失敗しました（%lld）。"
+            "value": "生体認証によるロック解除に失敗しました（%@）。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "生物识别解锁失败（%lld）。"
+            "value": "生物识别解锁失败（%@）。"
           }
         }
       }

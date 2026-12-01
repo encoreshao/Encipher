@@ -53,7 +53,7 @@ enum UserMessage {
             case .cancelled:
                 return String(localized: "Cancelled.")
             case .failed(let code):
-                return String(localized: "Biometric unlock failed (\(code)).")
+                return String(localized: "Biometric unlock failed (\(String(code))).")
             }
         }
         return error.localizedDescription
