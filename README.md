@@ -93,6 +93,12 @@ Encipher is written in Swift and SwiftUI. It targets macOS 14 and iOS 17, and us
 
 Re-run `xcodegen generate` after adding or moving files.
 
+4. Turn on the secret-scanning commit hook (needs `brew install gitleaks`):
+   ```
+   git config core.hooksPath scripts/git-hooks
+   ```
+   It blocks any commit that contains a key or token, then runs your global git hooks as usual.
+
 ### Upgrades never lose data
 
 - The vault lives outside the app bundle, so installing a new build only replaces the app.

@@ -21,3 +21,11 @@ Config/Signing.local.xcconfig
 *.p12
 *.mobileprovision
 *.env
+*.pem
+*.key
+*.cer
+*.p8
+*.keychain
+*.keychain-db
+.env.*
+.claude/settings.local.json

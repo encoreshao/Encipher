@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+hook="$1"; shift
+global_dir="$(git config --global --get core.hooksPath || true)"
+global_dir="${global_dir/#\~/$HOME}"
+if [ -n "$global_dir" ] && [ -x "$global_dir/$hook" ]; then
+  exec "$global_dir/$hook" "$@"
+fi

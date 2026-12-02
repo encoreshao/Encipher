@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Blocks commits containing secrets, then defers to any global hooks so they still run.
+set -e
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner
+else
+  echo "pre-commit: gitleaks not installed (brew install gitleaks); secret scan skipped" >&2
+fi
+
+exec "$(dirname "$0")/run-global" pre-commit "$@"
