@@ -156,18 +156,23 @@ struct UnlockView: View {
     private var subtitle: Text? {
         if let notice { return Text(notice) }
         if useRecoveryKey { return Text("Enter your recovery key") }
-        if biometric != nil, !usePassword { return nil }
+        if let biometric, !usePassword { return Text("Unlock with \(biometric.kind.displayName)") }
         return Text("Enter your master password")
     }
 
     /// The default when biometrics are set up; the password is one click away.
     private func biometricPanel(_ biometric: BiometricOption) -> some View {
-        VStack(spacing: 14) {
-            Group {
+        VStack(spacing: 18) {
+            ZStack {
+                CipherRing(isSpinning: isWorking)
+                    .frame(width: 112, height: 112)
+                Circle()
+                    .fill(Color.primary.opacity(0.05))
+                    .frame(width: 88, height: 88)
                 #if os(macOS)
                 if let embeddedContext {
                     EmbeddedTouchID(context: embeddedContext)
-                        .frame(width: 72, height: 72)
+                        .frame(width: 60, height: 60)
                         .id(ObjectIdentifier(embeddedContext))
                 } else {
                     biometricButton(biometric)
@@ -176,23 +181,25 @@ struct UnlockView: View {
                 biometricButton(biometric)
                 #endif
             }
-            .frame(height: 72)
-            .padding(.top, 6)
+            .frame(height: 112)
 
-            Text("Unlock with \(biometric.kind.displayName)")
-                .font(.callout.weight(.medium))
             statusLine
 
-            Button("Use Master Password Instead") {
+            Button {
                 cancelBiometrics()
                 withAnimation(.snappy) { usePassword = true }
                 error = nil
                 isFocused = true
+            } label: {
+                Label("Use Master Password Instead", systemImage: "key.fill")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color.primary.opacity(0.08)) }
             }
             .buttonStyle(.plain)
-            .font(.callout)
-            .foregroundStyle(Color.accentColor)
-            .padding(.top, 4)
+            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: 320)
     }
@@ -202,10 +209,10 @@ struct UnlockView: View {
             Task { await promptBiometrics() }
         } label: {
             Image(systemName: biometric.kind.systemImage)
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 64, height: 64)
-                .background(Color.primary.opacity(0.06), in: Circle())
+                .font(.system(size: 40, weight: .light))
+                .foregroundStyle(LinearGradient(colors: [BrandMark.indigo, BrandMark.teal], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 88, height: 88)
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .disabled(isWorking)
@@ -334,6 +341,33 @@ struct UnlockView: View {
         #if os(macOS)
         embeddedContext?.cancel()
         #endif
+    }
+}
+
+/// The app icon's cipher wheel as a ring around the biometric prompt; it turns while waiting for a finger.
+private struct CipherRing: View {
+    let isSpinning: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: !isSpinning || reduceMotion)) { timeline in
+            let angle = isSpinning && !reduceMotion
+                ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 24) * 15
+                : 0
+            GeometryReader { proxy in
+                let side = min(proxy.size.width, proxy.size.height)
+                let step = .pi * (side - 4) / 24
+                Circle()
+                    .inset(by: 2)
+                    .stroke(
+                        AngularGradient(colors: [BrandMark.indigo, BrandMark.teal, BrandMark.indigo], center: .center),
+                        style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [step * 0.55, step * 0.45])
+                    )
+                    .opacity(isSpinning ? 0.9 : 0.45)
+                    .rotationEffect(.degrees(angle))
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: isSpinning)
     }
 }
 
