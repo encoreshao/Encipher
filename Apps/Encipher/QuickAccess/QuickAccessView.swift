@@ -25,6 +25,7 @@ struct QuickAccessView: View {
                 UnlockView(
                     notice: model.biometricStatus.passwordNotice,
                     biometric: model.biometricOption,
+                    compact: true,
                     unlockWithPassword: { await model.unlock(password: $0) },
                     unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) }
                 )

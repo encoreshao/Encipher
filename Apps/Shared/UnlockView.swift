@@ -22,6 +22,8 @@ struct UnlockView: View {
     var biometric: BiometricOption?
     /// Shown under the field when biometrics could be used but aren't set up.
     var biometricHint: String?
+    /// Smaller marks and spacing for the menu bar panel.
+    var compact = false
     let unlockWithPassword: UnlockAction
     let unlockWithRecoveryKey: UnlockAction
 
@@ -45,15 +47,15 @@ struct UnlockView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 24)
-            VStack(spacing: biometric != nil && !usePassword ? 40 : 22) {
-                VStack(spacing: 16) {
+            Spacer(minLength: compact ? 20 : 24)
+            VStack(spacing: biometric != nil && !usePassword ? (compact ? 22 : 40) : 22) {
+                VStack(spacing: compact ? 10 : 16) {
                     BrandMark()
-                        .frame(width: 96, height: 96)
-                        .shadow(color: BrandMark.indigo.opacity(0.3), radius: 16, y: 8)
+                        .frame(width: compact ? 56 : 96, height: compact ? 56 : 96)
+                        .shadow(color: BrandMark.indigo.opacity(0.3), radius: compact ? 10 : 16, y: compact ? 5 : 8)
                     VStack(spacing: 4) {
                         Text(title)
-                            .font(.title2.weight(.semibold))
+                            .font(compact ? .title3.weight(.semibold) : .title2.weight(.semibold))
                         if let subtitle {
                             subtitle
                                 .font(.callout)
@@ -97,7 +99,7 @@ struct UnlockView: View {
                 }
             }
             .padding(.horizontal, 24)
-            Spacer(minLength: 24)
+            Spacer(minLength: compact ? 12 : 24)
             Button(useRecoveryKey ? LocalizedStringKey("Use Master Password Instead") : LocalizedStringKey("Forgot your password? Use Recovery Key")) {
                 cancelBiometrics()
                 withAnimation(.snappy) {
@@ -111,7 +113,7 @@ struct UnlockView: View {
             .buttonStyle(.plain)
             .font(.footnote)
             .foregroundStyle(.secondary)
-            .padding(.bottom, 24)
+            .padding(.bottom, compact ? 16 : 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground.ignoresSafeArea())
@@ -162,17 +164,19 @@ struct UnlockView: View {
 
     /// The default when biometrics are set up; the password is one click away.
     private func biometricPanel(_ biometric: BiometricOption) -> some View {
-        VStack(spacing: 16) {
+        let ring: CGFloat = compact ? 52 : 76
+        let well: CGFloat = compact ? 40 : 60
+        return VStack(spacing: compact ? 12 : 16) {
             ZStack {
                 CipherRing(isSpinning: isWorking)
-                    .frame(width: 76, height: 76)
+                    .frame(width: ring, height: ring)
                 Circle()
                     .fill(Color.primary.opacity(0.05))
-                    .frame(width: 60, height: 60)
+                    .frame(width: well, height: well)
                 #if os(macOS)
                 if let embeddedContext {
-                    EmbeddedTouchID(context: embeddedContext)
-                        .frame(width: 40, height: 40)
+                    EmbeddedTouchID(context: embeddedContext, controlSize: compact ? .mini : .small)
+                        .frame(width: well * 0.66, height: well * 0.66)
                         .id(ObjectIdentifier(embeddedContext))
                 } else {
                     biometricButton(biometric)
@@ -181,11 +185,11 @@ struct UnlockView: View {
                 biometricButton(biometric)
                 #endif
             }
-            .frame(height: 76)
+            .frame(height: ring)
 
             VStack(spacing: 6) {
                 Text("Unlock with \(biometric.kind.displayName)")
-                    .font(.headline)
+                    .font(compact ? .subheadline.weight(.semibold) : .headline)
                 statusLine
             }
 
@@ -205,9 +209,9 @@ struct UnlockView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 24)
-        .padding(.horizontal, 28)
-        .frame(width: 300)
+        .padding(.vertical, compact ? 16 : 24)
+        .padding(.horizontal, compact ? 20 : 28)
+        .frame(width: compact ? 280 : 300)
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.primary.opacity(0.08)) }
     }
@@ -217,9 +221,9 @@ struct UnlockView: View {
             Task { await promptBiometrics() }
         } label: {
             Image(systemName: biometric.kind.systemImage)
-                .font(.system(size: 28, weight: .light))
+                .font(.system(size: compact ? 19 : 28, weight: .light))
                 .foregroundStyle(LinearGradient(colors: [BrandMark.indigo, BrandMark.teal], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 60, height: 60)
+                .frame(width: compact ? 40 : 60, height: compact ? 40 : 60)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -382,9 +386,10 @@ private struct CipherRing: View {
 #if os(macOS)
 private struct EmbeddedTouchID: NSViewRepresentable {
     let context: BiometricContext
+    let controlSize: NSControl.ControlSize
 
     func makeNSView(context: Context) -> LAAuthenticationView {
-        LAAuthenticationView(context: self.context.laContext, controlSize: .small)
+        LAAuthenticationView(context: self.context.laContext, controlSize: controlSize)
     }
 
     func updateNSView(_ nsView: LAAuthenticationView, context: Context) {}
