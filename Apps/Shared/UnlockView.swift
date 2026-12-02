@@ -9,8 +9,7 @@ typealias UnlockAction = @MainActor (String) async -> String?
 
 struct BiometricOption {
     let kind: BiometryKind
-    /// Prompt as soon as the lock screen is shown (iOS and AutoFill). On macOS a surprise
-    /// Touch ID sheet after auto-lock is more annoying than helpful, so it waits for a click.
+    /// Prompt as soon as the lock screen is shown, and again each time the app comes back.
     let autoPrompt: Bool
     let unlock: @MainActor () async -> String?
 }
@@ -117,8 +116,17 @@ struct UnlockView: View {
         }
         #endif
         .task {
-            if scenePhase == .active { await autoPrompt() }
+            if isAppActive { await autoPrompt() }
         }
+        #if os(macOS)
+        // scenePhase on macOS doesn't follow app switching, so a prompt dismissed earlier would never return.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await autoPrompt() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            if !isWorking { hasAutoPrompted = false }
+        }
+        #else
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active: Task { await autoPrompt() }
@@ -126,6 +134,7 @@ struct UnlockView: View {
             default: break
             }
         }
+        #endif
     }
 
     /// One rounded field with the unlock arrow inside it, like the macOS login window.
@@ -207,6 +216,14 @@ struct UnlockView: View {
             withAnimation(.linear(duration: 0.4)) { attempts += 1 }
             isFocused = true
         }
+    }
+
+    private var isAppActive: Bool {
+        #if os(macOS)
+        NSApp.isActive
+        #else
+        scenePhase == .active
+        #endif
     }
 
     private func autoPrompt() async {

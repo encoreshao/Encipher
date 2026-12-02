@@ -167,12 +167,7 @@ final class AppModel {
 
     var biometricOption: BiometricOption? {
         guard let kind = biometricStatus.availableKind else { return nil }
-        #if os(iOS)
-        let autoPrompt = true
-        #else
-        let autoPrompt = false
-        #endif
-        return BiometricOption(kind: kind, autoPrompt: autoPrompt) { [weak self] in
+        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] in
             await self?.unlockWithBiometrics()
         }
     }
