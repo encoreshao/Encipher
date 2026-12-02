@@ -46,11 +46,11 @@ struct UnlockView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 24)
-            VStack(spacing: 22) {
-                VStack(spacing: 12) {
+            VStack(spacing: biometric != nil && !usePassword ? 40 : 22) {
+                VStack(spacing: 16) {
                     BrandMark()
-                        .frame(width: 64, height: 64)
-                        .shadow(color: BrandMark.indigo.opacity(0.25), radius: 10, y: 5)
+                        .frame(width: 96, height: 96)
+                        .shadow(color: BrandMark.indigo.opacity(0.3), radius: 16, y: 8)
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.title2.weight(.semibold))
@@ -156,23 +156,23 @@ struct UnlockView: View {
     private var subtitle: Text? {
         if let notice { return Text(notice) }
         if useRecoveryKey { return Text("Enter your recovery key") }
-        if let biometric, !usePassword { return Text("Unlock with \(biometric.kind.displayName)") }
+        if biometric != nil, !usePassword { return nil }
         return Text("Enter your master password")
     }
 
     /// The default when biometrics are set up; the password is one click away.
     private func biometricPanel(_ biometric: BiometricOption) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             ZStack {
                 CipherRing(isSpinning: isWorking)
-                    .frame(width: 112, height: 112)
+                    .frame(width: 76, height: 76)
                 Circle()
                     .fill(Color.primary.opacity(0.05))
-                    .frame(width: 88, height: 88)
+                    .frame(width: 60, height: 60)
                 #if os(macOS)
                 if let embeddedContext {
                     EmbeddedTouchID(context: embeddedContext)
-                        .frame(width: 60, height: 60)
+                        .frame(width: 40, height: 40)
                         .id(ObjectIdentifier(embeddedContext))
                 } else {
                     biometricButton(biometric)
@@ -181,9 +181,13 @@ struct UnlockView: View {
                 biometricButton(biometric)
                 #endif
             }
-            .frame(height: 112)
+            .frame(height: 76)
 
-            statusLine
+            VStack(spacing: 6) {
+                Text("Unlock with \(biometric.kind.displayName)")
+                    .font(.headline)
+                statusLine
+            }
 
             Button {
                 cancelBiometrics()
@@ -201,7 +205,11 @@ struct UnlockView: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: 320)
+        .padding(.vertical, 24)
+        .padding(.horizontal, 28)
+        .frame(width: 300)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.primary.opacity(0.08)) }
     }
 
     private func biometricButton(_ biometric: BiometricOption) -> some View {
@@ -209,9 +217,9 @@ struct UnlockView: View {
             Task { await promptBiometrics() }
         } label: {
             Image(systemName: biometric.kind.systemImage)
-                .font(.system(size: 40, weight: .light))
+                .font(.system(size: 28, weight: .light))
                 .foregroundStyle(LinearGradient(colors: [BrandMark.indigo, BrandMark.teal], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 88, height: 88)
+                .frame(width: 60, height: 60)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -356,12 +364,12 @@ private struct CipherRing: View {
                 : 0
             GeometryReader { proxy in
                 let side = min(proxy.size.width, proxy.size.height)
-                let step = .pi * (side - 4) / 24
+                let step = .pi * (side - 3) / 20
                 Circle()
-                    .inset(by: 2)
+                    .inset(by: 1.5)
                     .stroke(
                         AngularGradient(colors: [BrandMark.indigo, BrandMark.teal, BrandMark.indigo], center: .center),
-                        style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [step * 0.55, step * 0.45])
+                        style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [step * 0.55, step * 0.45])
                     )
                     .opacity(isSpinning ? 0.9 : 0.45)
                     .rotationEffect(.degrees(angle))
@@ -376,7 +384,7 @@ private struct EmbeddedTouchID: NSViewRepresentable {
     let context: BiometricContext
 
     func makeNSView(context: Context) -> LAAuthenticationView {
-        LAAuthenticationView(context: self.context.laContext, controlSize: .regular)
+        LAAuthenticationView(context: self.context.laContext, controlSize: .small)
     }
 
     func updateNSView(_ nsView: LAAuthenticationView, context: Context) {}
