@@ -39,13 +39,13 @@ final class VaultUITests: XCTestCase {
         openSwitcher(in: app)
         XCTAssertTrue(app.buttons["Personal"].firstMatch.waitForExistence(timeout: 5))
         snapshot(app, "2b-vault-menu-two-vaults")
-        press(app.buttons["Personal"].firstMatch)
+        press(vaultInMenu("Personal", in: app))
         XCTAssertTrue(app.staticTexts["No Items"].waitForExistence(timeout: 10), "Personal shouldn't show Work's items")
         XCTAssertFalse(app.staticTexts["Team Wiki"].exists)
         snapshot(app, "3-personal-vault")
 
         openSwitcher(in: app)
-        press(app.buttons["Work"].firstMatch)
+        press(vaultInMenu("Work", in: app))
         XCTAssertTrue(app.staticTexts["Team Wiki"].firstMatch.waitForExistence(timeout: 10))
 
         lockVault(in: app)
@@ -74,6 +74,13 @@ final class VaultUITests: XCTestCase {
 
         press(app.buttons["New Vault…"].firstMatch)
         XCTAssertTrue(app.textFields["vault.name"].waitForExistence(timeout: 5), "New Vault in the drawer didn't open the editor")
+    }
+
+    /// On iPad the vault rail shows the same names, so prefer the one in the open menu.
+    @MainActor
+    private func vaultInMenu(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        let inMenu = app.popovers.buttons[name]
+        return inMenu.exists ? inMenu : app.buttons[name].firstMatch
     }
 
     @MainActor

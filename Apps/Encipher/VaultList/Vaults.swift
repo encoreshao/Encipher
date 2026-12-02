@@ -59,13 +59,14 @@ struct VaultBadge: View {
     }
 }
 
-#if os(macOS)
-/// The Slack-style column of vaults at the window's left edge. ⌘1–⌘9 switch between them.
+/// The Slack-style column of vaults at the window's left edge (Mac and iPad). ⌘1–⌘9 switch between them.
 struct VaultRail: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     let onAddVault: () -> Void
+    /// iPad only; the Mac opens its Settings window.
+    var onOpenSettings: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 14) {
@@ -99,11 +100,7 @@ struct VaultRail: View {
             .foregroundStyle(.secondary)
             .help(colorScheme == .dark ? LocalizedStringKey("Switch to Light Mode") : LocalizedStringKey("Switch to Dark Mode"))
             .accessibilityLabel(colorScheme == .dark ? LocalizedStringKey("Light Mode") : LocalizedStringKey("Dark Mode"))
-            SettingsLink {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 17))
-                    .frame(width: 40, height: 32)
-            }
+            settingsButton
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .help("Settings (⌘,)")
@@ -119,11 +116,30 @@ struct VaultRail: View {
             .accessibilityLabel("Lock")
         }
         // Clears the close, minimise and zoom buttons, which sit over the rail's top.
-        .padding(.top, 56)
+        .padding(.top, Self.topInset)
         .padding(.bottom, 16)
         .frame(width: 84)
         .frame(maxHeight: .infinity)
-        .background(Color.primary.opacity(0.06))
+        .background(Color.primary.opacity(0.06).ignoresSafeArea())
+    }
+
+    #if os(macOS)
+    private static let topInset: CGFloat = 56
+    #else
+    private static let topInset: CGFloat = 16
+    #endif
+
+    @ViewBuilder
+    private var settingsButton: some View {
+        let icon = Image(systemName: "gearshape")
+            .font(.system(size: 17))
+            .frame(width: 40, height: 32)
+        #if os(macOS)
+        SettingsLink { icon }
+        #else
+        Button(action: onOpenSettings) { icon }
+            .accessibilityLabel("Settings")
+        #endif
     }
 }
 
@@ -196,7 +212,6 @@ private struct NumberShortcut: ViewModifier {
         }
     }
 }
-#endif
 
 /// The current vault's name; opens a Slack-style menu for that vault.
 struct VaultMenuButton: View {

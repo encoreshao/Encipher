@@ -31,14 +31,22 @@ enum VaultFilter: Hashable {
 /// Search first, recently used logins stacked like Wallet passes, and one-tap copy everywhere.
 struct VaultListView: View {
     @Environment(AppModel.self) private var model
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var filter = VaultFilter.all
 
     var body: some View {
         Group {
             #if os(macOS)
-            MacVaultView(filter: $filter)
+            WideVaultView(filter: $filter)
             #else
-            PhoneVaultView(filter: $filter)
+            // iPad full screen and wide split views get the Mac layout; slide over and iPhone get the stack.
+            if sizeClass == .regular {
+                WideVaultView(filter: $filter)
+            } else {
+                PhoneVaultView(filter: $filter)
+            }
             #endif
         }
         .overlay(alignment: .bottom) {
@@ -205,10 +213,9 @@ private struct PhoneVaultView: View {
 }
 #endif
 
-#if os(macOS)
 /// Vault rail, then the list column, then the selected item: a fixed layout rather than a split
 /// view, so no sidebar button appears and nothing shifts under the window buttons.
-private struct MacVaultView: View {
+private struct WideVaultView: View {
     @Environment(AppModel.self) private var model
     @Binding var filter: VaultFilter
     @State private var selection: VaultDestination?
@@ -221,7 +228,7 @@ private struct MacVaultView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VaultRail { selection = .vault(nil) }
+            VaultRail(onAddVault: { selection = .vault(nil) }, onOpenSettings: { selection = .settings })
             Divider().ignoresSafeArea()
             listColumn
                 .frame(width: 340)
@@ -239,9 +246,12 @@ private struct MacVaultView: View {
                     }
                 }
             }
+            .id(selection)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        #if os(macOS)
         .ignoresSafeArea(edges: .top)
+        #endif
         .onChange(of: selection) { model.recordActivity() }
         .onChange(of: model.allItems.map(\.id)) { _, ids in
             if case .item(let id)? = selection, !ids.contains(id) { selection = nil }
@@ -266,7 +276,7 @@ private struct MacVaultView: View {
                 VaultNotices()
             }
             .padding(.horizontal, 16)
-            .padding(.top, 44)
+            .padding(.top, Self.listTopInset)
             list
             HStack {
                 Label(model.syncDescription, systemImage: "icloud")
@@ -279,8 +289,14 @@ private struct MacVaultView: View {
             .padding(.vertical, 10)
             .overlay(alignment: .top) { Divider() }
         }
-        .background(Color.primary.opacity(0.025))
+        .background(Color.primary.opacity(0.025).ignoresSafeArea())
     }
+
+    #if os(macOS)
+    private static let listTopInset: CGFloat = 44
+    #else
+    private static let listTopInset: CGFloat = 16
+    #endif
 
     private var list: some View {
         let items = items
@@ -305,7 +321,6 @@ private struct MacVaultView: View {
         }
     }
 }
-#endif
 
 private struct CircleButton: View {
     let title: LocalizedStringKey

@@ -65,6 +65,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSFaceIDUsageDescription: Unlock your vault with Face ID.
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_NAME: Encipher
