@@ -52,7 +52,8 @@ extension VaultSession {
         try biometrics.wrapper.deleteKey()
     }
 
-    public func unlockWithBiometrics(reason: String, now: Date = Date()) throws {
+    /// Pass a `context` to authenticate it here (the caller shows it) instead of via the system prompt.
+    public func unlockWithBiometrics(reason: String, context: BiometricContext? = nil, now: Date = Date()) async throws {
         guard let biometrics else { throw VaultSessionError.biometricsUnavailable }
         switch try biometricStatus(now: now) {
         case .available:
@@ -63,11 +64,12 @@ extension VaultSession {
             throw VaultSessionError.biometricsUnavailable
         }
         guard let enrollment = try biometrics.store.load() else { throw VaultSessionError.biometricsUnavailable }
+        try await context?.authenticate(reason: reason)
         var header = try currentHeader()
 
         let key: SymmetricKey
         do {
-            key = try biometrics.wrapper.unwrap(enrollment.wrappedVaultKey, reason: reason)
+            key = try biometrics.wrapper.unwrap(enrollment.wrappedVaultKey, reason: reason, context: context)
         } catch BiometricError.keyInvalidated {
             try? disableBiometrics()
             throw BiometricError.keyInvalidated

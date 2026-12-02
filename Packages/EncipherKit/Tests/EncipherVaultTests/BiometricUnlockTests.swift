@@ -22,7 +22,7 @@ final class FakeWrapper: VaultKeyWrapper, @unchecked Sendable {
         return try AES.GCM.seal(key.withUnsafeBytes { Data($0) }, using: deviceKey).combined!
     }
 
-    func unwrap(_ wrapped: Data, reason: String) throws -> SymmetricKey {
+    func unwrap(_ wrapped: Data, reason: String, context: BiometricContext?) throws -> SymmetricKey {
         lastReason = reason
         if let unwrapError { throw unwrapError }
         guard let deviceKey else { throw BiometricError.keyInvalidated }

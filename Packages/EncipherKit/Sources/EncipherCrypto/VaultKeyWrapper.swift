@@ -23,7 +23,7 @@ public protocol VaultKeyWrapper: Sendable {
     func createKey() throws
     /// Must not require authentication, so the vault key can be re-wrapped after rotation.
     func wrap(_ key: SymmetricKey) throws -> Data
-    /// Shows the biometric prompt.
-    func unwrap(_ wrapped: Data, reason: String) throws -> SymmetricKey
+    /// Shows the biometric prompt, unless `context` has already been authenticated.
+    func unwrap(_ wrapped: Data, reason: String, context: BiometricContext?) throws -> SymmetricKey
     func deleteKey() throws
 }

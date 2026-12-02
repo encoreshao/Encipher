@@ -2,6 +2,7 @@ import EncipherCrypto
 import SwiftUI
 #if os(macOS)
 import AppKit
+import LocalAuthenticationEmbeddedUI
 #endif
 
 /// Returns nil on success or a message to show.
@@ -11,7 +12,8 @@ struct BiometricOption {
     let kind: BiometryKind
     /// Prompt as soon as the lock screen is shown, and again each time the app comes back.
     let autoPrompt: Bool
-    let unlock: @MainActor () async -> String?
+    /// The context, when given, is shown on the lock screen and authenticated there.
+    let unlock: @MainActor (BiometricContext?) async -> String?
 }
 
 struct UnlockView: View {
@@ -29,6 +31,10 @@ struct UnlockView: View {
     @State private var error: String?
     @State private var isWorking = false
     @State private var hasAutoPrompted = false
+    @State private var usePassword = false
+    #if os(macOS)
+    @State private var embeddedContext: BiometricContext?
+    #endif
     @FocusState private var isFocused: Bool
 
     @State private var attempts = 0
@@ -48,20 +54,26 @@ struct UnlockView: View {
                     VStack(spacing: 4) {
                         Text(title)
                             .font(.title2.weight(.semibold))
-                        (notice.map { Text($0) } ?? (useRecoveryKey ? Text("Enter your recovery key") : Text("Enter your master password")))
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let subtitle {
+                            subtitle
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
 
-                VStack(spacing: 10) {
-                    secretField
-                        .modifier(Shake(attempts: attempts))
-                    statusLine
+                if let biometric, !usePassword {
+                    biometricPanel(biometric)
+                } else {
+                    VStack(spacing: 10) {
+                        secretField
+                            .modifier(Shake(attempts: attempts))
+                        statusLine
+                    }
+                    .frame(maxWidth: 320)
                 }
-                .frame(maxWidth: 320)
 
                 if biometric == nil, let biometricHint {
                     Label(biometricHint, systemImage: "touchid")
@@ -70,7 +82,7 @@ struct UnlockView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 320)
                 }
-                if let biometric {
+                if let biometric, usePassword {
                     Button {
                         Task { await promptBiometrics() }
                     } label: {
@@ -87,7 +99,11 @@ struct UnlockView: View {
             .padding(.horizontal, 24)
             Spacer(minLength: 24)
             Button(useRecoveryKey ? LocalizedStringKey("Use Master Password Instead") : LocalizedStringKey("Forgot your password? Use Recovery Key")) {
-                withAnimation(.snappy) { useRecoveryKey.toggle() }
+                cancelBiometrics()
+                withAnimation(.snappy) {
+                    usePassword = true
+                    useRecoveryKey.toggle()
+                }
                 secret = ""
                 error = nil
                 isFocused = true
@@ -135,6 +151,65 @@ struct UnlockView: View {
             }
         }
         #endif
+    }
+
+    private var subtitle: Text? {
+        if let notice { return Text(notice) }
+        if useRecoveryKey { return Text("Enter your recovery key") }
+        if biometric != nil, !usePassword { return nil }
+        return Text("Enter your master password")
+    }
+
+    /// The default when biometrics are set up; the password is one click away.
+    private func biometricPanel(_ biometric: BiometricOption) -> some View {
+        VStack(spacing: 14) {
+            Group {
+                #if os(macOS)
+                if let embeddedContext {
+                    EmbeddedTouchID(context: embeddedContext)
+                        .frame(width: 72, height: 72)
+                        .id(ObjectIdentifier(embeddedContext))
+                } else {
+                    biometricButton(biometric)
+                }
+                #else
+                biometricButton(biometric)
+                #endif
+            }
+            .frame(height: 72)
+            .padding(.top, 6)
+
+            Text("Unlock with \(biometric.kind.displayName)")
+                .font(.callout.weight(.medium))
+            statusLine
+
+            Button("Use Master Password Instead") {
+                cancelBiometrics()
+                withAnimation(.snappy) { usePassword = true }
+                error = nil
+                isFocused = true
+            }
+            .buttonStyle(.plain)
+            .font(.callout)
+            .foregroundStyle(Color.accentColor)
+            .padding(.top, 4)
+        }
+        .frame(maxWidth: 320)
+    }
+
+    private func biometricButton(_ biometric: BiometricOption) -> some View {
+        Button {
+            Task { await promptBiometrics() }
+        } label: {
+            Image(systemName: biometric.kind.systemImage)
+                .font(.system(size: 34, weight: .regular))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 64, height: 64)
+                .background(Color.primary.opacity(0.06), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isWorking)
+        .accessibilityLabel(Text("Use \(biometric.kind.displayName)"))
     }
 
     /// One rounded field with the unlock arrow inside it, like the macOS login window.
@@ -235,10 +310,44 @@ struct UnlockView: View {
     private func promptBiometrics() async {
         guard let biometric, !isWorking else { return }
         isWorking = true
-        error = await biometric.unlock()
+        withAnimation(.snappy) { usePassword = false }
+        error = nil
+        #if os(macOS)
+        let context = BiometricContext()
+        embeddedContext = context
+        // The embedded view has to be on screen before evaluation starts, or macOS shows its own prompt.
+        try? await Task.sleep(for: .milliseconds(150))
+        let message = await biometric.unlock(context)
+        embeddedContext = nil
+        #else
+        let message = await biometric.unlock(nil)
+        #endif
         isWorking = false
+        if let message {
+            error = message
+            withAnimation(.snappy) { usePassword = true }
+            isFocused = true
+        }
+    }
+
+    private func cancelBiometrics() {
+        #if os(macOS)
+        embeddedContext?.cancel()
+        #endif
     }
 }
+
+#if os(macOS)
+private struct EmbeddedTouchID: NSViewRepresentable {
+    let context: BiometricContext
+
+    func makeNSView(context: Context) -> LAAuthenticationView {
+        LAAuthenticationView(context: self.context.laContext, controlSize: .regular)
+    }
+
+    func updateNSView(_ nsView: LAAuthenticationView, context: Context) {}
+}
+#endif
 
 /// Shakes side to side once per failed attempt, like the macOS login window.
 private struct Shake: GeometryEffect {

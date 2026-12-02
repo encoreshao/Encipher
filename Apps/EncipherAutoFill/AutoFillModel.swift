@@ -72,8 +72,8 @@ final class AutoFillModel {
 
     var biometricOption: BiometricOption? {
         guard let kind = biometricStatus.availableKind else { return nil }
-        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] in
-            await self?.unlockWithBiometrics()
+        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] context in
+            await self?.unlockWithBiometrics(context: context)
         }
     }
 
@@ -110,8 +110,8 @@ final class AutoFillModel {
         await unlock { try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey)) }
     }
 
-    func unlockWithBiometrics() async -> String? {
-        let message = await unlock { try await $0.unlockWithBiometrics(reason: String(localized: "Unlock Encipher to sign in")) }
+    func unlockWithBiometrics(context: BiometricContext? = nil) async -> String? {
+        let message = await unlock { try await $0.unlockWithBiometrics(reason: String(localized: "Unlock Encipher to sign in"), context: context) }
         if message != nil, let session {
             biometricStatus = (try? await session.biometricStatus()) ?? .unavailable
         }

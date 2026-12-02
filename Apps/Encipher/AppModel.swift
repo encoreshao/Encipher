@@ -140,10 +140,10 @@ final class AppModel {
         await perform { try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey)) }
     }
 
-    func unlockWithBiometrics() async -> String? {
+    func unlockWithBiometrics(context: BiometricContext? = nil) async -> String? {
         guard let session else { return nil }
         do {
-            try await session.unlockWithBiometrics(reason: String(localized: "Unlock your Encipher vault"))
+            try await session.unlockWithBiometrics(reason: String(localized: "Unlock your Encipher vault"), context: context)
             return nil
         } catch BiometricError.cancelled {
             return nil
@@ -167,8 +167,8 @@ final class AppModel {
 
     var biometricOption: BiometricOption? {
         guard let kind = biometricStatus.availableKind else { return nil }
-        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] in
-            await self?.unlockWithBiometrics()
+        return BiometricOption(kind: kind, autoPrompt: true) { [weak self] context in
+            await self?.unlockWithBiometrics(context: context)
         }
     }
 

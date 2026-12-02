@@ -73,10 +73,10 @@ public struct SecureEnclaveKeyWrapper: VaultKeyWrapper {
         return wrapped as Data
     }
 
-    public func unwrap(_ wrapped: Data, reason: String) throws -> SymmetricKey {
-        let context = LAContext()
-        context.localizedReason = reason
-        let privateKey = try privateKey(context: context)
+    public func unwrap(_ wrapped: Data, reason: String, context: BiometricContext?) throws -> SymmetricKey {
+        let laContext = context?.laContext ?? LAContext()
+        laContext.localizedReason = reason
+        let privateKey = try privateKey(context: laContext)
         var error: Unmanaged<CFError>?
         guard let decrypted = SecKeyCreateDecryptedData(privateKey, Self.algorithm, wrapped as CFData, &error) else {
             throw Self.map(error)
@@ -123,7 +123,10 @@ public struct SecureEnclaveKeyWrapper: VaultKeyWrapper {
 
     private static func map(_ error: Unmanaged<CFError>?) -> BiometricError {
         guard let error = error?.takeRetainedValue() else { return .failed(-1) }
-        let nsError = error as Error as NSError
+        return map(error as Error as NSError)
+    }
+
+    static func map(_ nsError: NSError) -> BiometricError {
         logger.error("Secure Enclave operation failed: \(nsError.domain, privacy: .public) \(nsError.code, privacy: .public)")
         if nsError.domain == TKError.errorDomain {
             switch TKError.Code(rawValue: nsError.code) {
