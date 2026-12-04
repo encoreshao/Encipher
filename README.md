@@ -131,3 +131,7 @@ xcodebuild -project Encipher.xcodeproj -scheme Encipher -destination 'platform=m
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS= \
   ENABLE_HARDENED_RUNTIME=NO test
 ```
+
+## License
+
+Encipher is released under the [Apache License 2.0](LICENSE).
