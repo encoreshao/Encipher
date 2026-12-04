@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in Encipher doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **If it is a security problem, don't file it here:** report it privately as described in [SECURITY.md](https://github.com/encoreshao/Encipher/blob/main/SECURITY.md).
+
+        Never paste passwords, recovery keys, verification-code setup keys or vault files into an issue. Use made-up examples instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see, and what did you expect to see instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - macOS
+        - iPhone
+        - iPad
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Vault and items
+        - Lock screen, Face ID or Touch ID
+        - iCloud sync
+        - AutoFill or passkeys
+        - Verification codes
+        - Import, export or backups
+        - Menu bar quick access (Mac)
+        - Settings
+        - Other
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      placeholder: e.g. macOS 15.2, iOS 18.1
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Encipher version or commit
+      placeholder: e.g. 0.1.0, or a commit hash if you built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Build
+      options:
+        - Signed (with a developer team)
+        - Unsigned (debug vault)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Check that nothing secret is visible before you attach them.
