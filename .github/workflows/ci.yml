@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  package:
+    name: EncipherKit tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/cache@v4
+        with:
+          path: Packages/EncipherKit/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('Packages/EncipherKit/Package.resolved', 'Packages/EncipherKit/Package.swift') }}
+      - name: Run tests
+        working-directory: Packages/EncipherKit
+        run: swift test
+
+  app:
+    name: Build app (${{ matrix.platform }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: iOS
+            destination: generic/platform=iOS Simulator
+            flags: CODE_SIGNING_ALLOWED=NO
+          - platform: macOS
+            destination: generic/platform=macOS
+            flags: >-
+              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+              CODE_SIGN_ENTITLEMENTS= ENABLE_HARDENED_RUNTIME=NO
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Encipher.xcodeproj \
+            -scheme Encipher \
+            -destination '${{ matrix.destination }}' \
+            -skipMacroValidation \
+            ${{ matrix.flags }} \
+            | tail -n 200
