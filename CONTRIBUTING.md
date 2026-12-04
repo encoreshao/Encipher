@@ -2,6 +2,8 @@
 
 Thanks for helping. Encipher is a password manager, so the bar for changes is high, but the process is simple.
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Before you start
 
 - **Bugs:** open an issue with the steps to reproduce it, what you expected and what happened, and your platform and version.
