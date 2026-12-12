@@ -51,6 +51,12 @@ describe("detectFields", () => {
     document.querySelector("form")!.insertAdjacentHTML("beforeend", `<input name="pw" type="password">`);
     expect(detectFields(document).map((f) => f.kind)).toEqual(["username", "password"]);
   });
+  it("finds a field once its hidden container is shown", () => {
+    document.body.innerHTML = `<form><div hidden><input name="pw" type="password"></div></form>`;
+    expect(detectFields(document)).toEqual([]);
+    document.querySelector("div")!.removeAttribute("hidden");
+    expect(detectFields(document).map((f) => f.kind)).toEqual(["password"]);
+  });
 
   it("does not treat postal codes as one-time codes", () => {
     document.body.innerHTML = `<form><label>Zip code <input name="zip" type="text" maxlength="5"></label></form>`;

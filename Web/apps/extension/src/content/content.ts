@@ -179,7 +179,7 @@ new MutationObserver(() => {
   childList: true,
   subtree: true,
   attributes: true,
-  attributeFilter: ["type", "hidden", "style", "class", "disabled", "readonly", "autocomplete"],
+  attributeFilter: ["type", "hidden", "disabled", "readonly", "autocomplete"],
 });
 addEventListener("scroll", scheduleLayout, { capture: true, passive: true });
 addEventListener("resize", scheduleLayout, { passive: true });

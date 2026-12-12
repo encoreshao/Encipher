@@ -48,13 +48,10 @@ function submitsToNextStep(form: HTMLFormElement): boolean {
   return Array.from(controls).some((c) => NEXT.test(c instanceof HTMLInputElement ? c.value : (c.textContent ?? "")));
 }
 
-function classify(el: HTMLInputElement, root: ParentNode): FieldKind | null {
+function classify(el: HTMLInputElement, root: ParentNode, passwordsIn: (scope: ParentNode) => HTMLInputElement[]): FieldKind | null {
   const type = el.type;
   if (type === "search" || !TEXTUAL.has(type)) return null;
   if (el.closest("[role=search]") || EXCLUDED.test(`${el.name} ${el.id}`) || !isUsable(el)) return null;
-
-  const scope: ParentNode = el.form ?? root;
-  const passwords = Array.from(scope.querySelectorAll<HTMLInputElement>("input[type=password]")).filter(isUsable);
 
   const tokens = (el.getAttribute("autocomplete") ?? "").toLowerCase().split(/\s+/);
   if (tokens.includes("username") || tokens.includes("email")) return "username";
@@ -63,6 +60,7 @@ function classify(el: HTMLInputElement, root: ParentNode): FieldKind | null {
   if (tokens.includes("one-time-code")) return "otp";
 
   if (type === "password") {
+    const passwords = passwordsIn(el.form ?? root);
     const isNew = passwords.length >= 2 && !(passwords.length === 3 && passwords[0] === el);
     return isNew || NEW_PASSWORD.test(hints(el)) ? "newPassword" : "password";
   }
@@ -78,7 +76,7 @@ function classify(el: HTMLInputElement, root: ParentNode): FieldKind | null {
   if (type === "email") return "username";
   if (type === "text" || type === "tel") {
     if (!USERNAME.test(text)) return null;
-    if (passwords.length > 0) return "username";
+    if (passwordsIn(el.form ?? root).length > 0) return "username";
     const form = el.form;
     const peers = form ? Array.from(form.querySelectorAll("input")).filter((i) => i.type !== "hidden") : [];
     if (form && peers.length === 1 && submitsToNextStep(form)) return "username";
@@ -88,8 +86,14 @@ function classify(el: HTMLInputElement, root: ParentNode): FieldKind | null {
 
 export function detectFields(root: ParentNode): DetectedField[] {
   const found: DetectedField[] = [];
+  const usablePasswords = new Map<ParentNode, HTMLInputElement[]>();
+  const passwordsIn = (scope: ParentNode) => {
+    let list = usablePasswords.get(scope);
+    if (!list) usablePasswords.set(scope, (list = Array.from(scope.querySelectorAll<HTMLInputElement>("input[type=password]")).filter(isUsable)));
+    return list;
+  };
   for (const element of Array.from(root.querySelectorAll("input"))) {
-    const kind = classify(element, root);
+    const kind = classify(element, root, passwordsIn);
     if (kind) found.push({ element, kind });
   }
   return found;
