@@ -59,6 +59,14 @@ describe("fillFields", () => {
   });
 });
 
+describe("fillFields in a scope", () => {
+  it("fills only the form the menu was opened from", () => {
+    document.body.innerHTML = `<form id="up"><input id="nu" type="email"><input id="np" type="password"></form><form id="in"><input id="u" type="email"><input id="p" type="password"></form>`;
+    expect(fillFields({ username: "jane", password: "pw" }, origin, document.getElementById("in") as HTMLFormElement)).toBe(true);
+    expect([field("nu").value, field("np").value, field("u").value, field("p").value]).toEqual(["", "", "jane", "pw"]);
+  });
+});
+
 describe("fillOTP", () => {
   const boxes = () => Array.from(document.querySelectorAll("input"));
 

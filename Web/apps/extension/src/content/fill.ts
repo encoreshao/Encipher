@@ -1,5 +1,5 @@
 /** Injected with chrome.scripting, which serialises the function: it must not use anything outside its own body. */
-export function fillFields(values: { username?: string; password?: string; totp?: string }, expectedOrigin: string): boolean {
+export function fillFields(values: { username?: string; password?: string; totp?: string }, expectedOrigin: string, scope: ParentNode = document): boolean {
   if (location.origin !== expectedOrigin) return false;
 
   const usable = (input: HTMLInputElement) => {
@@ -19,7 +19,7 @@ export function fillFields(values: { username?: string; password?: string; totp?
     input.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
-  const inputs = Array.from(document.querySelectorAll("input")).filter(usable);
+  const inputs = Array.from(scope.querySelectorAll("input")).filter(usable);
   let filled = false;
 
   const password =

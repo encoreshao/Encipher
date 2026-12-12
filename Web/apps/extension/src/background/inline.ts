@@ -58,6 +58,7 @@ export interface Session extends Frame {
   fieldKind: FieldKind;
   created: number;
   items?: BridgeItem[];
+  picking?: boolean;
 }
 
 export class MenuSessions {
@@ -137,8 +138,10 @@ export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void
 
   async function pick(session: Session, token: string, itemID: string): Promise<PickResult> {
     if (!session.items?.some((item) => item.itemID === itemID)) return { ok: false, error: "expired" };
+    if (session.picking) return { ok: false, error: "busy" };
     const fields: Field[] = session.fieldKind === "otp" ? ["totp"] : ["username", "password"];
-    const response = await client.request({ type: "reveal", itemID, origin: session.origin, fields });
+    session.picking = true;
+    const response = await client.request({ type: "reveal", itemID, origin: session.origin, fields }).finally(() => (session.picking = false));
     if (!response.ok) return { ok: false, error: response.error === "locked" || response.error === "declined" ? response.error : "unavailable" };
     if (!sessions.consume(token, session.tabId)) return { ok: false, error: "expired" };
     await toFrame(session, { kind: "fill", values: response.values ?? {}, origin: session.origin });

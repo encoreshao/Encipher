@@ -8,6 +8,8 @@ const fields = new Map<HTMLInputElement, { kind: FieldKind; icon: HTMLElement }>
 const autoOpened = new WeakSet<HTMLInputElement>();
 let menu: { field: HTMLInputElement; kind: FieldKind; frame: HTMLIFrameElement; height: number } | undefined;
 let opening = 0;
+let gesture: { target: EventTarget | null; at: number } | undefined;
+const GESTURE_MS = 1_000;
 
 const viewport = () => ({ width: innerWidth, height: innerHeight });
 
@@ -83,7 +85,7 @@ chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) 
     case "fill":
       if (message.origin === location.origin) {
         if (message.values.totp !== undefined) fillOTP(message.values.totp, message.origin, codeFields());
-        else fillFields(message.values, message.origin);
+        else fillFields(message.values, message.origin, menu?.field.form ?? menu?.field.closest("[role=form], dialog") ?? document);
       }
       closeMenu();
       return false;
@@ -108,6 +110,9 @@ document.addEventListener(
     const field = event.target as HTMLInputElement;
     const entry = fields.get(field);
     if (!entry || field.value || autoOpened.has(field) || menu?.field === field) return;
+    // Pages can focus fields from script; only a real click or Tab may open the menu.
+    const byUser = gesture && performance.now() - gesture.at < GESTURE_MS && (gesture.target === field || gesture.target === null);
+    if (!byUser) return;
     void openMenu(field, entry.kind, false);
   },
   true,
@@ -123,6 +128,13 @@ document.addEventListener(
   true,
 );
 document.addEventListener(
+  "pointerdown",
+  (event) => {
+    if (event.isTrusted) gesture = { target: event.target, at: performance.now() };
+  },
+  true,
+);
+document.addEventListener(
   "mousedown",
   (event) => {
     if (menu && event.target !== menu.field && event.target !== overlay.host) closeMenu();
@@ -132,6 +144,7 @@ document.addEventListener(
 document.addEventListener(
   "keydown",
   (event) => {
+    if (event.isTrusted && event.key === "Tab") gesture = { target: null, at: performance.now() };
     if (!menu || event.target !== menu.field) return;
     if (event.key === "Escape") closeMenu();
     else if (event.key === "ArrowDown") {

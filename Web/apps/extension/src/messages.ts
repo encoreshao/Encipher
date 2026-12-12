@@ -23,7 +23,7 @@ export type MenuState =
   | { state: "ready"; host: string; fieldKind: FieldKind; items: BridgeItem[]; recent?: string }
   | { state: "locked" | "notPaired" | "unavailable" | "expired" };
 
-export type PickResult = { ok: true } | { ok: false; error: "locked" | "declined" | "expired" | "unavailable" };
+export type PickResult = { ok: true } | { ok: false; error: "locked" | "declined" | "expired" | "busy" | "unavailable" };
 
 export type ToContent =
   | { kind: "fill"; values: Partial<Record<Field, string>>; origin: string }

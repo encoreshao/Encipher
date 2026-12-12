@@ -2,6 +2,7 @@ import type { BridgeItem } from "../bridge/protocol";
 import type { MenuMessage, MenuState, PickResult } from "../messages";
 import { move } from "../popup/selection";
 import { el, itemSummary } from "../ui/dom";
+import { VisibilityGate } from "./gate";
 
 const token = location.hash.slice(1);
 const root = document.getElementById("root") as HTMLElement;
@@ -9,6 +10,21 @@ let rows: { node: HTMLLIElement; item: BridgeItem }[] = [];
 let selected = -1;
 let list: HTMLUListElement | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let lockedSince: number | undefined;
+let picking = false;
+const LOCKED_POLL_MS = 30_000;
+const gate = new VisibilityGate();
+
+// Picks count only while Chrome confirms the menu is unobscured, so a page can't overlay it to steal a click.
+if ("isVisible" in IntersectionObserverEntry.prototype) {
+  const options = { trackVisibility: true, delay: 100 } as IntersectionObserverInit;
+  new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if ((entry as IntersectionObserverEntry & { isVisible: boolean }).isVisible) gate.visible(performance.now());
+      else gate.hidden();
+    }
+  }, options).observe(document.body);
+} else gate.visible(performance.now());
 
 const send = <T>(message: MenuMessage): Promise<T | undefined> => chrome.runtime.sendMessage(message).catch(() => undefined);
 const close = () => void send({ kind: "menuClose", token });
@@ -33,6 +49,13 @@ function card(title: string, sentence: string, action?: [string, () => void]) {
   show(box);
 }
 
+function unlock() {
+  lockedSince = Date.now();
+  void send({ kind: "menuUnlock", token });
+  clearTimeout(timer);
+  timer = setTimeout(load, 1500);
+}
+
 const unavailable = () => card("Encipher didn't respond", "Make sure Encipher is open on this Mac.", ["Try Again", () => void load()]);
 const expired = () => card("This menu has closed", "Click the field again to see your logins.");
 
@@ -40,10 +63,12 @@ async function load(): Promise<void> {
   const reply = await send<MenuState>({ kind: "menuItems", token });
   switch (reply?.state) {
     case "ready":
+      lockedSince = undefined;
       return render(reply);
     case "locked":
-      card("Encipher is locked", "Unlock Encipher to fill this login.", ["Unlock Encipher", () => void send({ kind: "menuUnlock", token })]);
-      timer = setTimeout(load, 1500);
+      card("Encipher is locked", "Unlock Encipher to fill this login.", ["Unlock Encipher", unlock]);
+      lockedSince ??= Date.now();
+      if (Date.now() - lockedSince < LOCKED_POLL_MS) timer = setTimeout(load, 1500);
       return;
     case "notPaired":
       return card("Set up Encipher", "Connect this browser to the Encipher app on your Mac.", ["Set Up Encipher", () => void send({ kind: "menuSetUp", token })]);
@@ -97,8 +122,10 @@ function focusList() {
 }
 
 async function pick(item: BridgeItem) {
-  const result = await send<PickResult>({ kind: "menuPick", token, itemID: item.itemID });
-  if (!result || result.ok) return;
+  if (picking || !gate.ready(performance.now())) return;
+  picking = true;
+  const result = await send<PickResult>({ kind: "menuPick", token, itemID: item.itemID }).finally(() => (picking = false));
+  if (!result || result.ok || result.error === "busy") return;
   if (result.error === "locked") return load();
   if (result.error === "declined") return card("Not filled", "This login isn't saved for this site.");
   if (result.error === "expired") return expired();
