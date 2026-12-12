@@ -41,6 +41,7 @@ describe("route", () => {
     expect(at(content, { kind: "request", request: { type: "reveal", itemID: "x", origin: "https://bank.example" } })).toBeNull();
     expect(at(content, { kind: "menuItems", token: "t" })).toBeNull();
     expect(at(content, { kind: "menuPick", token: "t", itemID: "x" })).toBeNull();
+    expect(at(content, { kind: "menuSuggest", token: "t" })).toBeNull();
     expect(at(content, { kind: "openMenu", fieldKind: "creditCard" })).toBeNull();
   });
 
@@ -54,6 +55,8 @@ describe("route", () => {
     expect(at({ ...menu, tab: undefined }, { kind: "menuItems", token: "t" })).toBeNull();
     expect(at({ ...menu, url: `${base}popup.html` }, { kind: "menuItems", token: "t" })).toEqual({ from: "page" });
     expect(at(menu, { kind: "menuPick", token: "t" })).toBeNull();
+    expect(at(menu, { kind: "menuSuggest", token: "t" })).toEqual({ from: "menu", tabId: 7, message: { kind: "menuSuggest", token: "t" } });
+    expect(at({ ...menu, url: `${base}savebar.html#t` }, { kind: "menuSuggest", token: "t" })).toBeNull();
     expect(at(menu, { kind: "menuItems", token: 5 })).toBeNull();
     expect(at(menu, { kind: "request", request: { type: "status" } })).toBeNull();
   });

@@ -1,7 +1,7 @@
 import type { ContentMessage, ToContent } from "../messages";
 import { isSubmitLike, passwordGone, pickCredentials, submitScope } from "./capture";
 import { detectFields, type FieldKind } from "./detect";
-import { fillFields, fillOTP } from "./fill";
+import { fillFields, fillNewPassword, fillOTP } from "./fill";
 import { createOverlay, iconPosition, MENU_WIDTH, menuPosition, place } from "./overlay";
 
 const overlay = createOverlay();
@@ -126,8 +126,10 @@ chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) 
   switch (message.kind) {
     case "fill":
       if (menu && message.origin === location.origin) {
+        const scope = menu.field.form ?? menu.field.closest("[role=form], dialog") ?? document;
         if (message.values.totp !== undefined) fillOTP(message.values.totp, message.origin, codeFields());
-        else fillFields(message.values, message.origin, menu.field.form ?? menu.field.closest("[role=form], dialog") ?? document);
+        else if (message.values.newPassword !== undefined) fillNewPassword(message.values.newPassword, message.origin, scope);
+        else fillFields(message.values, message.origin, scope);
       }
       closeMenu();
       return false;

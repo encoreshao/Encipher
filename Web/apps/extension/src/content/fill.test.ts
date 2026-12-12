@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url": "https://example.com/login"}
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { fillFields, fillOTP } from "./fill";
+import { fillFields, fillNewPassword, fillOTP } from "./fill";
 
 const origin = "https://example.com";
 const field = (id: string) => document.getElementById(id) as HTMLInputElement;
@@ -86,5 +88,42 @@ describe("fillOTP", () => {
     document.body.innerHTML = `<input id="c" autocomplete="one-time-code">`;
     expect(fillOTP("123456", "https://other.example", boxes())).toBe(false);
     expect(field("c").value).toBe("");
+  });
+});
+
+describe("fillNewPassword", () => {
+  const load = (name: string) => {
+    document.body.innerHTML = readFileSync(join(process.cwd(), "src/content/fixtures", `${name}.html`), "utf8");
+    return document.querySelector("form") as HTMLFormElement;
+  };
+  const named = (name: string) => (document.querySelector(`[name=${name}]`) as HTMLInputElement).value;
+
+  it("fills the new password and its confirm field, not the email", () => {
+    expect(fillNewPassword("Gen3rated!", origin, load("signup"))).toBe(true);
+    expect([named("email"), named("password"), named("password_confirmation")]).toEqual(["", "Gen3rated!", "Gen3rated!"]);
+  });
+
+  it("leaves the current password of a change-password form alone", () => {
+    expect(fillNewPassword("Gen3rated!", origin, load("change-password"))).toBe(true);
+    expect([named("current"), named("next"), named("again")]).toEqual(["", "Gen3rated!", "Gen3rated!"]);
+  });
+
+  it("fills a field marked new-password even when it is the only one", () => {
+    document.body.innerHTML = `<form><input id="u" type="email"><input id="p" type="password" autocomplete="new-password"></form>`;
+    expect(fillNewPassword("Gen3rated!", origin, document.body)).toBe(true);
+    expect([field("u").value, field("p").value]).toEqual(["", "Gen3rated!"]);
+  });
+
+  it("never fills a sign-in password", () => {
+    document.body.innerHTML = `<form><input id="u" type="email"><input id="p" type="password" autocomplete="current-password"></form>`;
+    expect(fillNewPassword("Gen3rated!", origin, document.body)).toBe(false);
+    expect(field("p").value).toBe("");
+  });
+
+  it("stays inside the scope and refuses another origin", () => {
+    document.body.innerHTML = `<form id="a"><input id="a1" type="password" autocomplete="new-password"></form><form id="b"><input id="b1" type="password" autocomplete="new-password"></form>`;
+    expect(fillNewPassword("Gen3rated!", "https://other.example", document.getElementById("b") as HTMLFormElement)).toBe(false);
+    expect(fillNewPassword("Gen3rated!", origin, document.getElementById("b") as HTMLFormElement)).toBe(true);
+    expect([field("a1").value, field("b1").value]).toEqual(["", "Gen3rated!"]);
   });
 });

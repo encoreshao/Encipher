@@ -6,8 +6,8 @@ import { inlineMenu, route, type Routed } from "./inline";
 import { saving } from "./saving";
 
 const client = new BridgeClient();
-const inline = inlineMenu(client, openWelcome);
 const saves = saving(client);
+const inline = inlineMenu(client, openWelcome, (frame, username) => saves.pending.typed(frame, username, Date.now()));
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   const routed = route(message, sender, chrome.runtime.id, chrome.runtime.getURL(""));
@@ -147,6 +147,10 @@ async function fill(itemID: string, tabID: number): Promise<BridgeResponse & { f
     args: [response.values ?? {}, new URL(tab.url).origin],
   });
   const filled = result?.result === true;
-  if (filled) inline.recordFill(tabID, itemID, new URL(tab.url).origin);
+  if (filled) {
+    const origin = new URL(tab.url).origin;
+    inline.recordFill(tabID, itemID, origin);
+    if (response.values?.username) saves.pending.typed({ tabId: tabID, frameId: 0, origin }, response.values.username, Date.now());
+  }
   return { id: response.id, ok: true, filled };
 }

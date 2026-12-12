@@ -20,13 +20,14 @@ export type ContentMessage = { kind: "openMenu"; fieldKind: FieldKind } | SaveCo
 export type MenuMessage =
   | { kind: "menuItems"; token: string }
   | { kind: "menuPick"; token: string; itemID: string }
+  | { kind: "menuSuggest"; token: string }
   | { kind: "menuUnlock"; token: string }
   | { kind: "menuClose"; token: string }
   | { kind: "menuResize"; token: string; height: number }
   | { kind: "menuSetUp"; token: string };
 
 export type MenuState =
-  | { state: "ready"; host: string; fieldKind: FieldKind; items: BridgeItem[]; recent?: string }
+  | { state: "ready"; host: string; fieldKind: FieldKind; items: BridgeItem[]; recent?: string; canSuggest: boolean }
   | { state: "locked" | "notPaired" | "unavailable" | "expired" };
 
 export type BarMessage =
@@ -45,10 +46,10 @@ export type BarState =
 
 export type BarResult = { ok: true } | { ok: false; error: "locked" | "expired" | "busy" | "unavailable" };
 
-export type PickResult = { ok: true } | { ok: false; error: "locked" | "declined" | "expired" | "busy" | "unavailable" };
+export type PickResult = { ok: true } | { ok: false; error: "locked" | "declined" | "expired" | "busy" | "unavailable" | "unsupported" };
 
 export type ToContent =
-  | { kind: "fill"; values: Partial<Record<Field, string>>; origin: string }
+  | { kind: "fill"; values: Partial<Record<Field | "newPassword", string>>; origin: string }
   | { kind: "closeMenu" }
   | { kind: "resizeMenu"; height: number }
   | { kind: "openMenuAtFocus" }

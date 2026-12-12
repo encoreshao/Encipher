@@ -7,7 +7,7 @@ const SESSION_MS = 120_000;
 const RECENT_MS = 300_000;
 const MAX_MENU_HEIGHT = 320;
 const FIELD_KINDS = new Set<unknown>(["username", "password", "newPassword", "otp"]);
-const MENU_KINDS = new Set<unknown>(["menuItems", "menuPick", "menuUnlock", "menuClose", "menuResize", "menuSetUp"]);
+const MENU_KINDS = new Set<unknown>(["menuItems", "menuPick", "menuSuggest", "menuUnlock", "menuClose", "menuResize", "menuSetUp"]);
 const BAR_KINDS = new Set<unknown>(["barState", "barSave", "barUpdate", "barNotNow", "barNever", "barUnlock", "barResize", "barClose"]);
 
 export interface Frame {
@@ -136,10 +136,10 @@ export const toFrame = (frame: Pick<Frame, "tabId" | "frameId" | "documentId">, 
 
 const hint = (state: ConnectionState) => (state.kind === "appUnavailable" || state.kind === "versionMismatch" ? "unavailable" : "notPaired");
 
-export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void>) {
+export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void>, filledUsername: (frame: Frame, username: string) => void = () => undefined) {
   const sessions = new MenuSessions();
   const lastFilled = new Map<number, LastFilled>();
-
+  let cannotGenerate = false;
 
   async function items(session: Session): Promise<MenuState> {
     const state = await client.state();
@@ -161,7 +161,8 @@ export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void
       }
     }
     session.items = list;
-    return { state: "ready", host: new URL(session.origin).hostname.replace(/^www\./, ""), fieldKind: session.fieldKind, items: list, recent };
+    const canSuggest = session.fieldKind === "newPassword" && !cannotGenerate;
+    return { state: "ready", host: new URL(session.origin).hostname.replace(/^www\./, ""), fieldKind: session.fieldKind, items: list, recent, canSuggest };
   }
 
   async function pick(session: Session, token: string, itemID: string): Promise<PickResult> {
@@ -174,6 +175,21 @@ export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void
     if (!sessions.consume(token, session.tabId)) return { ok: false, error: "expired" };
     await toFrame(session, { kind: "fill", values: response.values ?? {}, origin: session.origin });
     if (session.fieldKind !== "otp") recordFill(session.tabId, itemID, session.origin);
+    if (response.values?.username) filledUsername(session, response.values.username);
+    return { ok: true };
+  }
+
+  async function suggest(session: Session, token: string): Promise<PickResult> {
+    if (session.fieldKind !== "newPassword" || !session.items || cannotGenerate) return { ok: false, error: "expired" };
+    if (session.picking) return { ok: false, error: "busy" };
+    session.picking = true;
+    const response = await client.request({ type: "generate", origin: session.origin }).finally(() => (session.picking = false));
+    if (!response.ok || !response.password) {
+      if (response.error === "unsupported") cannotGenerate = true;
+      return { ok: false, error: response.error === "locked" || response.error === "unsupported" ? response.error : "unavailable" };
+    }
+    if (!sessions.consume(token, session.tabId)) return { ok: false, error: "expired" };
+    await toFrame(session, { kind: "fill", values: { newPassword: response.password }, origin: session.origin });
     return { ok: true };
   }
 
@@ -196,6 +212,8 @@ export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void
         return items(session);
       case "menuPick":
         return pick(session, message.token, message.itemID);
+      case "menuSuggest":
+        return suggest(session, message.token);
       case "menuUnlock":
         await client.request({ type: "unlock" });
         return { ok: true };

@@ -1,12 +1,12 @@
-import type { BridgeItem } from "../bridge/protocol";
 import type { MenuMessage, MenuState, PickResult } from "../messages";
 import { move } from "../popup/selection";
 import { el, itemSummary } from "../ui/dom";
+import { icon } from "../ui/icons";
 import { keyPickAllowed, stillnessGate } from "./gate";
 
 const token = location.hash.slice(1);
 const root = document.getElementById("root") as HTMLElement;
-let rows: { node: HTMLLIElement; item: BridgeItem; flash: (text: string) => void }[] = [];
+let rows: { node: HTMLLIElement; choose: () => void; flash: (text: string) => void }[] = [];
 let arrowed = false;
 let selected = -1;
 let list: HTMLUListElement | undefined;
@@ -70,12 +70,14 @@ async function load(): Promise<void> {
 }
 
 function render(state: Extract<MenuState, { state: "ready" }>) {
-  if (!state.items.length) return show(el("p", "empty", `No ${state.fieldKind === "otp" ? "codes" : "logins"} for ${state.host}.`));
+  if (!state.items.length && !state.canSuggest) return show(el("p", "empty", `No ${state.fieldKind === "otp" ? "codes" : "logins"} for ${state.host}.`));
   const ul = el("ul", "list");
   ul.tabIndex = 0;
   ul.setAttribute("role", "listbox");
   ul.setAttribute("aria-label", `Logins for ${state.host}`);
-  const loaded = state.items.map((item, index) => ({ ...row(item, index, item.itemID === state.recent ? `Fill code for ${item.title}` : item.title), item }));
+  const choices: [HTMLElement[], MenuMessage][] = state.items.map((item) => [itemSummary(item, item.itemID === state.recent ? `Fill code for ${item.title}` : item.title), { kind: "menuPick", token, itemID: item.itemID }]);
+  if (state.canSuggest) choices.unshift([suggestion(), { kind: "menuSuggest", token }]);
+  const loaded = choices.map(([summary, message], index) => row(summary, index, () => void choose(message)));
   ul.append(...loaded.map((r) => r.node));
   show(ul);
   rows = loaded;
@@ -83,12 +85,19 @@ function render(state: Extract<MenuState, { state: "ready" }>) {
   if (document.hasFocus()) focusList();
 }
 
-function row(item: BridgeItem, index: number, title: string) {
+function suggestion(): HTMLElement[] {
+  const tile = el("div", "tile");
+  tile.append(icon("key"));
+  const text = el("div");
+  text.append(el("div", "title", "Use suggested password"), el("div", "meta note", "Strong password, saved in generator history"));
+  return [tile, text];
+}
+
+function row(summary: HTMLElement[], index: number, choose: () => void) {
   const li = el("li", "item");
   li.id = `item-${index}`;
   li.setAttribute("role", "option");
   li.setAttribute("aria-selected", "false");
-  const summary = itemSummary(item, title);
   li.append(...summary);
   const meta = summary[1].querySelector(".meta") as HTMLElement;
   const early = el("div", "early");
@@ -101,13 +110,13 @@ function row(item: BridgeItem, index: number, title: string) {
   };
   li.addEventListener("click", (event) => {
     if (!event.isTrusted) return;
-    if (gate.pointerAllowed(event)) return void pick(item);
+    if (gate.pointerAllowed(event)) return choose();
     flash("Click again to fill");
   });
   li.addEventListener("mousemove", () => {
     if (selected !== index) select(index);
   });
-  return { node: li, flash };
+  return { node: li, choose, flash };
 }
 
 function select(index: number) {
@@ -124,12 +133,12 @@ function focusList() {
   list.focus();
 }
 
-async function pick(item: BridgeItem) {
+async function choose(message: MenuMessage) {
   if (picking || !gate.ready()) return;
   picking = true;
-  const result = await send<PickResult>({ kind: "menuPick", token, itemID: item.itemID }).finally(() => (picking = false));
+  const result = await send<PickResult>(message).finally(() => (picking = false));
   if (!result || result.ok || result.error === "busy") return;
-  if (result.error === "locked") return load();
+  if (result.error === "locked" || result.error === "unsupported") return load();
   if (result.error === "declined") return card("Not filled", "This login isn't saved for this site.");
   if (result.error === "expired") return expired();
   unavailable();
@@ -147,7 +156,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     const allowed = event.isTrusted && keyPickAllowed({ arrowed, gateReady: gate.ready() });
     arrowed = false;
-    if (allowed && rows[selected]) void pick(rows[selected].item);
+    if (allowed && rows[selected]) rows[selected].choose();
     else rows[Math.max(selected, 0)].flash("Press ↓ to choose, then Return");
   }
 });
