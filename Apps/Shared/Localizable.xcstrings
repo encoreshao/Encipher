@@ -7359,6 +7359,28 @@
         }
       }
     },
+    "This item needs a newer version of Encipher.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet élément nécessite une version plus récente d’Encipher."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目を表示するには、新しいバージョンの Encipher が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目需要更新版本的 Encipher。"
+          }
+        }
+      }
+    },
     "This passkey is damaged and can't be used.": {
       "localizations": {
         "fr": {

@@ -171,6 +171,10 @@ struct ItemDetailView: View {
             }
         case .secureNote, .vault:
             EmptyView()
+        case .unsupported:
+            Label("This item needs a newer version of Encipher.", systemImage: "arrow.down.app")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
 
         if !item.customFields.isEmpty {
