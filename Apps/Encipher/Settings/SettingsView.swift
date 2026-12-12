@@ -42,6 +42,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case security = "Security"
     case data = "Import & Backup"
     case sync = "iCloud Sync"
+    #if os(macOS)
+    case browsers = "Browsers"
+    #endif
 
     var id: Self { self }
 
@@ -51,6 +54,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .security: String(localized: "Security")
         case .data: String(localized: "Import & Backup")
         case .sync: String(localized: "iCloud Sync")
+        #if os(macOS)
+        case .browsers: String(localized: "Browsers")
+        #endif
         }
     }
 
@@ -60,6 +66,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .security: "lock.shield.fill"
         case .data: "externaldrive.fill"
         case .sync: "icloud.fill"
+        #if os(macOS)
+        case .browsers: "puzzlepiece.extension.fill"
+        #endif
         }
     }
 
@@ -82,6 +91,10 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             [String(localized: "Import Passwords"), String(localized: "Export Encrypted Backup"), String(localized: "Export Unencrypted CSV"), String(localized: "Restore from Backup")]
         case .sync:
             [String(localized: "Status")]
+        #if os(macOS)
+        case .browsers:
+            [String(localized: "Chrome"), String(localized: "Browser extension"), String(localized: "Disconnect")]
+        #endif
         }
     }
 
@@ -91,6 +104,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .security: .blue
         case .data: .orange
         case .sync: .cyan
+        #if os(macOS)
+        case .browsers: .purple
+        #endif
         }
     }
 
@@ -101,6 +117,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .security: SecuritySettings()
         case .data: DataSettings()
         case .sync: SyncSettings()
+        #if os(macOS)
+        case .browsers: BrowsersSettings()
+        #endif
         }
     }
 }

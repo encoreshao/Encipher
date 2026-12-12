@@ -15,6 +15,7 @@ final class BrowserBridgeServer {
         guard shared == nil, let suffixList = PublicSuffixList.bundled else { return }
         let server = BrowserBridgeServer(handler: BridgeHandler(vault: model, matcher: DomainMatcher(suffixList: suffixList)))
         server.start()
+        BrowserHostInstaller.refresh()
         shared = server
         Task { await model.start() }
     }
