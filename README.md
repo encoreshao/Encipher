@@ -29,10 +29,12 @@ Encipher is a password manager built only for Mac, iPhone and iPad. Save a login
 | **Sync** | Through your private iCloud database, end-to-end encrypted, on Mac, iPhone and iPad |
 | **AutoFill** | Passwords, passkeys and verification codes in Safari and apps |
 | **Verification codes** | Built-in authenticator: paste the setup key and the live code sits on the login's pass |
-| **Password generator** | Random passwords or word-based passphrases, with a strength reading |
+| **Password generator** | Random passwords or word-based passphrases, with a strength reading and a history of the last 50, kept on this device only |
+| **Recently Deleted** | Deleted items wait 30 days before they are removed for good, so a slip can be undone |
 | **Quick access on Mac** | A menu bar window and a global shortcut to search and copy from any app |
 | **Moving in** | Import from Chrome, Edge, Safari / Apple Passwords, Firefox, Bitwarden and 1Password |
 | **Backups** | An encrypted backup file in a documented format that can be opened even without Encipher |
+| **Moving out** | Export logins and notes as a plain CSV that other password managers can import |
 | **Languages** | English, 简体中文, Français and 日本語, with light and dark appearance |
 | **Website icons** | Fetched straight from each site, never through a third-party service, and stored encrypted |
 
@@ -111,6 +113,9 @@ Re-run `xcodegen generate` after adding or moving files.
   fields must be optional or have defaults (see `VaultItem.init(from:)`); a format change adds a
   new fixture to `Tests/EncipherVaultTests/Fixtures` while every old fixture must keep opening
   (`UpgradeCompatibilityTests`).
+- Older app versions keep item types they don't know intact (`ItemContent.unsupported`), but
+  still drop unknown fields on known types. Keeping those must ship one release before any
+  feature that adds such a field.
 
 ### Tests
 
