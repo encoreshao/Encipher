@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VisibilityGate } from "./gate";
+import { pointerPickAllowed, VisibilityGate } from "./gate";
 
 describe("VisibilityGate", () => {
   it("opens after 400 ms of continuous visibility", () => {
@@ -30,5 +30,34 @@ describe("VisibilityGate", () => {
     gate.hidden();
     gate.moved(1_000);
     expect(gate.ready(2_000)).toBe(false);
+  });
+});
+
+describe("pointerPickAllowed", () => {
+  const at = { x: 300, y: 500 };
+  const pick = (over: Partial<Parameters<typeof pointerPickAllowed>[0]>) =>
+    pointerPickAllowed({ offset: at, recorded: at, since: 0, now: 400, gateReady: true, ...over });
+
+  it("allows a click when the menu held its screen position for 400 ms", () => {
+    expect(pick({})).toBe(true);
+    expect(pick({ now: 399 })).toBe(false);
+  });
+
+  it("refuses when the menu moved under the click", () => {
+    expect(pick({ offset: { x: 300, y: 540 } })).toBe(false);
+  });
+
+  it("refuses without an earlier pointer event inside the menu", () => {
+    expect(pick({ recorded: undefined, since: undefined })).toBe(false);
+  });
+
+  it("allows once a changed position has been stable for 400 ms", () => {
+    const moved = { x: 300, y: 540 };
+    expect(pick({ offset: moved, recorded: moved, since: 1_000, now: 1_200 })).toBe(false);
+    expect(pick({ offset: moved, recorded: moved, since: 1_000, now: 1_400 })).toBe(true);
+  });
+
+  it("still needs the visibility gate", () => {
+    expect(pick({ gateReady: false })).toBe(false);
   });
 });

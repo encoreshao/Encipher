@@ -2,7 +2,7 @@ import type { BridgeItem } from "../bridge/protocol";
 import type { MenuMessage, MenuState, PickResult } from "../messages";
 import { move } from "../popup/selection";
 import { el, itemSummary } from "../ui/dom";
-import { VisibilityGate } from "./gate";
+import { type Offset, pointerPickAllowed, VisibilityGate } from "./gate";
 
 const token = location.hash.slice(1);
 const root = document.getElementById("root") as HTMLElement;
@@ -14,6 +14,19 @@ let lockedSince: number | undefined;
 let picking = false;
 const LOCKED_POLL_MS = 30_000;
 const gate = new VisibilityGate();
+let offset: Offset | undefined;
+let offsetSince: number | undefined;
+const offsetOf = (event: MouseEvent): Offset => ({ x: event.screenX - event.clientX, y: event.screenY - event.clientY });
+
+function track(event: MouseEvent) {
+  if (!event.isTrusted) return;
+  const now = offsetOf(event);
+  if (offset && now.x === offset.x && now.y === offset.y) return;
+  offset = now;
+  offsetSince = performance.now();
+  gate.moved(offsetSince);
+}
+for (const type of ["pointermove", "pointerover", "pointerdown"]) addEventListener(type, track as EventListener, true);
 
 // Picks count only while Chrome confirms the menu is unobscured, so a page can't overlay it to steal a click.
 if ("isVisible" in IntersectionObserverEntry.prototype) {
@@ -99,7 +112,12 @@ function row(item: BridgeItem, index: number, title: string): HTMLLIElement {
   li.setAttribute("role", "option");
   li.setAttribute("aria-selected", "false");
   li.append(...itemSummary(item, title));
-  li.addEventListener("click", () => void pick(item));
+  li.addEventListener("click", (event) => {
+    const allowed = pointerPickAllowed({ offset: offsetOf(event), recorded: offset, since: offsetSince, now: performance.now(), gateReady: gate.ready(performance.now()) });
+    if (event.isTrusted && allowed) return void pick(item);
+    offset = undefined;
+    track(event);
+  });
   li.addEventListener("mousemove", () => {
     if (selected !== index) select(index);
   });
