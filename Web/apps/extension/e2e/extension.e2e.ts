@@ -1,4 +1,4 @@
-import { chromium, expect, test, type BrowserContext, type Frame, type Page, type Worker } from "@playwright/test";
+import { chromium, expect, test, type BrowserContext, type Frame, type Locator, type Page, type Worker } from "@playwright/test";
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +22,7 @@ const requests = () =>
   readFileSync(join(profile, "requests.log"), "utf8")
     .split("\n")
     .filter(Boolean)
-    .map((line) => JSON.parse(line) as { type: string; origin?: string });
+    .map((line) => JSON.parse(line) as { type: string; origin?: string; username?: string; password?: string; itemID?: string });
 
 async function installHost() {
   const bundle = join(profile, "stub-host.mjs");
@@ -50,11 +50,32 @@ async function menuFrame(page: Page): Promise<Frame> {
   return page.frames().find((f) => f.url().startsWith(`chrome-extension://${extensionID}/menu.html`)) as Frame;
 }
 
-async function pickFirst(menu: Frame) {
-  const row = menu.locator("li.item").first();
-  await row.hover();
-  await menu.page().waitForTimeout(600);
-  await row.click();
+async function stillClick(target: Locator) {
+  await target.hover();
+  await target.page().waitForTimeout(600);
+  await target.click();
+}
+
+const pickFirst = (menu: Frame) => stillClick(menu.locator("li.item").first());
+
+const isBar = (f: Frame) => f.url().startsWith(`chrome-extension://${extensionID}/savebar.html`);
+
+async function saveBar(page: Page): Promise<Frame> {
+  await expect.poll(() => page.frames().some(isBar)).toBe(true);
+  return page.frames().find(isBar) as Frame;
+}
+
+async function expectNoBar(page: Page, after: number) {
+  await expect.poll(() => requests().slice(after).some((r) => r.type === "saveCheck")).toBe(true);
+  await page.waitForTimeout(3_000);
+  expect(page.frames().some(isBar)).toBe(false);
+}
+
+async function signIn(page: Page, username: string, password: string) {
+  await page.goto(`${base}/login.html`);
+  await page.locator("#username").fill(username);
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
 }
 
 test.describe.configure({ mode: "serial" });
@@ -282,7 +303,7 @@ test("signing in with a new password offers to save it, and Save sends it to the
   const bar = page.frames().find((f) => f.url().startsWith(`chrome-extension://${extensionID}/savebar.html`)) as Frame;
   await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
   await expect(bar.locator("select option")).toHaveText(["Personal", "Work"]);
-  const shots = process.env.SAVEBAR_SHOTS;
+  const shots = process.env.SHOTS;
   if (shots) {
     await page.screenshot({ path: join(shots, "savebar-light.png"), clip: { x: 0, y: 0, width: 1280, height: 220 } });
     await page.emulateMedia({ colorScheme: "dark" });
@@ -298,5 +319,98 @@ test("signing in with a new password offers to save it, and Save sends it to the
   expect(requests().filter((r) => r.type === "save")).toEqual([expect.objectContaining({ origin: `${base}`, username: "carol@example.com", password: "a brand new password", vaultID: "v1" })]);
   await expect.poll(() => page.frames().some((f) => f.url().includes("savebar.html"))).toBe(false);
   expect(await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen)).toEqual([]);
+  await page.close();
+});
+
+test("signing up with a suggested password saves the generated password", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/signup.html`);
+  await page.locator("#email").fill("dana@example.com");
+  await page.locator("#password").click();
+  const menu = await menuFrame(page);
+  await expect(menu.locator("li.item .title")).toHaveText(["Use suggested password", "Stub Login"]);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "menu-suggest.png"), clip: { x: 0, y: 0, width: 720, height: 200 } });
+  await pickFirst(menu);
+  await expect(page.locator("#password")).toHaveValue(/^Gen-/);
+  const generated = await page.locator("#password").inputValue();
+  await expect(page.locator("#confirm")).toHaveValue(generated);
+  expect(requests().filter((r) => r.type === "generate")).toEqual([expect.objectContaining({ type: "generate", origin: base })]);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/done\.html$/);
+  const bar = await saveBar(page);
+  await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  await expect(bar.locator(".head p")).toHaveText("dana@example.com");
+  await stillClick(bar.getByRole("button", { name: "Save", exact: true }));
+  await expect(bar.locator("h1")).toHaveText("Saved");
+  expect(requests().filter((r) => r.type === "save").at(-1)).toEqual(expect.objectContaining({ origin: base, username: "dana@example.com", password: generated }));
+  await page.close();
+});
+
+test("signing in to a saved login with a new password offers Update", async () => {
+  const page = await context.newPage();
+  await signIn(page, "dana@example.com", "dana changed it");
+  const bar = await saveBar(page);
+  await expect(bar.locator("h1")).toHaveText("Update password for dana@example.com?");
+  await stillClick(bar.getByRole("button", { name: "Update", exact: true }));
+  await expect(bar.locator("h1")).toHaveText("Password updated");
+  const saved = requests().filter((r) => r.type === "save").at(-1);
+  expect(requests().filter((r) => r.type === "update")).toEqual([expect.objectContaining({ itemID: expect.any(String), origin: base, password: "dana changed it" })]);
+  expect(saved?.password).not.toBe("dana changed it");
+  await page.close();
+});
+
+test("signing in with the saved password shows no bar", async () => {
+  const page = await context.newPage();
+  const before = requests().length;
+  await signIn(page, "dana@example.com", "dana changed it");
+  await expectNoBar(page, before);
+  await page.close();
+});
+
+test("a script that submits for the page can't save through an untrusted click", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  await page.evaluate(() => {
+    (document.getElementById("username") as HTMLInputElement).value = "eve@example.com";
+    (document.getElementById("password") as HTMLInputElement).value = "chosen by the page";
+    document.querySelector("form")?.requestSubmit();
+  });
+  const bar = await saveBar(page);
+  await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  await page.waitForTimeout(600);
+  await bar.getByRole("button", { name: "Save", exact: true }).evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  });
+  await page.waitForTimeout(1_000);
+  expect(requests().some((r) => r.type === "save" && r.username === "eve@example.com")).toBe(false);
+  await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  await page.close();
+});
+
+test("an SPA sign-in that never navigates shows the bar when the form goes away", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/spa.html`);
+  await page.locator("#username").fill("frank@example.com");
+  await page.locator("#password").fill("frank's password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const bar = await saveBar(page);
+  await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  await expect(bar.locator(".head p")).toHaveText("frank@example.com");
+  expect(page.url()).toBe(`${base}/spa.html`);
+  await page.close();
+});
+
+test("Never for this site stops the bar on the next sign-in", async () => {
+  const page = await context.newPage();
+  await signIn(page, "grace@example.com", "grace's password");
+  const bar = await saveBar(page);
+  await stillClick(bar.getByRole("button", { name: "Never for this site" }));
+  await expect.poll(() => requests().filter((r) => r.type === "neverSave")).toEqual([expect.objectContaining({ origin: base })]);
+  await expect.poll(() => page.frames().some(isBar)).toBe(false);
+  const before = requests().length;
+  await signIn(page, "heidi@example.com", "heidi's password");
+  await expectNoBar(page, before);
+  expect(requests().some((r) => r.type === "save" && (r.username === "grace@example.com" || r.username === "heidi@example.com"))).toBe(false);
   await page.close();
 });

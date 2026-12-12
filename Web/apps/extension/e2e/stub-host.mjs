@@ -42,6 +42,19 @@ const ownHost = (origin) => {
   }
 };
 
+// Kept on disk so a restarted host still knows what earlier tests saved.
+const vaultPath = `${statePath}.vault`;
+const vault = existsSync(vaultPath) ? JSON.parse(readFileSync(vaultPath, "utf8")) : { logins: [{ itemID: ITEM.itemID, username: VALUES.username, password: VALUES.password }], never: [] };
+const keep = () => writeFileSync(vaultPath, JSON.stringify(vault));
+const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+function saveCheck({ origin, username = "", password = "" }) {
+  if (!password || !ownHost(origin) || vault.never.includes(new URL(origin).hostname)) return { action: "none" };
+  const login = vault.logins.findLast((l) => same(l.username, username));
+  if (!login) return { action: "save" };
+  return login.password === password ? { action: "none" } : { action: "update", itemID: login.itemID };
+}
+
 function answer(request) {
   switch (request.type) {
     case "status":
@@ -55,11 +68,29 @@ function answer(request) {
       if (!ownHost(request.origin)) return { ok: false, error: "declined" };
       return { values: Object.fromEntries((request.fields ?? []).map((field) => [field, request.itemID === SECOND.itemID && field === "username" ? SECOND.username : VALUES[field]])) };
     case "saveCheck":
-      return { action: request.password === VALUES.password ? "none" : "save" };
+      return saveCheck(request);
     case "vaults":
       return { vaults: [{ vaultID: "v2", name: "Work", colorIndex: 2, isCurrent: false }, { vaultID: "v1", name: "Personal", colorIndex: 0, isCurrent: true }] };
-    case "save":
-      return { itemID: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d" };
+    case "save": {
+      if (!request.password) return { ok: false, error: "badRequest" };
+      const login = { itemID: crypto.randomUUID(), username: request.username ?? "", password: request.password };
+      vault.logins.push(login);
+      keep();
+      return { itemID: login.itemID };
+    }
+    case "update": {
+      const login = ownHost(request.origin) && vault.logins.find((l) => l.itemID === request.itemID);
+      if (!login || !request.password) return { ok: false, error: "notFound" };
+      login.password = request.password;
+      keep();
+      return {};
+    }
+    case "neverSave":
+      vault.never.push(new URL(request.origin).hostname);
+      keep();
+      return {};
+    case "generate":
+      return { password: `Gen-${crypto.randomUUID().slice(0, 18)}-Aa1!` };
     case "totp":
       return { values: { totp: VALUES.totp }, secondsRemaining: 20 };
     default:

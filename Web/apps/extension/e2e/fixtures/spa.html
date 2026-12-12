@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Sign in</title></head>
+  <body>
+    <form id="login">
+      <input id="username" name="username" autocomplete="username" style="width: 240px; height: 32px" />
+      <input id="password" name="password" type="password" autocomplete="current-password" style="width: 240px; height: 32px" />
+      <button type="submit">Sign in</button>
+    </form>
+    <script>
+      document.getElementById("login").addEventListener("submit", (event) => {
+        event.preventDefault();
+        setTimeout(() => event.target.replaceWith(Object.assign(document.createElement("p"), { textContent: "Signed in" })), 300);
+      });
+    </script>
+  </body>
+</html>
