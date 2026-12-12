@@ -48,7 +48,7 @@ enum VaultEnvironment {
         return VaultDatabase.appGroupIdentifier
     }
 
-    private static var appIdentifierPrefix: String? {
+    static var appIdentifierPrefix: String? {
         guard let prefix = Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String,
               !prefix.isEmpty, !prefix.contains("$(")
         else { return nil }

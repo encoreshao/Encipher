@@ -7,6 +7,7 @@ options:
     macOS: "14.0"
   createIntermediateGroups: true
   developmentLanguage: en
+  postGenCommand: sed -i '' 's/platformFilter = maccatalyst;/platformFilters = (macos, );/' Encipher.xcodeproj/project.pbxproj
 
 configFiles:
   Debug: Config/Base.xcconfig
@@ -32,6 +33,7 @@ targets:
     sources:
       - path: Apps/Encipher
       - path: Apps/Shared
+      - path: Apps/EncipherBrowserHelper/BridgeSocket.swift
     dependencies:
       - package: EncipherKit
         product: EncipherCrypto
@@ -47,7 +49,16 @@ targets:
         product: EncipherAutoFillCore
       - package: EncipherKit
         product: EncipherSync
+      - package: EncipherKit
+        product: EncipherBridge
       - target: EncipherAutoFill
+      - target: EncipherBrowserHelper
+        platformFilter: macOS
+        embed: true
+        codeSignOnCopy: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     info:
       path: Apps/Encipher/Info.plist
       properties:
@@ -118,6 +129,24 @@ targets:
         CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Apps/EncipherAutoFill/EncipherAutoFill-iOS.entitlements
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Apps/EncipherAutoFill/EncipherAutoFill-macOS.entitlements
         ENABLE_HARDENED_RUNTIME: YES
+
+  EncipherBrowserHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Apps/EncipherBrowserHelper
+    info:
+      path: Apps/EncipherBrowserHelper/Info.plist
+      properties:
+        AppIdentifierPrefix: $(AppIdentifierPrefix)
+    settings:
+      base:
+        PRODUCT_NAME: EncipherBrowserHelper
+        PRODUCT_BUNDLE_IDENTIFIER: com.ekohe.encipher.browserhelper
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        CODE_SIGN_ENTITLEMENTS: Apps/EncipherBrowserHelper/EncipherBrowserHelper.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
 
   EncipherUITests:
     type: bundle.ui-testing

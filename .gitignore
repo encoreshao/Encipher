@@ -15,6 +15,7 @@ build/
 Encipher.xcodeproj/
 Apps/Encipher/Info.plist
 Apps/EncipherAutoFill/Info.plist
+Apps/EncipherBrowserHelper/Info.plist
 
 # Local secrets / signing
 Config/Signing.local.xcconfig
