@@ -222,6 +222,7 @@ private struct WideVaultView: View {
     @Environment(AppModel.self) private var model
     @Binding var filter: VaultFilter
     @State private var selection: VaultDestination?
+    @State private var deepLinkedItem: VaultItem.ID?
 
     private var items: [VaultItem] {
         let items = model.items.filter(filter.includes)
@@ -260,12 +261,15 @@ private struct WideVaultView: View {
             if case .item(let id)? = selection, !ids.contains(id) { selection = nil }
         }
         .onChange(of: model.currentVault?.id) {
-            if case .item(let id)? = selection, model.allItems.contains(where: { $0.id == id }) { return }
-            selection = nil
+            selection = deepLinkedItem.map(VaultDestination.item)
+            deepLinkedItem = nil
         }
         .task(id: model.phase == .unlocked ? model.pendingItemID : nil) {
             guard let id = model.pendingItemID, model.phase == .unlocked else { return }
-            if await model.showVault(containing: id) { selection = .item(id) }
+            let vaultBefore = model.currentVault?.id
+            if await model.showVault(containing: id) {
+                if model.currentVault?.id == vaultBefore { selection = .item(id) } else { deepLinkedItem = id }
+            }
             model.pendingItemID = nil
         }
     }
