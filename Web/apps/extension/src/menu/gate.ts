@@ -68,3 +68,6 @@ export function pointerPickAllowed(p: { offset: Offset; recorded?: Offset; since
   if (!p.gateReady || !p.recorded || p.since === undefined) return false;
   return sameOffset(p.offset, p.recorded) && p.now - p.since >= MIN_VISIBLE_MS;
 }
+
+/** A page can focus the menu while the user types, so Return fills only after an arrow key chose a row inside the menu. */
+export const keyPickAllowed = (p: { arrowed: boolean; gateReady: boolean }): boolean => p.arrowed && p.gateReady;

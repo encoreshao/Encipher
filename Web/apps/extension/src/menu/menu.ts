@@ -2,11 +2,12 @@ import type { BridgeItem } from "../bridge/protocol";
 import type { MenuMessage, MenuState, PickResult } from "../messages";
 import { move } from "../popup/selection";
 import { el, itemSummary } from "../ui/dom";
-import { type Offset, offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
+import { keyPickAllowed, type Offset, offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
 
 const token = location.hash.slice(1);
 const root = document.getElementById("root") as HTMLElement;
-let rows: { node: HTMLLIElement; item: BridgeItem }[] = [];
+let rows: { node: HTMLLIElement; item: BridgeItem; flash: (text: string) => void }[] = [];
+let arrowed = false;
 let selected = -1;
 let list: HTMLUListElement | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -99,7 +100,7 @@ function render(state: Extract<MenuState, { state: "ready" }>) {
   ul.tabIndex = 0;
   ul.setAttribute("role", "listbox");
   ul.setAttribute("aria-label", `Logins for ${state.host}`);
-  const loaded = state.items.map((item, index) => ({ node: row(item, index, item.itemID === state.recent ? `Fill code for ${item.title}` : item.title), item }));
+  const loaded = state.items.map((item, index) => ({ ...row(item, index, item.itemID === state.recent ? `Fill code for ${item.title}` : item.title), item }));
   ul.append(...loaded.map((r) => r.node));
   show(ul);
   rows = loaded;
@@ -107,7 +108,7 @@ function render(state: Extract<MenuState, { state: "ready" }>) {
   if (document.hasFocus()) focusList();
 }
 
-function row(item: BridgeItem, index: number, title: string): HTMLLIElement {
+function row(item: BridgeItem, index: number, title: string) {
   const li = el("li", "item");
   li.id = `item-${index}`;
   li.setAttribute("role", "option");
@@ -115,8 +116,14 @@ function row(item: BridgeItem, index: number, title: string): HTMLLIElement {
   const summary = itemSummary(item, title);
   li.append(...summary);
   const meta = summary[1].querySelector(".meta") as HTMLElement;
-  const early = el("div", "early", "Click again to fill");
+  const early = el("div", "early");
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  const flash = (text: string) => {
+    early.textContent = text;
+    meta.replaceWith(early);
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => early.replaceWith(meta), 1500);
+  };
   li.addEventListener("click", (event) => {
     if (!event.isTrusted) return;
     const at = offsetAt(event, zoom.k);
@@ -125,14 +132,12 @@ function row(item: BridgeItem, index: number, title: string): HTMLLIElement {
       offset = undefined;
       track(event);
     }
-    meta.replaceWith(early);
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => early.replaceWith(meta), 1500);
+    flash("Click again to fill");
   });
   li.addEventListener("mousemove", () => {
     if (selected !== index) select(index);
   });
-  return li;
+  return { node: li, flash };
 }
 
 function select(index: number) {
@@ -170,10 +175,15 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     if (!rows.length) return;
     event.preventDefault();
+    if (event.isTrusted) arrowed = true;
     select(move(selected, event.key === "ArrowDown" ? 1 : -1, rows.length));
-  } else if (event.key === "Enter" && rows[selected] && !(event.target instanceof HTMLButtonElement)) {
+  } else if (event.key === "Enter" && rows.length && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
-    void pick(rows[selected].item);
+    const allowed = event.isTrusted && keyPickAllowed({ arrowed, gateReady: gate.ready(performance.now()) });
+    arrowed = false;
+    if (selected < 0) select(0);
+    if (allowed) void pick(rows[selected].item);
+    else rows[selected].flash("Press ↓ to choose, then Return");
   }
 });
 

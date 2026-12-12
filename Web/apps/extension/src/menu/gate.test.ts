@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
+import { keyPickAllowed, offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
 
 describe("VisibilityGate", () => {
   it("opens after 400 ms of continuous visibility", () => {
@@ -105,4 +105,13 @@ describe("Zoom", () => {
       expect(sameOffset(offsetAt(moved, zoom.k), recorded)).toBe(false);
     });
   }
+});
+
+describe("keyPickAllowed", () => {
+  it("picks on Return only after an arrow key and once the menu has been visible long enough", () => {
+    expect(keyPickAllowed({ arrowed: true, gateReady: true })).toBe(true);
+    expect(keyPickAllowed({ arrowed: false, gateReady: true })).toBe(false);
+    expect(keyPickAllowed({ arrowed: true, gateReady: false })).toBe(false);
+    expect(keyPickAllowed({ arrowed: false, gateReady: false })).toBe(false);
+  });
 });

@@ -232,7 +232,7 @@ async function fill(item: BridgeItem) {
 }
 
 async function openInEncipher(item: BridgeItem) {
-  await chrome.tabs.create({ url: `encipher://item/${item.itemID}` });
+  if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { url: `encipher://item/${item.itemID}` });
   window.close();
 }
 

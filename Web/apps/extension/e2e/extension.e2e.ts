@@ -103,6 +103,56 @@ test("inline menu lists the stub login and a pick fills both fields", async () =
   await page.close();
 });
 
+test("an early click shows a hint and a second click after 400 ms fills", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  await page.locator("#username").click();
+  const menu = await menuFrame(page);
+  const row = menu.locator("li.item").first();
+  await row.click();
+  await expect(row.locator(".early")).toHaveText("Click again to fill");
+  await expect(row.locator(".early")).toBeVisible();
+  await expect(page.locator("#password")).toHaveValue("");
+  await page.waitForTimeout(450);
+  await row.click();
+  await expect(page.locator("#password")).toHaveValue("correct horse battery staple");
+  await page.close();
+});
+
+test("clicking an autofocused field or its label opens the menu, script focus does not", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/autofocus.html`);
+  await expect(page.locator("#username")).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(page.frames().some((f) => f.url().includes("menu.html"))).toBe(false);
+  await page.locator("#username").click();
+  await menuFrame(page);
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.frames().some((f) => f.url().includes("menu.html"))).toBe(false);
+  await page.locator("label[for=password]").click();
+  await expect(page.locator("#password")).toBeFocused();
+  await menuFrame(page);
+  await page.close();
+});
+
+test("Return without an arrow key shows a hint instead of filling", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  await page.locator("#username").click();
+  const menu = await menuFrame(page);
+  await expect(menu.locator("li.item")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.locator("ul.list")).toBeFocused();
+  await page.waitForTimeout(450);
+  await page.keyboard.press("Enter");
+  await expect(menu.locator("li.item .early")).toHaveText("Press ↓ to choose, then Return");
+  await expect(page.locator("#password")).toHaveValue("");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#password")).toHaveValue("correct horse battery staple");
+  await page.close();
+});
+
 test("inline pick still fills at 125% zoom", async () => {
   const page = await context.newPage();
   await page.goto(`${base}/login.html`);
@@ -150,24 +200,25 @@ async function openPopup(over: Page): Promise<Page> {
   return popup;
 }
 
-test("popup Open in Encipher opens the item link", async () => {
+test("popup Open in Encipher opens the item link in the current tab", async () => {
   const page = await context.newPage();
   await page.goto(`${base}/login.html`);
   const popup = await openPopup(page);
   await expect(popup.locator("li.item .title")).toHaveText("Stub Login");
-  await worker.evaluate(() => {
-    const listener = (tab: chrome.tabs.Tab) => {
-      chrome.tabs.onCreated.removeListener(listener);
-      (globalThis as { opened?: string }).opened = tab.pendingUrl ?? tab.url;
-      if (tab.id !== undefined) void chrome.tabs.remove(tab.id);
-    };
-    chrome.tabs.onCreated.addListener(listener);
+  // Headless Chromium has no handler for encipher:, so record where the popup sends the tab.
+  await popup.evaluate(() => {
+    chrome.tabs.update = (async (tabId: number, props: chrome.tabs.UpdateProperties) => {
+      await chrome.storage.session.set({ opened: { tabId, url: props.url } });
+    }) as unknown as typeof chrome.tabs.update;
   });
+  const tabs = await worker.evaluate(() => chrome.tabs.query({}).then((all) => all.length));
   await popup.locator("li.item").hover();
   const closed = popup.waitForEvent("close");
   await popup.getByRole("button", { name: "Open in Encipher" }).click();
-  await expect.poll(() => worker.evaluate(() => (globalThis as { opened?: string }).opened)).toBe("encipher://item/6f1c2a4e-8b3d-4c1a-9e2f-0a1b2c3d4e5f");
   await closed;
+  const loginTab = await worker.evaluate((url) => chrome.tabs.query({ url }).then(([tab]) => tab.id), page.url());
+  expect(await worker.evaluate(() => chrome.storage.session.get("opened"))).toEqual({ opened: { tabId: loginTab, url: "encipher://item/6f1c2a4e-8b3d-4c1a-9e2f-0a1b2c3d4e5f" } });
+  expect(await worker.evaluate(() => chrome.tabs.query({}).then((all) => all.length))).toBe(tabs - 1);
   await page.close();
 });
 

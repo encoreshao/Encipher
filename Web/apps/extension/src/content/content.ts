@@ -64,7 +64,7 @@ async function openMenu(field: HTMLInputElement, kind: FieldKind, focusMenu: boo
   autoOpened.add(field);
   const attempt = opening;
   const message: ContentMessage = { kind: "openMenu", fieldKind: kind };
-  const reply = (await chrome.runtime.sendMessage(message).catch(() => undefined)) as { token?: string | null } | undefined;
+  const reply = (await chrome.runtime.sendMessage(message).catch(() => undefined)) as { token?: string } | undefined;
   if (!reply?.token || attempt !== opening || !field.isConnected) return false;
   const frame = overlay.menu(chrome.runtime.getURL(`menu.html#${reply.token}`));
   menu = { field, kind, frame, height: 0 };
@@ -116,18 +116,21 @@ chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) 
   }
 });
 
+function autoOpen(field: HTMLInputElement) {
+  const entry = fields.get(field);
+  if (!entry || field.value || autoOpened.has(field) || menu?.field === field) return;
+  void openMenu(field, entry.kind, false);
+}
+
 document.addEventListener(
   "focusin",
   (event) => {
     const field = event.target as HTMLInputElement;
     if (tabAt !== undefined && performance.now() - tabAt < GESTURE_MS) gesture = { target: field, at: tabAt };
     tabAt = undefined;
-    const entry = fields.get(field);
-    if (!entry || field.value || autoOpened.has(field) || menu?.field === field) return;
     // Pages can focus fields from script; only a real click or Tab may open the menu.
     const byUser = gesture && performance.now() - gesture.at < GESTURE_MS && gesture.target === field;
-    if (!byUser) return;
-    void openMenu(field, entry.kind, false);
+    if (byUser) autoOpen(field);
   },
   true,
 );
@@ -144,7 +147,10 @@ document.addEventListener(
 document.addEventListener(
   "pointerdown",
   (event) => {
-    if (event.isTrusted) gesture = { target: event.target, at: performance.now() };
+    if (!event.isTrusted) return;
+    const target = event.target instanceof Element ? (event.target.closest("label")?.control ?? event.target) : event.target;
+    gesture = { target, at: performance.now() };
+    if (target === document.activeElement) autoOpen(target as HTMLInputElement);
   },
   true,
 );
