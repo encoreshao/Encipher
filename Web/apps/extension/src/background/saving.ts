@@ -3,6 +3,7 @@ import type { BarMessage, BarResult, BarState, SaveContentMessage } from "../mes
 import { type Frame, TabSessions, toFrame } from "./inline";
 
 const HOLD_MS = 120_000;
+const MAX_BAR_HEIGHT = 320;
 
 export interface Held {
   frame: Frame;
@@ -11,28 +12,51 @@ export interface Held {
   at: number;
 }
 
+interface Typed {
+  origin: string;
+  value: string;
+  at: number;
+}
+
+const fresh = <T extends { at: number }>(map: Map<number, T>, tabId: number, now: number): T | undefined => {
+  const entry = map.get(tabId);
+  if (entry && now - entry.at > HOLD_MS) map.delete(tabId);
+  return map.get(tabId);
+};
+
+const expire = <T>(map: Map<number, T>, tabId: number, entry: T) => setTimeout(() => map.get(tabId) === entry && map.delete(tabId), HOLD_MS);
+
 /** Captured values live only here, in memory, until answered, the tab closes or two minutes pass. */
 export class PendingSaves {
   private held = new Map<number, Held>();
+  private usernames = new Map<number, Typed>();
 
   hold(frame: Frame, creds: { username: string; password: string }, now: number): void {
-    this.held.set(frame.tabId, { frame, username: creds.username, password: creds.password, at: now });
+    const typed = fresh(this.usernames, frame.tabId, now);
+    const username = creds.username || (typed?.origin === frame.origin ? typed.value : "");
+    const entry = { frame, username, password: creds.password, at: now };
+    this.held.set(frame.tabId, entry);
+    expire(this.held, frame.tabId, entry);
+  }
+
+  /** A two-step sign-in asks for the username on an earlier page, so remember it per tab and origin. */
+  typed(frame: Frame, value: string, now: number): void {
+    const entry = { origin: frame.origin, value, at: now };
+    this.usernames.set(frame.tabId, entry);
+    expire(this.usernames, frame.tabId, entry);
   }
 
   peek(tabId: number, now: number): Held | undefined {
-    const held = this.held.get(tabId);
-    if (held && now - held.at > HOLD_MS) this.held.delete(tabId);
-    return this.held.get(tabId);
-  }
-
-  take(tabId: number, now: number): Held | undefined {
-    const held = this.peek(tabId, now);
-    this.held.delete(tabId);
-    return held;
+    return fresh(this.held, tabId, now);
   }
 
   drop(tabId: number): void {
     this.held.delete(tabId);
+  }
+
+  forgetTab(tabId: number): void {
+    this.held.delete(tabId);
+    this.usernames.delete(tabId);
   }
 
   shouldShow(from: Frame, event: "pageReady" | "loginGone", now: number): boolean {
@@ -45,6 +69,9 @@ export class PendingSaves {
 
 interface BarSession {
   tabId: number;
+  frameId: number;
+  documentId?: string;
+  held: Held;
   itemID?: string;
   busy?: boolean;
 }
@@ -66,22 +93,21 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
     const check = await saveCheck(held);
     const offer = check.ok ? check.action === "save" || check.action === "update" : check.error === "locked";
     if (!offer) return pending.drop(tabId);
-    const token = sessions.open({ tabId, itemID: check.itemID });
+    const token = sessions.open({ tabId, ...top, held, itemID: check.itemID });
     await toFrame({ tabId, ...top }, { kind: "showSaveBar", token }).catch(() => undefined);
   }
 
-  function finish(token: string, session: BarSession): BarResult {
-    pending.drop(session.tabId);
-    sessions.consume(token, session.tabId);
+  function finish(session: BarSession): BarResult {
+    if (pending.peek(session.tabId, Date.now()) === session.held) pending.drop(session.tabId);
     return { ok: true };
   }
 
-  async function state(token: string, session: BarSession, held: Held): Promise<BarState> {
+  async function state(session: BarSession, held: Held): Promise<BarState> {
     const check = await saveCheck(held);
     const host = hostOf(held.frame.origin);
     if (!check.ok && check.error === "locked") return { locked: true, action: "save", host, username: held.username, vaults: [] };
     if (!check.ok || (check.action !== "save" && check.action !== "update")) {
-      finish(token, session);
+      finish(session);
       return { expired: true };
     }
     session.itemID = check.itemID;
@@ -90,7 +116,7 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
     return { locked: false, action: check.action, host, username: held.username, vaults };
   }
 
-  async function write(token: string, session: BarSession, held: Held, message: Extract<BarMessage, { kind: "barSave" | "barUpdate" }>): Promise<BarResult> {
+  async function write(session: BarSession, held: Held, message: Extract<BarMessage, { kind: "barSave" | "barUpdate" }>): Promise<BarResult> {
     if (message.kind === "barUpdate" && !session.itemID) return { ok: false, error: "expired" };
     if (session.busy) return { ok: false, error: "busy" };
     session.busy = true;
@@ -103,27 +129,39 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
       )
       .finally(() => (session.busy = false));
     if (!response.ok) return { ok: false, error: response.error === "locked" ? "locked" : "unavailable" };
-    return finish(token, session);
+    return finish(session);
   }
 
   async function bar(tabId: number, message: BarMessage): Promise<BarState | BarResult> {
     const session = sessions.get(message.token, tabId);
+    if (session && message.kind === "barResize") {
+      await toFrame(session, { kind: "resizeSaveBar", height: Math.min(Math.max(message.height, 0), MAX_BAR_HEIGHT) }).catch(() => undefined);
+      return { ok: true };
+    }
+    if (session && message.kind === "barClose") {
+      sessions.consume(message.token, tabId);
+      await toFrame(session, { kind: "closeSaveBar" }).catch(() => undefined);
+      return { ok: true };
+    }
+    // A newer capture in the tab, even from another frame, must never ride on the answer to this one.
     const held = session && pending.peek(tabId, Date.now());
-    if (!session || !held) return message.kind === "barState" ? { expired: true } : { ok: false, error: "expired" };
+    if (!session || held !== session.held) return message.kind === "barState" ? { expired: true } : { ok: false, error: "expired" };
     switch (message.kind) {
       case "barState":
-        return state(message.token, session, held);
+        return state(session, held);
       case "barSave":
       case "barUpdate":
-        return write(message.token, session, held, message);
+        return write(session, held, message);
       case "barNotNow":
-        return finish(message.token, session);
+        return finish(session);
       case "barNever":
         await client.request({ type: "neverSave", origin: held.frame.origin });
-        return finish(message.token, session);
+        return finish(session);
       case "barUnlock":
         await client.request({ type: "unlock" });
         return { ok: true };
+      default:
+        return { ok: false, error: "expired" };
     }
   }
 
@@ -131,6 +169,7 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
     if (routed.from === "savebar") return bar(routed.tabId, routed.message);
     const { frame, message } = routed;
     if (message.kind === "captured") pending.hold(frame, message, Date.now());
+    else if (message.kind === "typedUsername") pending.typed(frame, message.value, Date.now());
     else if (pending.shouldShow(frame, message.kind, Date.now())) await show(frame.tabId, message.kind === "pageReady" ? frame : { frameId: 0 });
     return { ok: true };
   }
@@ -139,7 +178,7 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
     handle,
     pending,
     dropTab(tabId: number) {
-      pending.drop(tabId);
+      pending.forgetTab(tabId);
       sessions.dropTab(tabId);
     },
   };

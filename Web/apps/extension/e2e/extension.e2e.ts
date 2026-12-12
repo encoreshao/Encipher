@@ -270,6 +270,10 @@ test("popup Fill fills the login page", async () => {
 
 test("signing in with a new password offers to save it, and Save sends it to the app", async () => {
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    const seen: unknown[] = ((window as unknown as { seen: unknown[] }).seen = []);
+    addEventListener("message", (event) => seen.push(event.data));
+  });
   await page.goto(`${base}/login.html`);
   await page.locator("#username").fill("carol@example.com");
   await page.locator("#password").fill("a brand new password");
@@ -293,5 +297,6 @@ test("signing in with a new password offers to save it, and Save sends it to the
   await expect(bar.locator("h1")).toHaveText("Saved");
   expect(requests().filter((r) => r.type === "save")).toEqual([expect.objectContaining({ origin: `${base}`, username: "carol@example.com", password: "a brand new password", vaultID: "v1" })]);
   await expect.poll(() => page.frames().some((f) => f.url().includes("savebar.html"))).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { seen: unknown[] }).seen)).toEqual([]);
   await page.close();
 });

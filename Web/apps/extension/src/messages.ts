@@ -9,7 +9,11 @@ export type PopupMessage =
   | { kind: "openWelcome" }
   | { kind: "refreshToolbar" };
 
-export type SaveContentMessage = { kind: "captured"; username: string; password: string } | { kind: "loginGone" } | { kind: "pageReady" };
+export type SaveContentMessage =
+  | { kind: "captured"; username: string; password: string }
+  | { kind: "typedUsername"; value: string }
+  | { kind: "loginGone" }
+  | { kind: "pageReady" };
 
 export type ContentMessage = { kind: "openMenu"; fieldKind: FieldKind } | SaveContentMessage;
 
@@ -31,7 +35,9 @@ export type BarMessage =
   | { kind: "barUpdate"; token: string }
   | { kind: "barNotNow"; token: string }
   | { kind: "barNever"; token: string }
-  | { kind: "barUnlock"; token: string };
+  | { kind: "barUnlock"; token: string }
+  | { kind: "barResize"; token: string; height: number }
+  | { kind: "barClose"; token: string };
 
 export type BarState =
   | { locked: boolean; action: "save" | "update"; host: string; username: string; vaults: BridgeVaultSummary[] }
@@ -46,4 +52,6 @@ export type ToContent =
   | { kind: "closeMenu" }
   | { kind: "resizeMenu"; height: number }
   | { kind: "openMenuAtFocus" }
-  | { kind: "showSaveBar"; token: string };
+  | { kind: "showSaveBar"; token: string }
+  | { kind: "resizeSaveBar"; height: number }
+  | { kind: "closeSaveBar" };

@@ -12,10 +12,8 @@ let opening = 0;
 let gesture: { target: EventTarget | null; at: number } | undefined;
 let tabAt: number | undefined;
 const GESTURE_MS = 1_000;
-const RECENT_USERNAME_MS = 120_000;
 const LOGIN_GONE_MS = 5_000;
 let saveBar: HTMLIFrameElement | undefined;
-let recentUsername: { value: string; at: number } | undefined;
 let lastCaptured = "";
 let goneWatch: ReturnType<typeof setInterval> | undefined;
 const menuOrigin = new URL(chrome.runtime.getURL("")).origin;
@@ -107,8 +105,7 @@ function closeSaveBar() {
 }
 
 function capture(scope: ParentNode) {
-  const recent = recentUsername && performance.now() - recentUsername.at < RECENT_USERNAME_MS ? recentUsername.value : undefined;
-  const found = pickCredentials(scope, recent);
+  const found = pickCredentials(scope);
   if (!found) return;
   // An SPA or XHR sign-in never navigates, so the login counts as done when its password field goes away.
   clearInterval(goneWatch);
@@ -123,12 +120,6 @@ function capture(scope: ParentNode) {
   lastCaptured = key;
   send({ kind: "captured", username: found.username, password: found.password });
 }
-
-addEventListener("message", (event) => {
-  if (!saveBar || event.source !== saveBar.contentWindow || event.origin !== menuOrigin) return;
-  if (event.data?.kind === "encipherBarClose") closeSaveBar();
-  else if (event.data?.kind === "encipherBarHeight" && Number.isFinite(event.data.height)) saveBar.style.height = `${Math.min(Math.max(event.data.height, 0), 320)}px`;
-});
 
 chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
@@ -158,6 +149,12 @@ chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) 
       saveBar = overlay.menu(chrome.runtime.getURL(`savebar.html#${message.token}`), "savebar");
       overlay.attach();
       watchMoves(saveBar);
+      return false;
+    case "resizeSaveBar":
+      if (saveBar) saveBar.style.height = `${message.height}px`;
+      return false;
+    case "closeSaveBar":
+      closeSaveBar();
       return false;
   }
 });
@@ -235,10 +232,10 @@ document.addEventListener(
   true,
 );
 document.addEventListener(
-  "input",
+  "change",
   (event) => {
     const field = event.target as HTMLInputElement;
-    if (fields.get(field)?.kind === "username" && field.value) recentUsername = { value: field.value, at: performance.now() };
+    if (event.isTrusted && fields.get(field)?.kind === "username" && field.value) send({ kind: "typedUsername", value: field.value });
   },
   true,
 );

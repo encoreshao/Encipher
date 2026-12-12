@@ -15,18 +15,44 @@ describe("PendingSaves", () => {
     const saves = new PendingSaves();
     saves.hold(top, creds, 0);
     expect(saves.peek(7, 120_000)).toMatchObject(creds);
-    expect(saves.take(7, 120_001)).toBeUndefined();
+    expect(saves.peek(7, 120_001)).toBeUndefined();
     expect(saves.peek(7, 1)).toBeUndefined();
   });
 
-  it("is used up by take and forgets dropped tabs", () => {
+  it("lets go of held values after two minutes even if nothing reads them", () => {
+    vi.useFakeTimers();
     const saves = new PendingSaves();
     saves.hold(top, creds, 0);
-    expect(saves.take(7, 1)).toMatchObject({ ...creds, frame: top });
-    expect(saves.take(7, 2)).toBeUndefined();
+    saves.typed(top, "alice", 0);
+    vi.advanceTimersByTime(120_000);
+    expect((saves as unknown as { held: Map<number, unknown>; usernames: Map<number, unknown> }).held.size).toBe(0);
+    expect((saves as unknown as { usernames: Map<number, unknown> }).usernames.size).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("forgets dropped tabs", () => {
+    const saves = new PendingSaves();
     saves.hold(top, creds, 0);
     saves.drop(7);
     expect(saves.peek(7, 1)).toBeUndefined();
+  });
+
+  it("fills a missing username from one typed in the same tab and origin in the last two minutes", () => {
+    const saves = new PendingSaves();
+    const next = { ...top, documentId: "password-page" };
+    saves.typed(top, "alice", 0);
+    saves.hold(next, { username: "", password: "pw" }, 1_000);
+    expect(saves.peek(7, 1_000)?.username).toBe("alice");
+    saves.hold(next, { username: "bob", password: "pw" }, 1_000);
+    expect(saves.peek(7, 1_000)?.username).toBe("bob");
+    saves.hold({ ...next, origin: "https://evil.example" }, { username: "", password: "pw" }, 1_000);
+    expect(saves.peek(7, 1_000)?.username).toBe("");
+    saves.hold(next, { username: "", password: "pw" }, 120_001);
+    expect(saves.peek(7, 120_001)?.username).toBe("");
+    saves.typed(top, "carol", 0);
+    saves.forgetTab(7);
+    saves.hold(next, { username: "", password: "pw" }, 1);
+    expect(saves.peek(7, 1)?.username).toBe("");
   });
 
   it("shows on a new top-frame document, not the one that captured or a subframe", () => {
@@ -67,11 +93,16 @@ describe("route for saving", () => {
     expect(at(content, { kind: "pageReady" })).toBeNull();
     expect(at({ ...content, frameId: 0 }, { kind: "pageReady" })).toMatchObject({ from: "content", message: { kind: "pageReady" } });
     expect(at(content, { kind: "loginGone" })).toMatchObject({ from: "content", message: { kind: "loginGone" } });
+    expect(at(content, { kind: "typedUsername", value: "alice" })).toMatchObject({ from: "content", message: { kind: "typedUsername", value: "alice" } });
+    expect(at(content, { kind: "typedUsername", value: 3 })).toBeNull();
   });
 
   it("accepts bar messages only from the extension's save bar page in a tab", () => {
     expect(at(bar, { kind: "barSave", token: "t", vaultID: "v" })).toEqual({ from: "savebar", tabId: 7, message: { kind: "barSave", token: "t", vaultID: "v" } });
     expect(at(bar, { kind: "barNever", token: "t" })).toEqual({ from: "savebar", tabId: 7, message: { kind: "barNever", token: "t" } });
+    expect(at(bar, { kind: "barResize", token: "t", height: 120 })).toMatchObject({ from: "savebar", message: { kind: "barResize", height: 120 } });
+    expect(at(bar, { kind: "barResize", token: "t", height: "big" })).toBeNull();
+    expect(at(bar, { kind: "barClose", token: "t" })).toMatchObject({ from: "savebar", message: { kind: "barClose" } });
     expect(at(bar, { kind: "barSave", token: "t", vaultID: 4 })).toBeNull();
     expect(at({ ...bar, tab: undefined }, { kind: "barState", token: "t" })).toBeNull();
     expect(at(bar, { kind: "menuPick", token: "t", itemID: "x" })).toBeNull();
@@ -96,11 +127,11 @@ describe("saving", () => {
   const setup = (answers: Partial<Record<BridgeRequest["type"], Partial<BridgeResponse>>>, state = "ready") => {
     const request = vi.fn(async (r: BridgeRequest): Promise<BridgeResponse> => ({ id: 1, ok: true, ...answers[r.type] }));
     const saves = saving({ state: async () => ({ kind: state }), request } as unknown as BridgeClient);
-    const content = (message: { kind: "captured"; username: string; password: string } | { kind: "pageReady" } | { kind: "loginGone" }, frame = top) =>
+    const content = (message: Extract<Parameters<typeof saves.handle>[0], { from: "content" }>["message"], frame = top) =>
       saves.handle({ from: "content", frame, message });
     const bar = (message: Parameters<typeof saves.handle>[0] extends infer R ? (R extends { from: "savebar"; message: infer M } ? M : never) : never) =>
       saves.handle({ from: "savebar", tabId: 7, message });
-    const shownToken = () => (sendMessage.mock.calls.at(-1) as unknown as [number, { kind: string; token: string }, object])?.[1].token;
+    const shownToken = () => (sendMessage.mock.calls as unknown as [number, { kind: string; token: string }, object][]).filter(([, m]) => m.kind === "showSaveBar").at(-1)?.[1].token as string;
     return { request, saves, content, bar, shownToken };
   };
   const capturedThenNavigated = async (s: ReturnType<typeof setup>) => {
@@ -201,6 +232,31 @@ describe("saving", () => {
     expect(await s.bar({ kind: "barNever", token: s.shownToken() })).toEqual({ ok: true });
     expect(s.request).toHaveBeenCalledWith({ type: "neverSave", origin: "https://example.com" });
     expect(s.saves.pending.peek(7, Date.now())).toBeUndefined();
+  });
+
+  it("never saves a capture other than the one the bar shows", async () => {
+    const s = setup({ saveCheck: { action: "save" }, save: { itemID: "new" } });
+    await capturedThenNavigated(s);
+    const token = s.shownToken();
+    expect(await s.bar({ kind: "barState", token })).toMatchObject({ host: "example.com", username: "alice" });
+    await s.content({ kind: "captured", username: "mallory", password: "planted" }, { tabId: 7, frameId: 9, documentId: "ad", origin: "https://evil.example" });
+    expect(await s.bar({ kind: "barSave", token })).toEqual({ ok: false, error: "expired" });
+    expect(s.request.mock.calls.map(([r]) => r.type)).not.toContain("save");
+  });
+
+  it("resizes and closes the bar in the top document only through a live token", async () => {
+    const s = setup({ saveCheck: { action: "save" } });
+    await capturedThenNavigated(s);
+    const token = s.shownToken();
+    await s.bar({ kind: "barResize", token, height: 900 });
+    expect(sendMessage).toHaveBeenLastCalledWith(7, { kind: "resizeSaveBar", height: 320 }, { documentId: "next" });
+    await s.bar({ kind: "barResize", token: "guess", height: 10 });
+    await s.bar({ kind: "barClose", token: "guess" });
+    expect(sendMessage).toHaveBeenCalledTimes(2);
+    await s.bar({ kind: "barNotNow", token });
+    await s.bar({ kind: "barClose", token });
+    expect(sendMessage).toHaveBeenLastCalledWith(7, { kind: "closeSaveBar" }, { documentId: "next" });
+    expect(await s.bar({ kind: "barClose", token })).toEqual({ ok: false, error: "expired" });
   });
 
   it("forgets a closed tab", async () => {

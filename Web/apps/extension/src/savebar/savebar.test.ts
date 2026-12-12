@@ -8,7 +8,7 @@ const sendMessage = vi.fn(async (message: { kind: string }) =>
 
 beforeAll(async () => {
   vi.stubGlobal("chrome", { runtime: { sendMessage } });
-  document.body.innerHTML = `<main id="root"></main>`;
+  document.body.innerHTML = `<main id="root" role="dialog" aria-labelledby="title"></main>`;
   await import("./savebar");
   await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("Save login for example.com?"));
 });
@@ -22,11 +22,22 @@ describe("save bar", () => {
     expect(document.querySelector("select")).toBeNull();
   });
 
+  it("is a labelled dialog that leaves focus with the page", () => {
+    const main = document.getElementById("root") as HTMLElement;
+    expect(main.getAttribute("role")).toBe("dialog");
+    expect(document.getElementById(main.getAttribute("aria-labelledby") as string)?.textContent).toBe("Save login for example.com?");
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("sizes itself through the background, never by posting to the page", () => {
+    expect(sendMessage).toHaveBeenCalledWith({ kind: "barResize", token: "token-1", height: expect.any(Number) });
+  });
+
   it("ignores a scripted click or Return on Save", async () => {
     buttonNamed("Save").click();
     buttonNamed("Save").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     buttonNamed("Never for this site").click();
     await Promise.resolve();
-    expect(sendMessage.mock.calls.map(([m]) => m.kind)).toEqual(["barState"]);
+    expect(sendMessage.mock.calls.map(([m]) => m.kind).filter((kind) => kind !== "barResize")).toEqual(["barState"]);
   });
 });

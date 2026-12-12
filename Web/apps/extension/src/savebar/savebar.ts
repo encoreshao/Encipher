@@ -12,7 +12,7 @@ let lockedSince: number | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const send = <T>(message: BarMessage): Promise<T | undefined> => chrome.runtime.sendMessage(message).catch(() => undefined);
-const close = () => parent.postMessage({ kind: "encipherBarClose" }, "*");
+const close = () => void send({ kind: "barClose", token });
 
 function show(title: string, detail?: string, buttons: HTMLButtonElement[] = [], extra?: Node) {
   clearTimeout(timer);
@@ -21,7 +21,9 @@ function show(title: string, detail?: string, buttons: HTMLButtonElement[] = [],
   logo.src = "icons/icon-32.png";
   logo.alt = "";
   const text = el("div");
-  text.append(el("h1", undefined, title));
+  const heading = el("h1", undefined, title);
+  heading.id = "title";
+  text.append(heading);
   if (detail !== undefined) text.append(el("p", undefined, detail));
   head.append(logo, text);
   const nodes: Node[] = [head];
@@ -32,7 +34,7 @@ function show(title: string, detail?: string, buttons: HTMLButtonElement[] = [],
     nodes.push(row);
   }
   root.replaceChildren(...nodes);
-  parent.postMessage({ kind: "encipherBarHeight", height: Math.ceil(document.body.getBoundingClientRect().height) }, "*");
+  void send({ kind: "barResize", token, height: Math.ceil(document.body.getBoundingClientRect().height) });
 }
 
 let hintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,7 +53,9 @@ function button(label: string, className: string, action: () => void): HTMLButto
     if (!event.isTrusted) return;
     // Return and Space produce a click with no pointer behind it.
     const byKey = event.detail === 0;
-    if (byKey ? keyPickAllowed({ arrowed: keyed, gateReady: gate.ready() }) : gate.pointerAllowed(event)) return action();
+    const allowed = byKey ? keyPickAllowed({ arrowed: keyed, gateReady: gate.ready() }) : gate.pointerAllowed(event);
+    if (byKey) keyed = false;
+    if (allowed) return action();
     hint(byKey ? "Press Tab to choose, then Return" : "Click again");
   });
   return node;
