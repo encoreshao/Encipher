@@ -341,6 +341,7 @@ final class AppModel {
     @ObservationIgnored private var neverSaveCache: Set<String>?
     @ObservationIgnored private var neverSaveWrite: Task<Void, Never>?
 
+    /// Empty if there is none, or it can't be opened (e.g. sealed before a vault key rotation).
     func neverSaveDomains() async -> Set<String> {
         if let neverSaveCache { return neverSaveCache }
         await neverSaveWrite?.value
@@ -358,8 +359,7 @@ final class AppModel {
     }
 
     func addNeverSaveDomain(_ domain: String) async {
-        _ = await neverSaveDomains()
-        guard var domains = neverSaveCache else { return }
+        var domains = await neverSaveDomains()
         domains.insert(domain)
         neverSaveCache = domains
         let previous = neverSaveWrite
@@ -370,6 +370,15 @@ final class AppModel {
                   let sealed = try? await session.sealLocalCache(data, name: Self.neverSaveName) else { return }
             try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? sealed.write(to: url, options: .atomic)
+        }
+    }
+
+    func clearNeverSaveDomains() {
+        neverSaveCache = []
+        let previous = neverSaveWrite
+        neverSaveWrite = Task {
+            await previous?.value
+            if let url = Self.neverSaveURL { try? FileManager.default.removeItem(at: url) }
         }
     }
 
@@ -630,7 +639,7 @@ final class AppModel {
 
     func deleteVaultFromThisDevice() async {
         clearGeneratorHistory()
-        neverSaveCache = nil
+        clearNeverSaveDomains()
         vaultRemovedFromICloud = false
         do {
             try await session?.deleteLocalVault()
