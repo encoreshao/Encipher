@@ -259,7 +259,15 @@ private struct WideVaultView: View {
         .onChange(of: model.allItems.map(\.id)) { _, ids in
             if case .item(let id)? = selection, !ids.contains(id) { selection = nil }
         }
-        .onChange(of: model.currentVault?.id) { selection = nil }
+        .onChange(of: model.currentVault?.id) {
+            if case .item(let id)? = selection, model.allItems.contains(where: { $0.id == id }) { return }
+            selection = nil
+        }
+        .task(id: model.phase == .unlocked ? model.pendingItemID : nil) {
+            guard let id = model.pendingItemID, model.phase == .unlocked else { return }
+            if await model.showVault(containing: id) { selection = .item(id) }
+            model.pendingItemID = nil
+        }
     }
 
     private var listColumn: some View {

@@ -55,7 +55,14 @@ struct EncipherApp: App {
                 #if os(macOS)
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onOpenURL { url in
-                    if case .connect = BrowserLink(url) { BrowserSetup.connectChrome() }
+                    switch BrowserLink(url) {
+                    case .connect: BrowserSetup.connectChrome()
+                    case .item(let id):
+                        NSApp.unhide(nil)
+                        NSApp.activate()
+                        model.pendingItemID = id
+                    case nil: break
+                    }
                 }
                 #endif
         }

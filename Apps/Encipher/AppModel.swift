@@ -25,6 +25,8 @@ final class AppModel {
     }
 
     private(set) var phase: Phase = .loading
+    /// An item a link asked to open; the vault list consumes it once unlocked.
+    var pendingItemID: UUID?
     /// Filtered by `searchText`; `allItems` is the unfiltered vault.
     private(set) var items: [VaultItem] = []
     private(set) var allItems: [VaultItem] = []
@@ -523,6 +525,16 @@ final class AppModel {
         emptyFolders = []
         searchText = ""
         await refreshItems()
+    }
+
+    /// Switches to the vault holding the live item; false when no vault has it.
+    func showVault(containing itemID: UUID) async -> Bool {
+        guard let session else { return false }
+        for vault in vaults where (try? await session.items(inVault: vault.id))?.contains(where: { $0.id == itemID }) == true {
+            await switchVault(to: vault.id)
+            return true
+        }
+        return false
     }
 
     /// Creates a vault and switches to it.
