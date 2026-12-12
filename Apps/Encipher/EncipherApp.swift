@@ -53,6 +53,7 @@ struct EncipherApp: App {
                     await model.start()
                 }
                 #if os(macOS)
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onOpenURL { url in
                     if case .connect = BrowserLink(url) { BrowserSetup.connectChrome() }
                 }

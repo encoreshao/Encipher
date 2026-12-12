@@ -272,6 +272,7 @@ lockButton.addEventListener("click", () => void lock());
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 search.addEventListener("input", () => {
   clearTimeout(searchTimer);
+  select(-1, false);
   searchTimer = setTimeout(() => void renderItems(), 150);
 });
 

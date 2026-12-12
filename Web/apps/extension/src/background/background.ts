@@ -74,7 +74,7 @@ async function paintToolbar(tabId: number, url: string | undefined, generation: 
   const icon = ++iconGeneration;
   let count: number | undefined;
   if (client.isConnected) {
-    const suggestions = await client.request({ type: "suggestions", origin: url });
+    const suggestions = await client.request({ type: "suggestions", origin: url }, { reuseOnly: true });
     if (suggestions.ok) count = suggestions.items?.length ?? 0;
   }
   if (generations.get(tabId) !== generation) return;

@@ -56,7 +56,7 @@ export class BridgeClient {
     return this.transient;
   }
 
-  async request(request: BridgeRequest): Promise<BridgeResponse> {
+  async request(request: BridgeRequest, options: { reuseOnly?: boolean } = {}): Promise<BridgeResponse> {
     const stored = (await chrome.storage.local.get(["pairID", "key", "seq"])) as Stored;
     if (!stored.pairID || !stored.key) return unavailable(0);
     const { pairID } = stored;
@@ -65,6 +65,7 @@ export class BridgeClient {
 
     // Sends go out one at a time so sequence numbers reach the app in order.
     const sent = this.sending.then(async () => {
+      if (options.reuseOnly && !this.port) return { seq: 0, reply: Promise.resolve(null) };
       this.seq = Math.max(this.seq ?? 0, stored.seq ?? 0) + 1;
       const seq = this.seq;
       await chrome.storage.local.set({ seq });

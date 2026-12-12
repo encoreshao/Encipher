@@ -12,8 +12,7 @@ enum BrowserSetup {
     static func connectChrome() {
         NSApp.unhide(nil)
         NSApp.activate()
-        guard !BrowserHostInstaller.isInstalled else { return }
-        install()
+        if BrowserHostInstaller.isInstalled { BrowserHostInstaller.refresh() } else { install() }
     }
 
     static func offerAfterOnboarding() {
@@ -21,7 +20,7 @@ enum BrowserSetup {
         UserDefaults.standard.set(true, forKey: offeredKey)
         let alert = NSAlert()
         alert.messageText = String(localized: "Use Encipher in Chrome?")
-        alert.informativeText = String(localized: "Fill passwords in Chrome from Encipher. You’ll install the Encipher extension next.")
+        alert.informativeText = String(localized: "Fill passwords in Chrome from Encipher. After this, add the Encipher extension to Chrome.")
         alert.addButton(withTitle: String(localized: "Not Now"))
         alert.addButton(withTitle: String(localized: "Set Up…"))
         guard alert.runModal() == .alertSecondButtonReturn else { return }
