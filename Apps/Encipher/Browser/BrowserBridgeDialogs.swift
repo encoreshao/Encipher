@@ -7,7 +7,7 @@ enum BrowserBridgeDialogs {
     static func approvePairing(browser: String, code: [String]) -> Bool {
         ask(
             title: String(localized: "Connect \(browser) to Encipher?"),
-            message: String(localized: "Connect only if \(browser) shows the same four words:\n\n\(code.joined(separator: "  "))"),
+            message: String(localized: "Connect only if \(browser) shows the same four words:\n\n\(code.joined(separator: "  "))\n\nTo see them, click the Encipher icon in \(browser)’s toolbar."),
             confirm: String(localized: "Connect")
         )
     }
@@ -21,12 +21,15 @@ enum BrowserBridgeDialogs {
     }
 
     private static func ask(title: String, message: String, confirm: String) -> Bool {
+        NSApp.unhide(nil)
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: confirm)
+        alert.window.level = .modalPanel
+        alert.window.orderFrontRegardless()
         return alert.runModal() == .alertSecondButtonReturn
     }
 
