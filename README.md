@@ -37,6 +37,7 @@ Encipher is a password manager built only for Mac, iPhone and iPad. Save a login
 | **Moving out** | Export logins and notes as a plain CSV that other password managers can import |
 | **Languages** | English, 简体中文, Français and 日本語, with light and dark appearance |
 | **Website icons** | Fetched straight from each site, never through a third-party service, and stored encrypted |
+| **Browser extension** | Chrome on the Mac: search, fill, copy and verification codes from the toolbar, backed by the Encipher app |
 
 ## How it protects you
 
@@ -72,9 +73,11 @@ Encipher is written in Swift and SwiftUI. It targets macOS 14 and iOS 17, and us
 |---|---|
 | `Packages/EncipherKit` | Core Swift package: crypto, models, storage, vault session, sync, TOTP, generator, AutoFill matching |
 | `Apps/Encipher` | SwiftUI app (iOS + macOS) |
+| `Apps/EncipherBrowserHelper` | Native messaging helper that connects Chrome to the app |
 | `Apps/EncipherAutoFill` | AutoFill credential provider extension (iOS + macOS) |
 | `Apps/Shared` | Code compiled into both the app and the extension, including the brand mark |
 | `Apps/EncipherUITests` | UI tests for onboarding, items, folders and settings |
+| `Web/apps/extension` | Chrome extension (TypeScript, Manifest V3); `npm run build` writes `dist/chromium` |
 | `scripts/render-app-icon.sh` | Renders the app icons from `Apps/Shared/BrandMark.swift` |
 | `project.yml` | XcodeGen spec; the `.xcodeproj` is generated, not committed |
 | `docs/BACKUP_FORMAT.md` | Encrypted backup format, with a reference decryptor (`docs/decrypt_backup.py`) |
