@@ -17,7 +17,7 @@ enum BrowserHostInstaller {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.directoryURL = chromeFolder
-        panel.message = String(localized: "Choose the “Chrome” folder so Encipher can connect to Chrome.")
+        panel.message = String(localized: "Click Allow so Encipher can connect to Chrome.")
         panel.prompt = String(localized: "Allow")
         guard panel.runModal() == .OK, let folder = panel.url else { return nil }
         guard folder.lastPathComponent == "Chrome" else { return String(localized: "Choose the folder named “Chrome”.") }

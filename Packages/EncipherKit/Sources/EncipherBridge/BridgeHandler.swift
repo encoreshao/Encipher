@@ -22,6 +22,7 @@ public protocol BridgeVault: AnyObject {
     var isUnlocked: Bool { get }
     var appVersion: String { get }
     func requestUnlock()
+    func lock()
     /// Logins in every vault, recently used first.
     func allLogins() async -> [BridgeVaultItem]
     func search(_ query: String) async -> [BridgeVaultItem]
@@ -52,6 +53,9 @@ public final class BridgeHandler {
             return BridgeResponse(id: id, state: vault.isUnlocked ? "unlocked" : "locked", appVersion: vault.appVersion)
         case "unlock":
             vault.requestUnlock()
+            return BridgeResponse(id: id)
+        case "lock":
+            vault.lock()
             return BridgeResponse(id: id)
         default:
             break

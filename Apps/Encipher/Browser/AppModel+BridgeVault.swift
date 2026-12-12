@@ -19,6 +19,10 @@ extension AppModel: BridgeVault {
         }
     }
 
+    func lock() {
+        Task { await lock() }
+    }
+
     func allLogins() async -> [BridgeVaultItem] {
         await browserLogins()
     }

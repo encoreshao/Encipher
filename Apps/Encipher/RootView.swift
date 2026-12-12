@@ -17,6 +17,9 @@ struct RootView: View {
             if let recoveryKey = model.pendingRecoveryKey {
                 RecoveryKeyView(recoveryKey: recoveryKey) {
                     model.pendingRecoveryKey = nil
+                    #if os(macOS)
+                    BrowserSetup.offerAfterOnboarding()
+                    #endif
                 }
             } else {
                 switch model.phase {

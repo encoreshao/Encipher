@@ -65,6 +65,9 @@ targets:
       properties:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
         CFBundleDisplayName: Encipher
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ekohe.encipher
+            CFBundleURLSchemes: [encipher]
         UIBackgroundModes: [remote-notification, fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.ekohe.encipher.refresh]
         UTExportedTypeDeclarations:

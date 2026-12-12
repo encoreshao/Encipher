@@ -17,6 +17,7 @@ final class FakeVault: BridgeVault {
     private(set) var copied: [String] = []
 
     func requestUnlock() { unlockRequests += 1 }
+    func lock() { isUnlocked = false }
     func allLogins() async -> [BridgeVaultItem] { logins }
     func search(_ query: String) async -> [BridgeVaultItem] { logins.filter { $0.item.title.localizedCaseInsensitiveContains(query) } }
     func confirmFill(title: String, savedFor: String, on origin: String) async -> Bool {
@@ -51,6 +52,11 @@ private func login(_ title: String, url: String, mode: URLMatchMode? = nil, totp
         vault.isUnlocked = false
         let response = await handler.handle(BridgeRequest(id: 1, type: "status"))
         #expect(response.ok && response.state == "locked" && response.appVersion == "1.0")
+    }
+
+    @Test func lockRequestLocksTheVault() async {
+        let response = await handler.handle(BridgeRequest(id: 1, type: "lock"))
+        #expect(response.ok && !vault.isUnlocked)
     }
 
     @Test func lockedVaultRefusesEverythingButStatus() async {

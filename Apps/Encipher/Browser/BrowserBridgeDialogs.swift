@@ -7,7 +7,7 @@ enum BrowserBridgeDialogs {
     static func approvePairing(browser: String, code: [String]) -> Bool {
         ask(
             title: String(localized: "Connect \(browser) to Encipher?"),
-            message: String(localized: "Connect only if \(browser) shows the same four words:\n\n\(code.joined(separator: "  "))\n\nTo see them, click the Encipher icon in \(browser)’s toolbar."),
+            message: String(localized: "Connect only if \(browser) shows the same four words:\n\n\(code.joined(separator: "  "))\n\nTo see them, look at the Encipher tab or popup in \(browser)."),
             confirm: String(localized: "Connect")
         )
     }

@@ -1,3 +1,4 @@
+import EncipherBridge
 import SwiftUI
 
 #if os(iOS)
@@ -51,6 +52,11 @@ struct EncipherApp: App {
                     #endif
                     await model.start()
                 }
+                #if os(macOS)
+                .onOpenURL { url in
+                    if case .connect = BrowserLink(url) { BrowserSetup.connectChrome() }
+                }
+                #endif
         }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
