@@ -134,15 +134,18 @@ async function fill(item: BridgeItem) {
   if (tab?.id === undefined) return;
   const result = await send<BridgeResponse & { filled?: boolean }>({ kind: "fill", itemID: item.itemID, tabID: tab.id });
   if (result.ok && result.filled) return window.close();
+  if (result.error === "locked") return refresh();
   if (result.error === "declined") return message("Not filled: this login isn't saved for this site.", button("Back", refresh));
   if (result.ok) return message("No login form found on this page. Copy the password instead.", button("Back", refresh));
   if (result.error === "badRequest") return message("This page can't be filled.", button("Back", refresh));
   message("Encipher didn't respond.", button("Retry", refresh, true));
 }
 
-async function copy(item: BridgeItem, field: "username" | "password" | "totp") {
+async function copy(item: BridgeItem, field: "username" | "password" | "totp"): Promise<void> {
   const response = await request({ type: "copy", itemID: item.itemID, field });
-  if (response.ok) window.close();
+  if (response.ok) return window.close();
+  if (response.error === "locked") return refresh();
+  message("Encipher didn't respond.", button("Retry", refresh, true));
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
