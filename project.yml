@@ -7,6 +7,7 @@ options:
     macOS: "14.0"
   createIntermediateGroups: true
   developmentLanguage: en
+  # XcodeGen 2.46 emits platformFilter = maccatalyst for platformFilter: macOS, which drops the helper from the Mac build.
   postGenCommand: sed -i '' 's/platformFilter = maccatalyst;/platformFilters = (macos, );/' Encipher.xcodeproj/project.pbxproj
 
 configFiles:
