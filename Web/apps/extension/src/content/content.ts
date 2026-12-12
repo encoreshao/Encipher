@@ -82,6 +82,7 @@ function codeFields(): HTMLInputElement[] {
 }
 
 function openAtFocus(): Promise<boolean> {
+  refresh();
   const focused = document.activeElement instanceof HTMLInputElement ? document.activeElement : undefined;
   const entry = focused && fields.get(focused);
   if (focused && entry) return openMenu(focused, entry.kind, true);
@@ -126,6 +127,7 @@ document.addEventListener(
   "focusin",
   (event) => {
     const field = event.target as HTMLInputElement;
+    if (field instanceof HTMLInputElement && !fields.has(field)) refresh();
     if (tabAt !== undefined && performance.now() - tabAt < GESTURE_MS) gesture = { target: field, at: tabAt };
     tabAt = undefined;
     // Pages can focus fields from script; only a real click or Tab may open the menu.
@@ -149,6 +151,8 @@ document.addEventListener(
   (event) => {
     if (!event.isTrusted) return;
     const target = event.target instanceof Element ? (event.target.closest("label")?.control ?? event.target) : event.target;
+    // Fields shown by a style or class change aren't observed, so detect them when the user reaches one.
+    if (target instanceof HTMLInputElement && !fields.has(target)) refresh();
     gesture = { target, at: performance.now() };
     if (target === document.activeElement) autoOpen(target as HTMLInputElement);
   },

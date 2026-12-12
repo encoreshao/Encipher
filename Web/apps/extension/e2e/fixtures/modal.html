@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><title>Sign in</title>
+    <style>.modal { display: none; } .modal.open { display: block; }</style>
+  </head>
+  <body>
+    <button id="open" type="button" onclick="document.querySelector('.modal').classList.add('open')">Sign in</button>
+    <form class="modal">
+      <input id="username" name="username" autocomplete="username" style="width: 240px; height: 32px" />
+      <input id="password" name="password" type="password" autocomplete="current-password" style="width: 240px; height: 32px" />
+    </form>
+  </body>
+</html>

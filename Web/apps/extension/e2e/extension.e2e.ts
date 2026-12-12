@@ -153,6 +153,17 @@ test("Return without an arrow key shows a hint instead of filling", async () => 
   await page.close();
 });
 
+test("a login form shown by a class change opens the menu on click", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/modal.html`);
+  await page.waitForTimeout(300);
+  await page.locator("#open").click();
+  await page.locator("#username").click();
+  const menu = await menuFrame(page);
+  await expect(menu.locator("li.item")).toHaveCount(1);
+  await page.close();
+});
+
 test("inline pick still fills at 125% zoom", async () => {
   const page = await context.newPage();
   await page.goto(`${base}/login.html`);
