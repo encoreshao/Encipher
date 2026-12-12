@@ -30,6 +30,12 @@ struct EncipherApp: App {
             UserDefaults.standard.removePersistentDomain(forName: bundleID)
         }
         #endif
+        #if os(macOS)
+        let model = AppModel()
+        _model = State(initialValue: model)
+        // Started here, not in a view's task, so a hidden launch by the browser helper still listens.
+        BrowserBridgeServer.startIfNeeded(model: model)
+        #endif
     }
     #if os(macOS)
     @AppStorage(SettingsView.showMenuBarExtraKey) private var showsMenuBarExtra = true

@@ -1,3 +1,4 @@
+import EncipherBridge
 import EncipherCrypto
 import EncipherModels
 import EncipherStorage
@@ -360,6 +361,19 @@ final class AppModel {
             case (nil, nil): lhs.modifiedAt > rhs.modifiedAt
             }
         }
+    }
+
+    /// Logins in every vault, recently used first, each with the vault it's in.
+    func browserLogins() async -> [BridgeVaultItem] {
+        guard let session else { return [] }
+        var entries: [UUID: BridgeVaultItem] = [:]
+        for vault in vaults {
+            for item in (try? await session.items(inVault: vault.id)) ?? [] {
+                guard case .login = item.content else { continue }
+                entries[item.id] = BridgeVaultItem(item: item, vaultID: vault.id, vaultName: vault.name, vaultColorIndex: vault.colorIndex)
+            }
+        }
+        return recentFirst(entries.values.map(\.item)).compactMap { entries[$0.id] }
     }
 
     // MARK: Folders
