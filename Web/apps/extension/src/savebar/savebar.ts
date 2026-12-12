@@ -56,7 +56,7 @@ function button(label: string, className: string, action: () => void): HTMLButto
     const allowed = byKey ? keyPickAllowed({ arrowed: keyed, gateReady: gate.ready() }) : gate.pointerAllowed(event);
     if (byKey) keyed = false;
     if (allowed) return action();
-    hint(byKey ? "Press Tab to choose, then Return" : "Click again");
+    hint(byKey ? "Press ← or → to choose, then Return" : "Click again");
   });
   return node;
 }
@@ -82,7 +82,11 @@ async function write(message: Extract<BarMessage, { kind: "barSave" | "barUpdate
     setTimeout(close, 2000);
     return;
   }
-  if (result?.error === "busy") return;
+  failed(result);
+}
+
+function failed(result: BarResult | undefined) {
+  if (result?.ok || result?.error === "busy") return;
   if (result?.error === "locked") return load();
   if (result?.error === "expired") return close();
   show("Encipher didn't respond", "Make sure Encipher is open on this Mac.", [button("Not now", "primary", notNow)]);
@@ -112,14 +116,22 @@ async function load(): Promise<void> {
 }
 
 async function never() {
-  await send({ kind: "barNever", token });
-  close();
+  const result = await send<BarResult>({ kind: "barNever", token });
+  if (result?.ok) return close();
+  failed(result);
 }
 
 document.addEventListener("keydown", (event) => {
   if (!event.isTrusted) return;
   if (event.key === "Escape") return notNow();
-  if (event.key === "Tab" || event.key.startsWith("Arrow")) keyed = true;
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const buttons = Array.from(root.querySelectorAll("button"));
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (at < 0 && document.activeElement instanceof HTMLSelectElement) return;
+  event.preventDefault();
+  keyed = true;
+  const step = event.key === "ArrowRight" ? 1 : -1;
+  buttons[at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length]?.focus();
 });
 
 void load();

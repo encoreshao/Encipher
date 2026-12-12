@@ -13,7 +13,7 @@ export type SaveContentMessage =
   | { kind: "captured"; username: string; password: string }
   | { kind: "typedUsername"; value: string }
   | { kind: "loginGone" }
-  | { kind: "pageReady" };
+  | { kind: "pageReady"; showsPassword: boolean };
 
 export type ContentMessage = { kind: "openMenu"; fieldKind: FieldKind } | SaveContentMessage;
 

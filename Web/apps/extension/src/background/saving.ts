@@ -10,6 +10,7 @@ export interface Held {
   username: string;
   password: string;
   at: number;
+  shown?: boolean;
 }
 
 interface Typed {
@@ -59,10 +60,14 @@ export class PendingSaves {
     this.usernames.delete(tabId);
   }
 
-  shouldShow(from: Frame, event: "pageReady" | "loginGone", now: number): boolean {
+  shouldShow(from: Frame, event: Extract<SaveContentMessage, { kind: "pageReady" | "loginGone" }>, now: number): boolean {
     const held = this.peek(from.tabId, now);
-    if (!held) return false;
-    if (event === "pageReady") return from.frameId === 0 && from.documentId !== held.frame.documentId;
+    if (!held || held.shown) return false;
+    if (event.kind === "pageReady") {
+      // The same site asking for a password again is most likely a failed sign-in; wait for the next attempt.
+      const retry = event.showsPassword && from.origin === held.frame.origin;
+      return from.frameId === 0 && from.documentId !== held.frame.documentId && !retry;
+    }
     return from.frameId === held.frame.frameId && from.documentId === held.frame.documentId;
   }
 }
@@ -89,6 +94,7 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
   async function show(tabId: number, top: { frameId: number; documentId?: string }): Promise<void> {
     const held = pending.peek(tabId, Date.now());
     if (!held) return;
+    held.shown = true;
     if ((await client.state()).kind !== "ready") return pending.drop(tabId);
     const check = await saveCheck(held);
     const offer = check.ok ? check.action === "save" || check.action === "update" : check.error === "locked";
@@ -140,6 +146,7 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
     }
     if (session && message.kind === "barClose") {
       sessions.consume(message.token, tabId);
+      finish(session);
       await toFrame(session, { kind: "closeSaveBar" }).catch(() => undefined);
       return { ok: true };
     }
@@ -154,9 +161,11 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
         return write(session, held, message);
       case "barNotNow":
         return finish(session);
-      case "barNever":
-        await client.request({ type: "neverSave", origin: held.frame.origin });
+      case "barNever": {
+        const response = await client.request({ type: "neverSave", origin: held.frame.origin });
+        if (!response.ok) return { ok: false, error: response.error === "locked" ? "locked" : "unavailable" };
         return finish(session);
+      }
       case "barUnlock":
         await client.request({ type: "unlock" });
         return { ok: true };
@@ -170,7 +179,7 @@ export function saving(client: Pick<BridgeClient, "state" | "request">) {
     const { frame, message } = routed;
     if (message.kind === "captured") pending.hold(frame, message, Date.now());
     else if (message.kind === "typedUsername") pending.typed(frame, message.value, Date.now());
-    else if (pending.shouldShow(frame, message.kind, Date.now())) await show(frame.tabId, message.kind === "pageReady" ? frame : { frameId: 0 });
+    else if (pending.shouldShow(frame, message, Date.now())) await show(frame.tabId, message.kind === "pageReady" ? frame : { frameId: 0 });
     return { ok: true };
   }
 

@@ -6,6 +6,8 @@ import type { BarMessage, ContentMessage, MenuMessage, MenuState, PickResult, To
 const SESSION_MS = 120_000;
 const RECENT_MS = 300_000;
 const MAX_MENU_HEIGHT = 320;
+const MAX_USERNAME = 1_024;
+const MAX_PASSWORD = 4_096;
 const FIELD_KINDS = new Set<unknown>(["username", "password", "newPassword", "otp"]);
 const MENU_KINDS = new Set<unknown>(["menuItems", "menuPick", "menuSuggest", "menuUnlock", "menuClose", "menuResize", "menuSetUp"]);
 const BAR_KINDS = new Set<unknown>(["barState", "barSave", "barUpdate", "barNotNow", "barNever", "barUnlock", "barResize", "barClose"]);
@@ -64,11 +66,12 @@ export function route(message: unknown, sender: chrome.runtime.MessageSender, ex
       return FIELD_KINDS.has(m.fieldKind) ? { from: "content", frame, message: { kind: "openMenu", fieldKind: m.fieldKind as FieldKind } } : null;
     case "captured":
       if (typeof m.username !== "string" || typeof m.password !== "string" || !m.password) return null;
+      if (m.username.length > MAX_USERNAME || m.password.length > MAX_PASSWORD) return null;
       return { from: "content", frame, message: { kind: "captured", username: m.username, password: m.password } };
     case "typedUsername":
-      return typeof m.value === "string" && m.value ? { from: "content", frame, message: { kind: "typedUsername", value: m.value } } : null;
+      return typeof m.value === "string" && m.value && m.value.length <= MAX_USERNAME ? { from: "content", frame, message: { kind: "typedUsername", value: m.value } } : null;
     case "pageReady":
-      return frameId === 0 ? { from: "content", frame, message: { kind: "pageReady" } } : null;
+      return frameId === 0 && typeof m.showsPassword === "boolean" ? { from: "content", frame, message: { kind: "pageReady", showsPassword: m.showsPassword } } : null;
     case "loginGone":
       return { from: "content", frame, message: { kind: "loginGone" } };
   }

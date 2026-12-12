@@ -9,6 +9,8 @@ const base = `chrome-extension://${id}/`;
 const tab = { id: 7 } as chrome.tabs.Tab;
 const top = { tabId: 7, frameId: 0, documentId: "login-doc", origin: "https://example.com" };
 const creds = { username: "alice", password: "hunter2" };
+const ready = { kind: "pageReady", showsPassword: false } as const;
+const gone = { kind: "loginGone" } as const;
 
 describe("PendingSaves", () => {
   it("holds a capture for two minutes", () => {
@@ -57,20 +59,30 @@ describe("PendingSaves", () => {
 
   it("shows on a new top-frame document, not the one that captured or a subframe", () => {
     const saves = new PendingSaves();
-    expect(saves.shouldShow({ ...top, documentId: "next" }, "pageReady", 1)).toBe(false);
+    expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 1)).toBe(false);
     saves.hold(top, creds, 0);
-    expect(saves.shouldShow(top, "pageReady", 1)).toBe(false);
-    expect(saves.shouldShow({ ...top, frameId: 2, documentId: "ad" }, "pageReady", 1)).toBe(false);
-    expect(saves.shouldShow({ ...top, documentId: "next" }, "pageReady", 1)).toBe(true);
-    expect(saves.shouldShow({ ...top, documentId: "next" }, "pageReady", 120_001)).toBe(false);
+    expect(saves.shouldShow(top, ready, 1)).toBe(false);
+    expect(saves.shouldShow({ ...top, frameId: 2, documentId: "ad" }, ready, 1)).toBe(false);
+    expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 1)).toBe(true);
+    expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 120_001)).toBe(false);
+  });
+
+  it("keeps holding when the next page on the same origin still asks for a password, as after a failed sign-in", () => {
+    const saves = new PendingSaves();
+    saves.hold(top, creds, 0);
+    const withPassword = { kind: "pageReady", showsPassword: true } as const;
+    expect(saves.shouldShow({ ...top, documentId: "retry" }, withPassword, 1)).toBe(false);
+    expect(saves.peek(7, 1)).toMatchObject(creds);
+    expect(saves.shouldShow({ ...top, documentId: "next", origin: "https://other.example" }, withPassword, 1)).toBe(true);
+    expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 1)).toBe(true);
   });
 
   it("shows when the capturing frame's password field goes away, and only for that frame", () => {
     const saves = new PendingSaves();
-    expect(saves.shouldShow(top, "loginGone", 1)).toBe(false);
+    expect(saves.shouldShow(top, gone, 1)).toBe(false);
     saves.hold(top, creds, 0);
-    expect(saves.shouldShow({ ...top, frameId: 3, documentId: "other" }, "loginGone", 1)).toBe(false);
-    expect(saves.shouldShow(top, "loginGone", 1)).toBe(true);
+    expect(saves.shouldShow({ ...top, frameId: 3, documentId: "other" }, gone, 1)).toBe(false);
+    expect(saves.shouldShow(top, gone, 1)).toBe(true);
   });
 });
 
@@ -89,9 +101,17 @@ describe("route for saving", () => {
     expect(at(content, { kind: "captured", password: "p" })).toBeNull();
   });
 
+  it("drops captured and typed values that are too long to be real", () => {
+    expect(at(content, { kind: "captured", username: "u".repeat(1024), password: "p".repeat(4096) })).toMatchObject({ from: "content" });
+    expect(at(content, { kind: "captured", username: "u".repeat(1025), password: "p" })).toBeNull();
+    expect(at(content, { kind: "captured", username: "u", password: "p".repeat(4097) })).toBeNull();
+    expect(at(content, { kind: "typedUsername", value: "u".repeat(1025) })).toBeNull();
+  });
+
   it("accepts pageReady only from the top frame", () => {
-    expect(at(content, { kind: "pageReady" })).toBeNull();
-    expect(at({ ...content, frameId: 0 }, { kind: "pageReady" })).toMatchObject({ from: "content", message: { kind: "pageReady" } });
+    expect(at(content, { kind: "pageReady", showsPassword: false })).toBeNull();
+    expect(at({ ...content, frameId: 0 }, { kind: "pageReady", showsPassword: true, extra: 1 })).toMatchObject({ from: "content", message: { kind: "pageReady", showsPassword: true } });
+    expect(at({ ...content, frameId: 0 }, { kind: "pageReady" })).toBeNull();
     expect(at(content, { kind: "loginGone" })).toMatchObject({ from: "content", message: { kind: "loginGone" } });
     expect(at(content, { kind: "typedUsername", value: "alice" })).toMatchObject({ from: "content", message: { kind: "typedUsername", value: "alice" } });
     expect(at(content, { kind: "typedUsername", value: 3 })).toBeNull();
@@ -134,9 +154,10 @@ describe("saving", () => {
     const shownToken = () => (sendMessage.mock.calls as unknown as [number, { kind: string; token: string }, object][]).filter(([, m]) => m.kind === "showSaveBar").at(-1)?.[1].token as string;
     return { request, saves, content, bar, shownToken };
   };
+  const sentKinds = () => (sendMessage.mock.calls as unknown as [number, { kind: string }][]).map(([, m]) => m.kind);
   const capturedThenNavigated = async (s: ReturnType<typeof setup>) => {
     await s.content({ kind: "captured", ...creds });
-    await s.content({ kind: "pageReady" }, { ...top, documentId: "next" });
+    await s.content(ready, { ...top, documentId: "next" });
   };
 
   it("asks the app with the capturing frame's origin and shows the bar in the new top document", async () => {
@@ -150,7 +171,7 @@ describe("saving", () => {
     const s = setup({ saveCheck: { action: "none" } });
     await capturedThenNavigated(s);
     expect(sendMessage).not.toHaveBeenCalled();
-    await s.content({ kind: "pageReady" }, { ...top, documentId: "third" });
+    await s.content(ready, { ...top, documentId: "third" });
     expect(s.request).toHaveBeenCalledTimes(1);
   });
 
@@ -205,7 +226,7 @@ describe("saving", () => {
     const s = setup({ saveCheck: { action: "save" }, save: { itemID: "new" } });
     const frame = { tabId: 7, frameId: 4, documentId: "sso", origin: "https://sso.example.org" };
     await s.content({ kind: "captured", ...creds }, frame);
-    await s.content({ kind: "loginGone" }, frame);
+    await s.content(gone, frame);
     expect(sendMessage).toHaveBeenCalledWith(7, { kind: "showSaveBar", token: expect.any(String) }, { frameId: 0 });
     expect(await s.bar({ kind: "barState", token: s.shownToken() })).toMatchObject({ host: "sso.example.org" });
     await s.bar({ kind: "barSave", token: s.shownToken() });
@@ -257,6 +278,34 @@ describe("saving", () => {
     await s.bar({ kind: "barClose", token });
     expect(sendMessage).toHaveBeenLastCalledWith(7, { kind: "closeSaveBar" }, { documentId: "next" });
     expect(await s.bar({ kind: "barClose", token })).toEqual({ ok: false, error: "expired" });
+  });
+
+  it("offers a capture once, not again on later pages", async () => {
+    const s = setup({ saveCheck: { action: "save" } });
+    await capturedThenNavigated(s);
+    await s.content(ready, { ...top, documentId: "third", origin: "https://unrelated.example" });
+    await s.content(gone);
+    expect(sentKinds().filter((kind) => kind === "showSaveBar")).toHaveLength(1);
+    expect(s.request.mock.calls.map(([r]) => r.type)).toEqual(["saveCheck"]);
+  });
+
+  it("forgets the capture when the bar closes without an answer", async () => {
+    const s = setup({ saveCheck: { action: "save" } });
+    await capturedThenNavigated(s);
+    await s.bar({ kind: "barClose", token: s.shownToken() });
+    expect(s.saves.pending.peek(7, Date.now())).toBeUndefined();
+  });
+
+  it("keeps the bar and the capture when the app refuses Never", async () => {
+    const answers: Parameters<typeof setup>[0] = { saveCheck: { action: "save" }, neverSave: { ok: false, error: "locked" } };
+    const s = setup(answers);
+    await capturedThenNavigated(s);
+    const token = s.shownToken();
+    expect(await s.bar({ kind: "barNever", token })).toEqual({ ok: false, error: "locked" });
+    expect(s.saves.pending.peek(7, Date.now())).toMatchObject(creds);
+    answers.neverSave = { ok: false, error: "unsupported" };
+    expect(await s.bar({ kind: "barNever", token })).toEqual({ ok: false, error: "unavailable" });
+    expect(sentKinds()).not.toContain("closeSaveBar");
   });
 
   it("forgets a closed tab", async () => {

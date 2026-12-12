@@ -367,24 +367,56 @@ test("signing in with the saved password shows no bar", async () => {
   await page.close();
 });
 
-test("a script that submits for the page can't save through an untrusted click", async () => {
+test("a script that submits for the page captures nothing", async () => {
   const page = await context.newPage();
   await page.goto(`${base}/login.html`);
+  const before = requests().length;
   await page.evaluate(() => {
     (document.getElementById("username") as HTMLInputElement).value = "eve@example.com";
     (document.getElementById("password") as HTMLInputElement).value = "chosen by the page";
     document.querySelector("form")?.requestSubmit();
   });
+  await page.waitForURL(/done\.html/);
+  await page.waitForTimeout(3_000);
+  expect(page.frames().some(isBar)).toBe(false);
+  expect(requests().slice(before).some((r) => r.type === "saveCheck")).toBe(false);
+  await page.close();
+});
+
+test("a failed sign-in that shows the form again offers nothing until the next attempt", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  const before = requests().length;
+  await page.locator("form").evaluate((form: HTMLFormElement) => (form.action = "login.html"));
+  await page.locator("#username").fill("ivan@example.com");
+  await page.locator("#password").fill("mistyped");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/login\.html\?/);
+  await page.waitForTimeout(3_000);
+  expect(page.frames().some(isBar)).toBe(false);
+  expect(requests().slice(before).some((r) => r.type === "saveCheck")).toBe(false);
+  await page.locator("#username").fill("ivan@example.com");
+  await page.locator("#password").fill("ivan's real password");
+  await page.getByRole("button", { name: "Sign in" }).click();
   const bar = await saveBar(page);
   await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  expect(new Set(requests().slice(before).filter((r) => r.type === "saveCheck").map((r) => r.password))).toEqual(new Set(["ivan's real password"]));
+  await page.close();
+});
+
+test("the save bar takes Return only after an arrow key", async () => {
+  const page = await context.newPage();
+  await signIn(page, "judy@example.com", "judy's password");
+  const bar = await saveBar(page);
+  await bar.getByRole("button", { name: "Not now" }).focus();
   await page.waitForTimeout(600);
-  await bar.getByRole("button", { name: "Save", exact: true }).evaluate((button: HTMLButtonElement) => {
-    button.click();
-    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  });
-  await page.waitForTimeout(1_000);
-  expect(requests().some((r) => r.type === "save" && r.username === "eve@example.com")).toBe(false);
-  await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  await page.keyboard.press("Enter");
+  await expect(bar.locator(".head p")).toHaveText("Press ← or → to choose, then Return");
+  await page.keyboard.press("ArrowRight");
+  await expect(bar.getByRole("button", { name: "Save", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(bar.locator("h1")).toHaveText("Saved");
+  expect(requests().filter((r) => r.type === "save").at(-1)).toEqual(expect.objectContaining({ username: "judy@example.com", password: "judy's password" }));
   await page.close();
 });
 
@@ -393,7 +425,7 @@ test("an SPA sign-in that never navigates shows the bar when the form goes away"
   await page.goto(`${base}/spa.html`);
   await page.locator("#username").fill("frank@example.com");
   await page.locator("#password").fill("frank's password");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.locator("#password").press("Enter");
   const bar = await saveBar(page);
   await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
   await expect(bar.locator(".head p")).toHaveText("frank@example.com");

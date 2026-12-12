@@ -69,4 +69,18 @@ describe("passwordGone", () => {
     field.remove();
     expect(passwordGone(field)).toBe(true);
   });
+
+  it("stays false while a page disables or locks its fields during sign-in", () => {
+    document.body.innerHTML = `<form><input name="user" value="alice"><input type="password" value="x"><button>Sign in</button></form>`;
+    const form = document.querySelector("form") as HTMLFormElement;
+    const field = form.querySelector("input[type=password]") as HTMLInputElement;
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      for (const input of Array.from(form.querySelectorAll("input"))) input.disabled = true;
+      field.readOnly = true;
+    });
+    form.requestSubmit();
+    expect(field.disabled).toBe(true);
+    expect(passwordGone(field)).toBe(false);
+  });
 });

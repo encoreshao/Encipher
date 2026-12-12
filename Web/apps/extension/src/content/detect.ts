@@ -14,7 +14,10 @@ const STRONG_OTP = /otp|one.?time|2fa|mfa|totp|verification/i;
 const TEXTUAL = new Set(["", "text", "email", "tel", "number", "password"]);
 
 export function isUsable(el: HTMLInputElement): boolean {
-  if (el.type === "hidden" || el.disabled || el.readOnly) return false;
+  return el.type !== "hidden" && !el.disabled && !el.readOnly && isShown(el);
+}
+
+export function isShown(el: HTMLInputElement): boolean {
   if (typeof el.checkVisibility === "function") {
     return (
       el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&

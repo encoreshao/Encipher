@@ -11,6 +11,7 @@ let menu: { field: HTMLInputElement; kind: FieldKind; frame: HTMLIFrameElement; 
 let opening = 0;
 let gesture: { target: EventTarget | null; at: number } | undefined;
 let tabAt: number | undefined;
+let userActedAt = -Infinity;
 const GESTURE_MS = 1_000;
 const LOGIN_GONE_MS = 5_000;
 let saveBar: HTMLIFrameElement | undefined;
@@ -212,8 +213,11 @@ document.addEventListener(
 document.addEventListener(
   "keydown",
   (event) => {
-    if (event.isTrusted && event.key === "Tab") tabAt = performance.now();
-    if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "password") capture(submitScope(event.target));
+    if (event.isTrusted) {
+      userActedAt = performance.now();
+      if (event.key === "Tab") tabAt = userActedAt;
+      if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "password") capture(submitScope(event.target));
+    }
     if (!menu || event.target !== menu.field) return;
     if (event.key === "Escape") closeMenu();
     else if (event.key === "ArrowDown") {
@@ -224,10 +228,12 @@ document.addEventListener(
   true,
 );
 
-document.addEventListener("submit", (event) => capture(event.target as HTMLFormElement), true);
+// A page can submit with values it chose; only a submit right after the user acted here counts.
+document.addEventListener("submit", (event) => performance.now() - userActedAt < GESTURE_MS && capture(event.target as HTMLFormElement), true);
 document.addEventListener(
   "click",
   (event) => {
+    if (event.isTrusted) userActedAt = performance.now();
     const button = event.isTrusted && event.target instanceof Element ? event.target.closest("button, input[type=submit], [role=button]") : null;
     if (button && isSubmitLike(button)) capture(submitScope(button));
   },
@@ -257,4 +263,4 @@ new MutationObserver(() => {
 addEventListener("scroll", scheduleLayout, { capture: true, passive: true });
 addEventListener("resize", scheduleLayout, { passive: true });
 refresh();
-if (window === top) send({ kind: "pageReady" });
+if (window === top) send({ kind: "pageReady", showsPassword: [...fields.values()].some(({ kind }) => kind === "password" || kind === "newPassword") });

@@ -1,4 +1,4 @@
-import { detectFields, isUsable } from "./detect";
+import { detectFields, isShown } from "./detect";
 
 const SUBMIT_TEXT = /sign ?in|log ?in|sign ?up|register|continue|next|save|create|change|update/i;
 
@@ -20,4 +20,5 @@ export function isSubmitLike(el: Element): boolean {
 
 export const submitScope = (el: Element): ParentNode => (el as HTMLInputElement).form ?? el.closest("form, [role=form], dialog") ?? el.ownerDocument;
 
-export const passwordGone = (field: HTMLInputElement): boolean => !field.isConnected || !isUsable(field);
+// Pages often disable their fields while a sign-in is in flight; that isn't the login going away.
+export const passwordGone = (field: HTMLInputElement): boolean => !field.isConnected || !isShown(field);
