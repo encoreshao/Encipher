@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // @vitest-environment-options {"url": "https://example.com/login"}
 import { beforeEach, describe, expect, it } from "vitest";
-import { fillFields } from "./fill";
+import { fillFields, fillOTP } from "./fill";
 
 const origin = "https://example.com";
 const field = (id: string) => document.getElementById(id) as HTMLInputElement;
@@ -56,5 +56,27 @@ describe("fillFields", () => {
   it("reports nothing filled on a page without fields", () => {
     document.body.innerHTML = `<p>Hello</p>`;
     expect(fillFields({ username: "jane", password: "pw" }, origin)).toBe(false);
+  });
+});
+
+describe("fillOTP", () => {
+  const boxes = () => Array.from(document.querySelectorAll("input"));
+
+  it("fills a single code field", () => {
+    document.body.innerHTML = `<input id="c" autocomplete="one-time-code">`;
+    expect(fillOTP("123456", origin, boxes())).toBe(true);
+    expect(field("c").value).toBe("123456");
+  });
+
+  it("puts one digit in each box of a split code", () => {
+    document.body.innerHTML = Array.from({ length: 6 }, (_, i) => `<input maxlength="1" id="d${i}">`).join("");
+    expect(fillOTP("123456", origin, boxes())).toBe(true);
+    expect(boxes().map((b) => b.value).join("")).toBe("123456");
+  });
+
+  it("refuses when the origin changed", () => {
+    document.body.innerHTML = `<input id="c" autocomplete="one-time-code">`;
+    expect(fillOTP("123456", "https://other.example", boxes())).toBe(false);
+    expect(field("c").value).toBe("");
   });
 });

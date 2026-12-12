@@ -1,0 +1,121 @@
+import type { BridgeItem } from "../bridge/protocol";
+import type { MenuMessage, MenuState, PickResult } from "../messages";
+import { move } from "../popup/selection";
+import { el, itemSummary } from "../ui/dom";
+
+const token = location.hash.slice(1);
+const root = document.getElementById("root") as HTMLElement;
+let rows: { node: HTMLLIElement; item: BridgeItem }[] = [];
+let selected = -1;
+let list: HTMLUListElement | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const send = <T>(message: MenuMessage): Promise<T | undefined> => chrome.runtime.sendMessage(message).catch(() => undefined);
+const close = () => void send({ kind: "menuClose", token });
+
+function show(...nodes: Node[]) {
+  clearTimeout(timer);
+  rows = [];
+  selected = -1;
+  list = undefined;
+  root.replaceChildren(...nodes);
+  void send({ kind: "menuResize", token, height: Math.ceil(document.body.getBoundingClientRect().height) });
+}
+
+function card(title: string, sentence: string, action?: [string, () => void]) {
+  const box = el("div", "state");
+  box.append(el("h1", undefined, title), el("p", undefined, sentence));
+  if (action) {
+    const button = el("button", "primary small", action[0]);
+    button.addEventListener("click", action[1]);
+    box.append(button);
+  }
+  show(box);
+}
+
+const unavailable = () => card("Encipher didn't respond", "Make sure Encipher is open on this Mac.", ["Try Again", () => void load()]);
+const expired = () => card("This menu has closed", "Click the field again to see your logins.");
+
+async function load(): Promise<void> {
+  const reply = await send<MenuState>({ kind: "menuItems", token });
+  switch (reply?.state) {
+    case "ready":
+      return render(reply);
+    case "locked":
+      card("Encipher is locked", "Unlock Encipher to fill this login.", ["Unlock Encipher", () => void send({ kind: "menuUnlock", token })]);
+      timer = setTimeout(load, 1500);
+      return;
+    case "notPaired":
+      return card("Set up Encipher", "Connect this browser to the Encipher app on your Mac.", ["Set Up Encipher", () => void send({ kind: "menuSetUp", token })]);
+    case "expired":
+      return expired();
+    default:
+      return unavailable();
+  }
+}
+
+function render(state: Extract<MenuState, { state: "ready" }>) {
+  if (!state.items.length) return show(el("p", "empty", `No ${state.fieldKind === "otp" ? "codes" : "logins"} for ${state.host}.`));
+  const ul = el("ul", "list");
+  ul.tabIndex = 0;
+  ul.setAttribute("role", "listbox");
+  ul.setAttribute("aria-label", `Logins for ${state.host}`);
+  const loaded = state.items.map((item, index) => ({ node: row(item, index, item.itemID === state.recent ? `Fill code for ${item.title}` : item.title), item }));
+  ul.append(...loaded.map((r) => r.node));
+  show(ul);
+  rows = loaded;
+  list = ul;
+  if (document.hasFocus()) focusList();
+}
+
+function row(item: BridgeItem, index: number, title: string): HTMLLIElement {
+  const li = el("li", "item");
+  li.id = `item-${index}`;
+  li.setAttribute("role", "option");
+  li.setAttribute("aria-selected", "false");
+  li.append(...itemSummary(item, title));
+  li.addEventListener("click", () => void pick(item));
+  li.addEventListener("mousemove", () => {
+    if (selected !== index) select(index);
+  });
+  return li;
+}
+
+function select(index: number) {
+  rows[selected]?.node.setAttribute("aria-selected", "false");
+  selected = index;
+  const current = rows[selected]?.node;
+  current?.setAttribute("aria-selected", "true");
+  current?.scrollIntoView({ block: "nearest" });
+  if (current) list?.setAttribute("aria-activedescendant", current.id);
+}
+
+function focusList() {
+  if (!list) return root.querySelector("button")?.focus();
+  list.focus();
+  if (selected < 0) select(0);
+}
+
+async function pick(item: BridgeItem) {
+  const result = await send<PickResult>({ kind: "menuPick", token, itemID: item.itemID });
+  if (!result || result.ok) return;
+  if (result.error === "locked") return load();
+  if (result.error === "declined") return card("Not filled", "This login isn't saved for this site.");
+  if (result.error === "expired") return expired();
+  unavailable();
+}
+
+addEventListener("focus", focusList);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") return close();
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (!rows.length) return;
+    event.preventDefault();
+    select(move(selected, event.key === "ArrowDown" ? 1 : -1, rows.length));
+  } else if (event.key === "Enter" && rows[selected] && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault();
+    void pick(rows[selected].item);
+  }
+});
+
+void load();

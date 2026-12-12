@@ -45,3 +45,19 @@ export function fillFields(values: { username?: string; password?: string; totp?
   }
   return filled;
 }
+
+export function fillOTP(code: string, expectedOrigin: string, fields: HTMLInputElement[]): boolean {
+  if (location.origin !== expectedOrigin || !code || !fields.length) return false;
+  const set = (input: HTMLInputElement, value: string) => {
+    input.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (setter) setter.call(input, value);
+    else input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const split = fields.length > 1 && fields.every((field) => field.maxLength === 1);
+  if (split) fields.slice(0, code.length).forEach((field, index) => set(field, code[index]));
+  else set(fields[0], code);
+  return true;
+}

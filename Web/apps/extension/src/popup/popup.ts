@@ -1,7 +1,7 @@
 import type { BridgeItem, BridgeRequest, BridgeResponse, ConnectionState, Field } from "../bridge/protocol";
 import type { PopupMessage } from "../messages";
+import { el, itemSummary } from "../ui/dom";
 import { icon } from "../ui/icons";
-import { vaultColor } from "../ui/palette";
 import { move } from "./selection";
 
 const root = document.getElementById("root") as HTMLElement;
@@ -15,13 +15,6 @@ let selected = -1;
 
 const send = <T>(message: PopupMessage): Promise<T> => chrome.runtime.sendMessage(message);
 const request = (r: BridgeRequest) => send<BridgeResponse>({ kind: "request", request: r });
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 
 function button(label: string, action: () => void): HTMLButtonElement {
   const node = el("button", "primary", label);
@@ -144,11 +137,6 @@ async function renderItems() {
   list.append(...rows.map((r) => r.node));
 }
 
-function faviconURL(url: string): string {
-  const page = url.includes("://") ? url : `https://${url}`;
-  return chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(page)}&size=32`);
-}
-
 function select(index: number, scroll: boolean) {
   rows[selected]?.node.setAttribute("aria-selected", "false");
   selected = index;
@@ -164,19 +152,6 @@ function row(item: BridgeItem, index: number): HTMLLIElement {
   li.id = `item-${index}`;
   li.setAttribute("role", "option");
   li.setAttribute("aria-selected", "false");
-  const tile = el("div", "tile");
-  if (item.url) {
-    const favicon = el("img");
-    favicon.src = faviconURL(item.url);
-    favicon.alt = "";
-    tile.append(favicon);
-  } else tile.textContent = item.title.slice(0, 1).toUpperCase();
-  const dot = el("span", "dot");
-  dot.style.background = vaultColor(item.vaultColorIndex);
-  const meta = el("div", "meta");
-  meta.append(el("span", undefined, item.username), dot, el("span", undefined, item.vaultName));
-  const text = el("div");
-  text.append(el("div", "title", item.title), meta);
   const actions = el("div", "actions");
   const fillButton = el("button", "primary small", "Fill");
   fillButton.addEventListener("click", () => void fill(item));
@@ -187,7 +162,7 @@ function row(item: BridgeItem, index: number): HTMLLIElement {
   );
   if (item.hasTOTP) actions.append(iconButton("clock", "Copy code", () => void copy(item, "totp")));
   actions.addEventListener("click", (event) => event.stopPropagation());
-  li.append(tile, text, actions);
+  li.append(...itemSummary(item), actions);
   if (item.hasTOTP) li.append(codeView(item));
   li.addEventListener("click", () => void fill(item));
   li.addEventListener("mousemove", () => {

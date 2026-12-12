@@ -125,3 +125,15 @@ body.welcome { min-height: 100vh; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Inline menu */
+body.menu { width: 280px; }
+.menu main { max-height: 320px; overflow: hidden; padding: 4px; }
+.menu .empty { padding: 10px 8px; }
+.menu .list { outline: none; max-height: 240px; overflow-y: auto; }
+.menu .item { grid-template-columns: 24px minmax(0, 1fr); gap: 8px; min-height: 40px; padding: 4px 8px; }
+.menu .tile { width: 24px; height: 24px; border-radius: 7px; }
+.menu .tile img { width: 16px; height: 16px; }
+.menu .list:focus-visible .item[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
+.menu .state { padding: 14px 16px; gap: 4px; }
+.menu .state .primary { margin-top: 6px; }

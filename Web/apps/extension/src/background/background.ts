@@ -1,13 +1,17 @@
 import { BridgeClient } from "../bridge/client";
 import type { BridgeResponse } from "../bridge/protocol";
 import { fillFields } from "../content/fill";
-import type { PopupMessage } from "../messages";
-import { bestMatch } from "./bestMatch";
+import type { PopupMessage, ToContent } from "../messages";
+import { inlineMenu, route } from "./inline";
 
 const client = new BridgeClient();
+const inline = inlineMenu(client, openWelcome);
 
-chrome.runtime.onMessage.addListener((message: PopupMessage, _sender, sendResponse) => {
-  handle(message).then(sendResponse, (error: unknown) => sendResponse({ id: 0, ok: false, error: "unavailable", detail: String(error) }));
+chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  const routed = route(message, sender, chrome.runtime.id, chrome.runtime.getURL(""));
+  if (!routed) return false;
+  const reply = routed.from === "page" ? handle(message as PopupMessage) : inline.handle(routed);
+  reply.then(sendResponse, (error: unknown) => sendResponse({ id: 0, ok: false, error: "unavailable", detail: String(error) }));
   return true;
 });
 
@@ -52,10 +56,14 @@ chrome.commands.onCommand.addListener(async (command) => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id === undefined || !isWebURL(tab.url)) return void openPopup();
     const suggestions = await client.request({ type: "suggestions", origin: tab.url });
-    const item = suggestions.ok ? bestMatch(suggestions.items ?? []) : undefined;
-    if (!item) return void openPopup();
-    const result = await fill(item.itemID, tab.id);
-    if (!result.ok) void openPopup();
+    const items = suggestions.ok ? (suggestions.items ?? []) : [];
+    if (items.length === 1) {
+      const result = await fill(items[0].itemID, tab.id);
+      if (!result.ok) void openPopup();
+      return;
+    }
+    const opened = items.length > 1 && (await chrome.tabs.sendMessage(tab.id, { kind: "openMenuAtFocus" } satisfies ToContent, { frameId: 0 }).catch(() => false));
+    if (opened !== true) void openPopup();
   } catch {
     void openPopup();
   }
@@ -113,7 +121,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.status === "complete" && tab.active) void updateTab(tabId, tab.url);
 });
 client.onDisconnect = () => void refreshActiveTab();
-chrome.tabs.onRemoved.addListener((tabId) => generations.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  generations.delete(tabId);
+  inline.dropTab(tabId);
+});
 
 async function fill(itemID: string, tabID: number): Promise<BridgeResponse & { filled?: boolean }> {
   const tab = await chrome.tabs.get(tabID);
@@ -125,5 +136,7 @@ async function fill(itemID: string, tabID: number): Promise<BridgeResponse & { f
     func: fillFields,
     args: [response.values ?? {}, new URL(tab.url).origin],
   });
-  return { id: response.id, ok: true, filled: result?.result === true };
+  const filled = result?.result === true;
+  if (filled) inline.recordFill(tabID, itemID, new URL(tab.url).origin);
+  return { id: response.id, ok: true, filled };
 }

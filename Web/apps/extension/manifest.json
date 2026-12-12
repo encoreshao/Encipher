@@ -12,10 +12,27 @@
     "favicon",
     "tabs"
   ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle",
+      "js": [
+        "content.js"
+      ]
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Encipher",
@@ -45,5 +62,19 @@
       },
       "description": "Fill the best login for this site"
     }
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "menu.html",
+        "menu.js",
+        "encipher.css",
+        "icons/icon-32.png"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ]
+    }
+  ]
 }
