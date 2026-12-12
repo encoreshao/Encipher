@@ -145,7 +145,7 @@ private final class BridgeConnection {
     private func respond(to envelope: Envelope) async {
         guard envelope.v == BridgeProtocol.version else { return send(ControlMessage(type: "versionMismatch")) }
         guard let pairings = BrowserPairings.load() else {
-            return send(ControlMessage(type: "badMessage", pairID: envelope.pairID))
+            return send(ControlMessage(type: "appUnavailable", pairID: envelope.pairID))
         }
         guard var pairing = pairings.first(where: { $0.id == envelope.pairID }) else {
             return send(ControlMessage(type: "notPaired", pairID: envelope.pairID))
@@ -165,12 +165,12 @@ private final class BridgeConnection {
         pairing.lastSeq = channel.lastSeq
         pairing.lastUsedAt = .now
         guard BrowserPairings.save(pairing) else {
-            return send(ControlMessage(type: "badMessage", pairID: envelope.pairID))
+            return send(ControlMessage(type: "appUnavailable", pairID: envelope.pairID))
         }
 
         let response = await handler.handle(request)
         // Disconnected while a dialog was open: the answer must not reach the browser.
-        guard BrowserPairings.pairing(id: pairing.id) != nil,
+        guard BrowserPairings.load()?.contains(where: { $0.id == pairing.id }) ?? true,
               let body = try? JSONEncoder().encode(response),
               let sealed = try? channel.sealResponse(body, seq: envelope.seq)
         else { return send(ControlMessage(type: "notPaired", pairID: pairing.id)) }
