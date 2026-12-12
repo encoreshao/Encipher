@@ -664,7 +664,7 @@ public actor VaultSession {
             fields.append(card.cardholderName)
         case .identity(let identity):
             fields += [identity.fullName, identity.email]
-        case .secureNote, .vault:
+        case .secureNote, .vault, .unsupported:
             break
         }
         return fields

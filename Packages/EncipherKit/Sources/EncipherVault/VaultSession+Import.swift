@@ -44,6 +44,8 @@ extension VaultSession {
             ["vault", profile.vaultID.uuidString]
         case .secureNote:
             ["note", item.title.lowercased(), item.notes]
+        case .unsupported(let content):
+            ["unsupported", content.type, item.title.lowercased()]
         }
         return parts.joined(separator: "\u{1F}")
     }

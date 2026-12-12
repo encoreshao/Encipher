@@ -80,7 +80,7 @@ extension Date {
     }
 }
 
-public enum ItemContent: Codable, Equatable, Sendable {
+public enum ItemContent: Equatable, Sendable {
     case login(Login)
     case passkey(PasskeyRecord)
     case secureNote
@@ -89,6 +89,72 @@ public enum ItemContent: Codable, Equatable, Sendable {
     /// Bookkeeping, never shown as an item: a vault's name and colour, and for an additional
     /// vault its key. Kept in the main vault, so it is encrypted and synced like any item.
     case vault(VaultProfile)
+    /// A type added by a newer version of Encipher, kept as stored so saving the item here doesn't lose it.
+    case unsupported(UnsupportedContent)
+}
+
+public struct UnsupportedContent: Equatable, Sendable {
+    public let type: String
+    public let value: JSONValue
+
+    public init(type: String, value: JSONValue) {
+        self.type = type
+        self.value = value
+    }
+}
+
+extension ItemContent: Codable {
+    /// Mirrors the known cases so their stored format stays the one Swift synthesises.
+    private enum Known: Codable {
+        case login(Login)
+        case passkey(PasskeyRecord)
+        case secureNote
+        case card(Card)
+        case identity(Identity)
+        case vault(VaultProfile)
+    }
+
+    private static let knownTypes: Set<String> = ["login", "passkey", "secureNote", "card", "identity", "vault"]
+
+    private struct TypeKey: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: TypeKey.self)
+        if container.allKeys.count == 1, let key = container.allKeys.first, !Self.knownTypes.contains(key.stringValue) {
+            self = .unsupported(UnsupportedContent(type: key.stringValue, value: try container.decode(JSONValue.self, forKey: key)))
+            return
+        }
+        self = switch try Known(from: decoder) {
+        case .login(let value): .login(value)
+        case .passkey(let value): .passkey(value)
+        case .secureNote: .secureNote
+        case .card(let value): .card(value)
+        case .identity(let value): .identity(value)
+        case .vault(let value): .vault(value)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        let known: Known
+        switch self {
+        case .login(let value): known = .login(value)
+        case .passkey(let value): known = .passkey(value)
+        case .secureNote: known = .secureNote
+        case .card(let value): known = .card(value)
+        case .identity(let value): known = .identity(value)
+        case .vault(let value): known = .vault(value)
+        case .unsupported(let content):
+            var container = encoder.container(keyedBy: TypeKey.self)
+            try container.encode(content.value, forKey: TypeKey(stringValue: content.type))
+            return
+        }
+        try known.encode(to: encoder)
+    }
 }
 
 public struct VaultProfile: Codable, Equatable, Sendable {
