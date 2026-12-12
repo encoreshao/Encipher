@@ -79,7 +79,7 @@ struct GeneratorView: View {
                         }
                     }
                     HStack {
-                        Text("Passwords you copy from the generator appear here, on this device only.")
+                        Text("Passwords you copy here or generate for an item appear here, on this device only.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()

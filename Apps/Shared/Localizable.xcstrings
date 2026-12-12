@@ -4159,6 +4159,28 @@
         }
       }
     },
+    "Items in Recently Deleted are removed too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les éléments de « Supprimés récemment » sont également supprimés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」内の項目も削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“最近删除”中的项目也会一并移除。"
+          }
+        }
+      }
+    },
     "Its %lld item(s) will be removed from all your devices and from iCloud.": {
       "localizations": {
         "fr": {
@@ -5821,24 +5843,24 @@
         }
       }
     },
-    "Passwords you copy from the generator appear here, on this device only.": {
+    "Passwords you copy here or generate for an item appear here, on this device only.": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les mots de passe copiés depuis le générateur apparaissent ici, sur cet appareil uniquement."
+            "value": "Les mots de passe copiés ici ou générés pour un élément apparaissent ici, sur cet appareil uniquement."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ジェネレータからコピーしたパスワードがここに表示されます（このデバイスのみ）。"
+            "value": "ここでコピーした、または項目用に生成したパスワードがここに表示されます（このデバイスのみ）。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你从生成器复制的密码会显示在这里，仅保存在此设备上。"
+            "value": "你在此处复制或为项目生成的密码会显示在这里，仅保存在此设备上。"
           }
         }
       }

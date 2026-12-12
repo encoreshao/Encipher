@@ -538,7 +538,7 @@ struct VaultEditorView: View {
                 }
             }
         } message: {
-            Text("Its \(vault?.itemCount ?? 0) item(s) will be removed from all your devices and from iCloud.")
+            Text("Its \(vault?.itemCount ?? 0) item(s) will be removed from all your devices and from iCloud.") + Text(" ") + Text("Items in Recently Deleted are removed too.")
         }
         .onAppear {
             if let vault {

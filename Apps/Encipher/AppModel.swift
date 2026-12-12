@@ -278,8 +278,8 @@ final class AppModel {
     // MARK: Generator history
 
     private static let generatorHistoryName = "generator-history"
-    private static var generatorHistoryURL: URL {
-        URL.applicationSupportDirectory.appending(path: "GeneratorHistory.sealed")
+    private static var generatorHistoryURL: URL? {
+        try? VaultEnvironment.databaseURL().deletingLastPathComponent().appending(path: "GeneratorHistory.sealed")
     }
 
     @ObservationIgnored private var generatorHistoryCache: GeneratorHistory?
@@ -290,7 +290,7 @@ final class AppModel {
         if let generatorHistoryCache { return generatorHistoryCache }
         await generatorHistoryWrite?.value
         if let generatorHistoryCache { return generatorHistoryCache }
-        guard let sealed = try? Data(contentsOf: Self.generatorHistoryURL) else {
+        guard let url = Self.generatorHistoryURL, let sealed = try? Data(contentsOf: url) else {
             generatorHistoryCache = GeneratorHistory()
             return GeneratorHistory()
         }
@@ -311,10 +311,10 @@ final class AppModel {
         let session = session
         generatorHistoryWrite = Task {
             await previous?.value
-            guard let session, let data = try? JSONEncoder().encode(history),
+            guard let session, let url = Self.generatorHistoryURL, let data = try? JSONEncoder().encode(history),
                   let sealed = try? await session.sealLocalCache(data, name: Self.generatorHistoryName) else { return }
-            try? FileManager.default.createDirectory(at: Self.generatorHistoryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? sealed.write(to: Self.generatorHistoryURL, options: .atomic)
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? sealed.write(to: url, options: .atomic)
         }
         return history
     }
@@ -324,7 +324,7 @@ final class AppModel {
         let previous = generatorHistoryWrite
         generatorHistoryWrite = Task {
             await previous?.value
-            try? FileManager.default.removeItem(at: Self.generatorHistoryURL)
+            if let url = Self.generatorHistoryURL { try? FileManager.default.removeItem(at: url) }
         }
     }
 
