@@ -183,20 +183,20 @@ public actor VaultSession {
 
     // MARK: Items
 
-    /// Every item in every vault, by title. Vault profiles are bookkeeping and left out.
+    /// Every live item in every vault, by title. Vault profiles and Recently Deleted are left out.
     public func items() throws -> [VaultItem] {
         let session = try requireUnlocked()
         let all = session.items.values.filter { $0.vaultProfile == nil } + session.others.values.flatMap(\.items.values)
-        return Self.sorted(all)
+        return Self.sorted(all.filter { $0.trashedAt == nil })
     }
 
     public func items(inVault vaultID: UUID) throws -> [VaultItem] {
         let session = try requireUnlocked()
         if vaultID == session.header.vaultID {
-            return Self.sorted(session.items.values.filter { $0.vaultProfile == nil })
+            return Self.sorted(session.items.values.filter { $0.vaultProfile == nil && $0.trashedAt == nil })
         }
         guard let other = session.others[vaultID] else { throw VaultSessionError.noVault }
-        return Self.sorted(Array(other.items.values))
+        return Self.sorted(other.items.values.filter { $0.trashedAt == nil })
     }
 
     public func item(id: UUID) throws -> VaultItem {
@@ -338,13 +338,13 @@ public actor VaultSession {
         let main = VaultSummary(
             id: session.header.vaultID, name: mainProfile?.name ?? Self.defaultMainVaultName,
             colorIndex: mainProfile?.colorIndex ?? 0, website: mainProfile?.website, logoURL: mainProfile?.logoURL, isMain: true,
-            itemCount: session.items.values.filter { $0.vaultProfile == nil }.count
+            itemCount: session.items.values.filter { $0.vaultProfile == nil && $0.trashedAt == nil }.count
         )
         let others = session.others.values
             .map {
                 VaultSummary(
                     id: $0.profile.vaultID, name: $0.profile.name, colorIndex: $0.profile.colorIndex,
-                    website: $0.profile.website, logoURL: $0.profile.logoURL, isMain: false, itemCount: $0.items.count
+                    website: $0.profile.website, logoURL: $0.profile.logoURL, isMain: false, itemCount: $0.items.values.filter { $0.trashedAt == nil }.count
                 )
             }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -584,6 +584,7 @@ public actor VaultSession {
             header: header, vaultKey: key, items: items, undecryptable: undecryptable,
             lastActivity: now, lastPasswordUnlockAt: lastPasswordUnlockAt, others: others
         )
+        try? purgeExpiredTrash(now: now)
         if !wasUnlocked {
             stateContinuation.yield(.unlocked)
         }
@@ -664,7 +665,7 @@ public actor VaultSession {
             fields.append(card.cardholderName)
         case .identity(let identity):
             fields += [identity.fullName, identity.email]
-        case .secureNote, .vault:
+        case .secureNote, .vault, .unsupported:
             break
         }
         return fields

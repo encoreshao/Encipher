@@ -276,6 +276,7 @@ struct ItemEditView: View {
                         if let generated = try? PasswordGenerator.characters(CharacterOptions()).value {
                             password = generated
                             isPasswordRevealed = true
+                            Task { await model.recordGeneratedPassword(generated) }
                         }
                     }
                 }

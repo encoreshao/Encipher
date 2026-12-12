@@ -18,6 +18,13 @@ extension VaultSession {
         )
     }
 
+    /// Every live item, for an unencrypted export. Requires the master password, like `exportBackup`.
+    public func itemsForExport(masterPassword: String) throws -> [VaultItem] {
+        let session = try requireUnlocked()
+        _ = try VaultKeyring.unlock(session.header, password: SecretBytes(password: masterPassword), policy: kdfPolicy)
+        return try items()
+    }
+
     /// Restores a backup into a vault (the main one by default). Works like an import: nothing
     /// existing is overwritten.
     @discardableResult

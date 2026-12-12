@@ -308,6 +308,7 @@ private struct VaultMenu: View {
                 Divider()
                 VaultMenuRow(title: "Edit Vault…", systemImage: "pencil") { open(.vault(vault.id)) }
                 VaultMenuRow(title: "Import Passwords…", systemImage: "square.and.arrow.down") { open(.importPasswords) }
+                VaultMenuRow(title: "Recently Deleted", systemImage: "trash") { open(.recentlyDeleted) }
 
                 Divider()
                 #if os(macOS)
@@ -537,7 +538,7 @@ struct VaultEditorView: View {
                 }
             }
         } message: {
-            Text("Its \(vault?.itemCount ?? 0) item(s) will be removed from all your devices and from iCloud.")
+            Text("Its \(vault?.itemCount ?? 0) item(s) will be removed from all your devices and from iCloud.") + Text(" ") + Text("Items in Recently Deleted are removed too.")
         }
         .onAppear {
             if let vault {

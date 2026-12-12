@@ -189,3 +189,95 @@ struct RestoreBackupView: View {
         isWorking = false
     }
 }
+
+struct CSVDocument: FileDocument {
+    static let readableContentTypes = [UTType.commaSeparatedText]
+
+    let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        self.data = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+struct ExportCSVView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var masterPassword = ""
+    @State private var document: CSVDocument?
+    @State private var isExporting = false
+    @State private var isWorking = false
+    @State private var isSaved = false
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            if isSaved {
+                Label("File saved", systemImage: "checkmark.circle")
+                Text("Delete the file as soon as you have imported it elsewhere.")
+                    .foregroundStyle(.secondary)
+            } else {
+                Section {
+                    PasswordField("Master password", text: $masterPassword)
+                } footer: {
+                    Text("Required because the file will contain your passwords.")
+                }
+                Section {
+                    Label("Anyone who gets this file can read every login and note in it.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                    Text("Logins and secure notes only. Cards, identities and passkeys aren't included; use an encrypted backup for those.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if let error {
+                Text(error).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Export Unencrypted CSV")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .settingsAction {
+            if isSaved {
+                Button("Done") { dismiss() }
+            } else {
+                Button("Export…") { Task { await export() } }
+                    .disabled(masterPassword.isEmpty || isWorking)
+            }
+        }
+        .fileExporter(
+            isPresented: $isExporting,
+            document: document,
+            contentType: .commaSeparatedText,
+            defaultFilename: String(localized: "Encipher Export \(Date.now.formatted(.iso8601.year().month().day()))")
+        ) { result in
+            switch result {
+            case .success: isSaved = true
+            case .failure(let failure): error = failure.localizedDescription
+            }
+            document = nil
+        }
+    }
+
+    private func export() async {
+        isWorking = true
+        error = nil
+        do {
+            document = CSVDocument(data: try await model.exportCSV(masterPassword: masterPassword))
+            isExporting = true
+        } catch {
+            self.error = UserMessage.for(error)
+        }
+        isWorking = false
+    }
+}

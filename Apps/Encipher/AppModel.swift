@@ -2,6 +2,7 @@ import EncipherCrypto
 import EncipherModels
 import EncipherStorage
 import EncipherSync
+import EncipherUtilities
 import EncipherVault
 import Observation
 import SwiftUI
@@ -26,6 +27,8 @@ final class AppModel {
     /// Filtered by `searchText`; `allItems` is the unfiltered vault.
     private(set) var items: [VaultItem] = []
     private(set) var allItems: [VaultItem] = []
+    /// The current vault's Recently Deleted, most recent first.
+    private(set) var trashedItems: [VaultItem] = []
     /// Every vault this device can open, the main one first.
     private(set) var vaults: [VaultSession.VaultSummary] = []
     /// The vault shown in the list; new items and imports go here.
@@ -246,12 +249,82 @@ final class AppModel {
         }
     }
 
-    func delete(id: UUID) async -> String? {
+    func moveToTrash(id: UUID) async -> String? {
+        await changeItems { _ = try await $0.moveToTrash(id: id) }
+    }
+
+    func restore(id: UUID) async -> String? {
+        await changeItems { _ = try await $0.restore(id: id) }
+    }
+
+    func deletePermanently(id: UUID) async -> String? {
+        await changeItems { try await $0.delete(id: id) }
+    }
+
+    func emptyTrash() async -> String? {
+        guard let vaultID = currentVault?.id else { return nil }
+        return await changeItems { try await $0.emptyTrash(inVault: vaultID) }
+    }
+
+    private func changeItems(_ change: (VaultSession) async throws -> Void) async -> String? {
         await perform { session in
-            try await session.delete(id: id)
+            try await change(session)
             await self.refreshItems()
             await self.reindex()
             await self.uploadLocalChanges()
+        }
+    }
+
+    // MARK: Generator history
+
+    private static let generatorHistoryName = "generator-history"
+    private static var generatorHistoryURL: URL? {
+        try? VaultEnvironment.databaseURL().deletingLastPathComponent().appending(path: "GeneratorHistory.sealed")
+    }
+
+    @ObservationIgnored private var generatorHistoryCache: GeneratorHistory?
+    @ObservationIgnored private var generatorHistoryWrite: Task<Void, Never>?
+
+    /// Empty if there is none, or it can't be opened (e.g. sealed before a vault key rotation).
+    func generatorHistory() async -> GeneratorHistory {
+        if let generatorHistoryCache { return generatorHistoryCache }
+        await generatorHistoryWrite?.value
+        if let generatorHistoryCache { return generatorHistoryCache }
+        guard let url = Self.generatorHistoryURL, let sealed = try? Data(contentsOf: url) else {
+            generatorHistoryCache = GeneratorHistory()
+            return GeneratorHistory()
+        }
+        guard let session,
+              let data = try? await session.openLocalCache(sealed, name: Self.generatorHistoryName),
+              let history = try? JSONDecoder().decode(GeneratorHistory.self, from: data)
+        else { return GeneratorHistory() }
+        if generatorHistoryCache == nil { generatorHistoryCache = history }
+        return generatorHistoryCache ?? history
+    }
+
+    @discardableResult
+    func recordGeneratedPassword(_ value: String) async -> GeneratorHistory {
+        var history = await generatorHistory()
+        history.record(value, at: .now)
+        generatorHistoryCache = history
+        let previous = generatorHistoryWrite
+        let session = session
+        generatorHistoryWrite = Task {
+            await previous?.value
+            guard let session, let url = Self.generatorHistoryURL, let data = try? JSONEncoder().encode(history),
+                  let sealed = try? await session.sealLocalCache(data, name: Self.generatorHistoryName) else { return }
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? sealed.write(to: url, options: .atomic)
+        }
+        return history
+    }
+
+    func clearGeneratorHistory() {
+        generatorHistoryCache = GeneratorHistory()
+        let previous = generatorHistoryWrite
+        generatorHistoryWrite = Task {
+            await previous?.value
+            if let url = Self.generatorHistoryURL { try? FileManager.default.removeItem(at: url) }
         }
     }
 
@@ -359,6 +432,11 @@ final class AppModel {
     func exportBackup(masterPassword: String, backupPassword: String) async throws -> Data {
         guard let session else { throw VaultSessionError.locked }
         return try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword)
+    }
+
+    func exportCSV(masterPassword: String) async throws -> Data {
+        guard let session else { throw VaultSessionError.locked }
+        return Data(PasswordExporter.csv(try await session.itemsForExport(masterPassword: masterPassword)).utf8)
     }
 
     func restoreBackup(_ data: Data, password: String) async throws -> ImportSummary {
@@ -483,6 +561,7 @@ final class AppModel {
     }
 
     func deleteVaultFromThisDevice() async {
+        clearGeneratorHistory()
         vaultRemovedFromICloud = false
         do {
             try await session?.deleteLocalVault()
@@ -605,6 +684,8 @@ final class AppModel {
                 } else {
                     self.items = []
                     self.allItems = []
+                    self.trashedItems = []
+                    self.generatorHistoryCache = nil
                     self.emptyFolders = []
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
@@ -626,10 +707,12 @@ final class AppModel {
         }
         guard let vault = currentVault else {
             allItems = []
+            trashedItems = []
             items = []
             return
         }
         allItems = (try? await session.items(inVault: vault.id)) ?? []
+        trashedItems = (try? await session.trashedItems(inVault: vault.id)) ?? []
         if searchText.isEmpty {
             items = allItems
         } else {

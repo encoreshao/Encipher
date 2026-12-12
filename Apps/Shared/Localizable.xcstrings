@@ -765,6 +765,28 @@
         }
       }
     },
+    "Anyone who gets this file can read every login and note in it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute personne qui obtient ce fichier peut lire chaque identifiant et chaque note qu’il contient."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルを入手した人は、中のすべてのログインとメモを読むことができます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何拿到此文件的人都能读取其中的所有登录信息和备注。"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "fr": {
@@ -1479,6 +1501,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除"
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer l’historique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を消去"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除历史记录"
           }
         }
       }
@@ -2215,6 +2259,28 @@
         }
       }
     },
+    "Delete All": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout supprimer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部删除"
+          }
+        }
+      }
+    },
     "Delete Folder": {
       "localizations": {
         "fr": {
@@ -2255,6 +2321,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除文件夹…"
+          }
+        }
+      }
+    },
+    "Delete Now": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer maintenant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即删除"
           }
         }
       }
@@ -2303,6 +2391,28 @@
         }
       }
     },
+    "Delete all items in Recently Deleted?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer tous les éléments des suppressions récentes ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」のすべての項目を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除“最近删除”中的所有项目？"
+          }
+        }
+      }
+    },
     "Delete folder “%@”?": {
       "localizations": {
         "fr": {
@@ -2343,6 +2453,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "从此设备删除"
+          }
+        }
+      }
+    },
+    "Delete the file as soon as you have imported it elsewhere.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimez le fichier dès que vous l’avez importé ailleurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他の場所に読み込んだら、すぐにファイルを削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入到其他地方后请立即删除此文件。"
           }
         }
       }
@@ -2409,6 +2541,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除“%@”…"
+          }
+        }
+      }
+    },
+    "Deleted items stay here for 30 days.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les éléments supprimés restent ici pendant 30 jours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除した項目はここに30日間保管されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除的项目会在这里保留 30 天。"
           }
         }
       }
@@ -2673,6 +2827,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Encipher 备份 %@"
+          }
+        }
+      }
+    },
+    "Encipher Export %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Encipher %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher 書き出し %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher 导出 %@"
           }
         }
       }
@@ -2947,6 +3123,28 @@
         }
       }
     },
+    "Export Unencrypted CSV": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter en CSV non chiffré"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暗号化されていない CSV を書き出す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出未加密的 CSV"
+          }
+        }
+      }
+    },
     "Export a CSV file from Chrome, Edge, Safari or Apple Passwords, Firefox, Bitwarden or 1Password, then choose it here.": {
       "localizations": {
         "fr": {
@@ -3145,6 +3343,28 @@
         }
       }
     },
+    "File saved": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier enregistré"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを保存しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件已保存"
+          }
+        }
+      }
+    },
     "Folder": {
       "localizations": {
         "fr": {
@@ -3207,6 +3427,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "用于 %@"
+          }
+        }
+      }
+    },
+    "For moving to another app": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour passer à une autre app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他のアプリへの移行用"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于迁移到其他应用"
           }
         }
       }
@@ -3449,6 +3691,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏密码"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "历史记录"
           }
         }
       }
@@ -3807,6 +4071,28 @@
         }
       }
     },
+    "It moves to Recently Deleted and is removed for good after 30 days.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il est placé dans les suppressions récentes et supprimé définitivement au bout de 30 jours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」に移動し、30日後に完全に削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它会移到“最近删除”，30 天后永久移除。"
+          }
+        }
+      }
+    },
     "It will be removed from all your devices.": {
       "localizations": {
         "fr": {
@@ -3869,6 +4155,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "将跳过保险库中已有的项目，不会覆盖任何内容。"
+          }
+        }
+      }
+    },
+    "Items in Recently Deleted are removed too.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les éléments de « Suppressions récentes » sont également supprimés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」内の項目も削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“最近删除”中的项目也会一并移除。"
           }
         }
       }
@@ -4233,6 +4541,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录信息"
+          }
+        }
+      }
+    },
+    "Logins and secure notes only. Cards, identities and passkeys aren't included; use an encrypted backup for those.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifiants et notes sécurisées uniquement. Les cartes, identités et clés d’accès ne sont pas incluses ; utilisez une sauvegarde chiffrée pour celles-ci."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログインとセキュアメモのみです。カード、個人情報、パスキーは含まれません。これらには暗号化バックアップを使用してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅包含登录信息和安全备注。不包含银行卡、身份信息和通行密钥；请使用加密备份保存它们。"
           }
         }
       }
@@ -4985,6 +5315,28 @@
         }
       }
     },
+    "Nothing Deleted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun élément supprimé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除した項目はありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有已删除的项目"
+          }
+        }
+      }
+    },
     "Nothing matches “%@”.": {
       "localizations": {
         "fr": {
@@ -5491,6 +5843,28 @@
         }
       }
     },
+    "Passwords you copy here or generate for an item appear here, on this device only.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mots de passe copiés ici ou générés pour un élément apparaissent ici, sur cet appareil uniquement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ここでコピーした、または項目用に生成したパスワードがここに表示されます（このデバイスのみ）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在此处复制或为项目生成的密码会显示在这里，仅保存在此设备上。"
+          }
+        }
+      }
+    },
     "Paste the setup key or link the website shows when you turn on two-factor authentication.": {
       "localizations": {
         "fr": {
@@ -5667,6 +6041,28 @@
         }
       }
     },
+    "Recently Deleted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppressions récentes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近削除した項目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近删除"
+          }
+        }
+      }
+    },
     "Recovery": {
       "localizations": {
         "fr": {
@@ -5777,6 +6173,28 @@
         }
       }
     },
+    "Removed for good on %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé définitivement le %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に完全に削除されます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将于 %@ 永久移除"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "fr": {
@@ -5861,6 +6279,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "此项为必填，因为备份包含保险库中的所有密码。"
+          }
+        }
+      }
+    },
+    "Required because the file will contain your passwords.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requis, car le fichier contiendra vos mots de passe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルにパスワードが含まれるため必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因为文件将包含你的密码，所以需要输入。"
           }
         }
       }
@@ -7355,6 +7795,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "主题"
+          }
+        }
+      }
+    },
+    "They will be removed from all your devices. This can't be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils seront supprimés de tous vos appareils. Cette action est irréversible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのデバイスから削除されます。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它们将从你的所有设备上移除。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "This item needs a newer version of Encipher.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet élément nécessite une version plus récente d’Encipher."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この項目を表示するには、新しいバージョンの Encipher が必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目需要更新版本的 Encipher。"
           }
         }
       }

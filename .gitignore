@@ -29,3 +29,4 @@ Config/Signing.local.xcconfig
 *.keychain-db
 .env.*
 .claude/settings.local.json
+docs/superpowers/

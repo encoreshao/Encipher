@@ -10,6 +10,7 @@ enum VaultDestination: Hashable {
     /// nil creates a vault.
     case vault(UUID?)
     case importPasswords
+    case recentlyDeleted
 }
 
 enum VaultFilter: Hashable {
@@ -89,6 +90,8 @@ private struct DestinationPage: View {
             VaultEditorView(vaultID: id, onFinish: close)
         case .importPasswords:
             ImportView()
+        case .recentlyDeleted:
+            RecentlyDeletedView()
         }
     }
 }
@@ -383,7 +386,7 @@ private struct VaultNotices: View {
     }
 }
 
-private struct EmptyVaultMessage<Actions: View>: View {
+struct EmptyVaultMessage<Actions: View>: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
     let systemImage: String
