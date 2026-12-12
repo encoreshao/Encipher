@@ -11,7 +11,6 @@ await build({
   outdir: out,
 });
 cpSync("src/popup/popup.html", `${out}/popup.html`);
-cpSync("src/popup/popup.css", `${out}/popup.css`);
 cpSync("src/welcome/welcome.html", `${out}/welcome.html`);
 cpSync("src/ui/encipher.css", `${out}/encipher.css`);
 cpSync("icons", `${out}/icons`, { recursive: true });

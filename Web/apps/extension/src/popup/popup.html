@@ -2,12 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="encipher.css" />
   </head>
-  <body>
+  <body class="popup">
     <header>
-      <strong>Encipher</strong>
-      <input id="search" type="search" placeholder="Search all vaults" hidden />
+      <div class="bar">
+        <img src="icons/icon-32.png" alt="" />
+        <strong>Encipher</strong>
+        <button id="lock" class="icon-button" aria-label="Lock Encipher" title="Lock Encipher" hidden></button>
+      </div>
+      <input id="search" type="search" placeholder="Search all vaults" aria-label="Search all vaults" aria-controls="root" hidden />
     </header>
     <main id="root"></main>
     <script type="module" src="popup.js"></script>

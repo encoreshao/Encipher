@@ -1,5 +1,6 @@
 import type { ConnectionState } from "../bridge/protocol";
 import type { PopupMessage } from "../messages";
+import { icon } from "../ui/icons";
 
 const GIVE_UP_MS = 120_000;
 const root = document.getElementById("root") as HTMLElement;
@@ -26,11 +27,32 @@ function button(label: string, action: () => void): HTMLButtonElement {
   return node;
 }
 
+const STEPS = ["Connect", "Allow in Encipher", "Confirm words"];
+
+function progress(current: number): HTMLOListElement {
+  const list = el("ol", "progress");
+  STEPS.forEach((label, index) => {
+    const item = el("li", index < current ? "done" : index === current ? "current" : undefined);
+    const mark = el("span", "mark");
+    if (index < current) mark.append(icon("check"));
+    else mark.textContent = String(index + 1);
+    item.append(mark, label);
+    if (index === current) item.setAttribute("aria-current", "step");
+    list.append(item);
+  });
+  return list;
+}
+
 function show(key: string, ...nodes: Node[]) {
   if (key === showing) return;
   showing = key;
-  root.replaceChildren(...nodes);
+  const appIcon = el("img");
+  appIcon.src = "icons/icon-128.png";
+  appIcon.alt = "";
+  root.replaceChildren(appIcon, ...nodes);
 }
+
+const page = (step: number, title: string, ...nodes: Node[]) => [el("h1", undefined, title), progress(step), ...nodes];
 
 function tryAgain() {
   mode = "idle";
@@ -48,7 +70,7 @@ function openEncipherLink(): HTMLAnchorElement {
     mode = "retrying";
     retryStartedAt = Date.now();
     ticks = 0;
-    show("retrying", el("h1", undefined, "Waiting for Encipher"), el("p", undefined, "Click Allow in Encipher to let it connect to Chrome."));
+    show("retrying", ...page(1, "Waiting for Encipher", el("p", undefined, "Click Allow in Encipher to let it connect to Chrome.")));
   });
   return link;
 }
@@ -68,7 +90,7 @@ async function renderReady() {
   clearInterval(poll);
   show(
     "ready",
-    el("h1", undefined, "You're all set"),
+    ...page(STEPS.length, "You're all set"),
     el("ol", "steps"),
     await shortcuts(),
     el("p", undefined, "Disconnect any time in Encipher › Settings › Browsers."),
@@ -82,26 +104,33 @@ function render(state: ConnectionState): void | Promise<void> {
   if (state.kind === "ready") return renderReady();
   if (state.kind === "pairing") {
     mode = "idle";
-    if (state.code.length === 0) return show("waiting", el("h1", undefined, "Waiting for Encipher…"));
+    if (state.code.length === 0) return show("waiting", ...page(1, "Waiting for Encipher", el("p", undefined, "Click Allow in Encipher to let it connect to Chrome.")));
     return show(
       `words:${state.code.join(" ")}`,
-      el("h1", undefined, "Confirm the words"),
-      el("div", "words", state.code.join("  ")),
-      el("p", undefined, "Check Encipher shows the same words, then click Connect there."),
+      ...page(
+        2,
+        "Confirm the words",
+        el("div", "words", state.code.join(" ")),
+        el("p", undefined, "Check Encipher shows the same words, then click Connect there."),
+      ),
     );
   }
   if (state.kind === "versionMismatch") {
-    return show("version", el("p", undefined, state.update === "app" ? "Update Encipher to use this extension." : "Update the Encipher extension."));
+    return show(
+      "version",
+      el("h1", undefined, state.update === "app" ? "Update Encipher" : "Update the extension"),
+      el("p", undefined, state.update === "app" ? "Update Encipher on your Mac to use this extension." : "Update the Encipher extension in Chrome to keep using it."),
+    );
   }
   if (mode === "retrying") return;
   if (mode === "idle" && state.kind === "appUnavailable") mode = "unavailable";
   else if (mode === "idle" && state.kind === "notConnected") mode = "needsApp";
   if (mode === "unavailable") {
-    return show("unavailable", el("h1", undefined, "Encipher didn't respond"), el("p", undefined, "Make sure Encipher is installed on this Mac."), button("Try Again", tryAgain));
+    return show("unavailable", ...page(0, "Encipher didn't respond", el("p", undefined, "Make sure Encipher is installed on this Mac."), button("Try Again", tryAgain)));
   }
-  if (mode === "needsApp") return show("needsApp", el("h1", undefined, "Open Encipher to finish setup"), openEncipherLink());
-  if (mode === "gaveUp") return show("gaveUp", el("h1", undefined, "Encipher didn't finish setting up."), button("Try Again", tryAgain));
-  return show("connect", el("h1", undefined, "Connect to Encipher"), button("Connect to Encipher", connect));
+  if (mode === "needsApp") return show("needsApp", ...page(0, "Open Encipher to finish setup", el("p", undefined, "Encipher sets up the connection to Chrome."), openEncipherLink()));
+  if (mode === "gaveUp") return show("gaveUp", ...page(1, "Encipher didn't finish setting up.", el("p", undefined, "Open Encipher, then try again."), button("Try Again", tryAgain)));
+  return show("connect", ...page(0, "Connect to Encipher", el("p", undefined, "Fill and copy your Encipher logins right in Chrome."), button("Connect to Encipher", connect)));
 }
 
 async function tick() {
