@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pointerPickAllowed, VisibilityGate } from "./gate";
+import { offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
 
 describe("VisibilityGate", () => {
   it("opens after 400 ms of continuous visibility", () => {
@@ -47,6 +47,11 @@ describe("pointerPickAllowed", () => {
     expect(pick({ offset: { x: 300, y: 540 } })).toBe(false);
   });
 
+  it("tolerates up to 2 px of rounding", () => {
+    expect(pick({ offset: { x: 302, y: 498 } })).toBe(true);
+    expect(pick({ offset: { x: 303, y: 500 } })).toBe(false);
+  });
+
   it("refuses without an earlier pointer event inside the menu", () => {
     expect(pick({ recorded: undefined, since: undefined })).toBe(false);
   });
@@ -60,4 +65,44 @@ describe("pointerPickAllowed", () => {
   it("still needs the visibility gate", () => {
     expect(pick({ gateReady: false })).toBe(false);
   });
+});
+
+describe("Zoom", () => {
+  // Chrome reports screen coordinates in whole DIPs and client coordinates in CSS px, so screen = frame + client × zoom.
+  const stream = (k: number, frame: { x: number; y: number }, count: number, seed = 1) => {
+    let state = seed;
+    const random = () => ((state = (state * 16807) % 2147483647) / 2147483647);
+    return Array.from({ length: count }, () => {
+      const clientX = random() * 300;
+      const clientY = random() * 200;
+      return { clientX, clientY, screenX: Math.round(frame.x + clientX * k), screenY: Math.round(frame.y + clientY * k) };
+    });
+  };
+
+  it("starts at 1", () => {
+    expect(new Zoom().k).toBe(1);
+  });
+
+  for (const k of [0.9, 1.1, 1.25]) {
+    it(`keeps the offset stable while the pointer moves at zoom ${k}`, () => {
+      const zoom = new Zoom();
+      const frame = { x: 400, y: 300 };
+      const events = stream(k, frame, 60);
+      for (const event of events.slice(0, 10)) zoom.observe(event);
+      const recorded = offsetAt(events[9], zoom.k);
+      for (const event of events.slice(10)) {
+        zoom.observe(event);
+        expect(sameOffset(offsetAt(event, zoom.k), recorded)).toBe(true);
+      }
+    });
+
+    it(`detects a 20 px move at zoom ${k}`, () => {
+      const zoom = new Zoom();
+      const events = stream(k, { x: 400, y: 300 }, 20);
+      for (const event of events) zoom.observe(event);
+      const recorded = offsetAt(events[19], zoom.k);
+      const [moved] = stream(k, { x: 400, y: 320 }, 1, 7);
+      expect(sameOffset(offsetAt(moved, zoom.k), recorded)).toBe(false);
+    });
+  }
 });

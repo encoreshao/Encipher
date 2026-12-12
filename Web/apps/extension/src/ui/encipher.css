@@ -78,6 +78,7 @@ body.popup { width: 360px; max-height: 520px; display: flex; flex-direction: col
 .meta span { overflow: hidden; text-overflow: ellipsis; }
 .meta span:first-child { flex-shrink: 1; }
 .meta span:last-child { flex-shrink: 0; max-width: 45%; }
+.early { font-size: 12px; color: var(--accent); font-weight: var(--semibold); white-space: nowrap; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .code { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; font-weight: var(--semibold); }
 .ring { width: 14px; height: 14px; transform: rotate(-90deg); }

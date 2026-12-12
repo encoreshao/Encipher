@@ -2,7 +2,7 @@ import type { BridgeItem } from "../bridge/protocol";
 import type { MenuMessage, MenuState, PickResult } from "../messages";
 import { move } from "../popup/selection";
 import { el, itemSummary } from "../ui/dom";
-import { type Offset, pointerPickAllowed, VisibilityGate } from "./gate";
+import { type Offset, offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
 
 const token = location.hash.slice(1);
 const root = document.getElementById("root") as HTMLElement;
@@ -16,12 +16,13 @@ const LOCKED_POLL_MS = 30_000;
 const gate = new VisibilityGate();
 let offset: Offset | undefined;
 let offsetSince: number | undefined;
-const offsetOf = (event: MouseEvent): Offset => ({ x: event.screenX - event.clientX, y: event.screenY - event.clientY });
+const zoom = new Zoom();
 
 function track(event: MouseEvent) {
   if (!event.isTrusted) return;
-  const now = offsetOf(event);
-  if (offset && now.x === offset.x && now.y === offset.y) return;
+  zoom.observe(event);
+  const now = offsetAt(event, zoom.k);
+  if (offset && sameOffset(now, offset)) return;
   offset = now;
   offsetSince = performance.now();
   gate.moved(offsetSince);
@@ -111,12 +112,22 @@ function row(item: BridgeItem, index: number, title: string): HTMLLIElement {
   li.id = `item-${index}`;
   li.setAttribute("role", "option");
   li.setAttribute("aria-selected", "false");
-  li.append(...itemSummary(item, title));
+  const summary = itemSummary(item, title);
+  li.append(...summary);
+  const meta = summary[1].querySelector(".meta") as HTMLElement;
+  const early = el("div", "early", "Click again to fill");
+  let hintTimer: ReturnType<typeof setTimeout> | undefined;
   li.addEventListener("click", (event) => {
-    const allowed = pointerPickAllowed({ offset: offsetOf(event), recorded: offset, since: offsetSince, now: performance.now(), gateReady: gate.ready(performance.now()) });
-    if (event.isTrusted && allowed) return void pick(item);
-    offset = undefined;
-    track(event);
+    if (!event.isTrusted) return;
+    const at = offsetAt(event, zoom.k);
+    if (pointerPickAllowed({ offset: at, recorded: offset, since: offsetSince, now: performance.now(), gateReady: gate.ready(performance.now()) })) return void pick(item);
+    if (!offset || !sameOffset(at, offset)) {
+      offset = undefined;
+      track(event);
+    }
+    meta.replaceWith(early);
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => early.replaceWith(meta), 1500);
   });
   li.addEventListener("mousemove", () => {
     if (selected !== index) select(index);
