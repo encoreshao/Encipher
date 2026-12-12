@@ -100,7 +100,7 @@ public enum PasswordGenerator {
         return GeneratedPassword(value: words.joined(separator: options.separator), entropyBits: entropy)
     }
 
-    static func wordlist() throws -> [String] {
+    public static func wordlist() throws -> [String] {
         guard let words = cachedWordlist else { throw PasswordGeneratorError.wordlistUnavailable }
         return words
     }

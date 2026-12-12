@@ -1,0 +1,18 @@
+{
+  "appPrivateKey" : "ERERERERERERERERERERERERERERERERERERERERERE=",
+  "appPublicKey" : "e06Qm75\/\/kTEZaIgA31gjuNYl9Me+XLwf3SJLLD3PxM=",
+  "ciphertext" : "gpV18sYLZUEVxGH\/06LjeBk8UElIRtSdNLlf4vNYYlKnqi1ive8GOw==",
+  "extensionPrivateKey" : "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=",
+  "extensionPublicKey" : "D6poTtKIZ7l\/Smot7l34zpdOdrcBjj8iocTPJnhXDyA=",
+  "nonce" : "MzMzMzMzMzMzMzMz",
+  "pairID" : "test-pair",
+  "pairingCode" : [
+    "waged",
+    "vocation",
+    "angler",
+    "idiocy"
+  ],
+  "plaintext" : "{\"id\":7,\"type\":\"status\"}",
+  "seq" : 7,
+  "sessionKey" : "zujAm6CDD3DVA4v9ml4JdlMjJNMTSlBjSdTQPVOQtQs="
+}
