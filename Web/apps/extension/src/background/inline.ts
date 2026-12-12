@@ -159,10 +159,7 @@ export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void
   }
 
   async function handle(routed: Exclude<Routed, { from: "page" }>): Promise<unknown> {
-    if (routed.from === "content") {
-      const state = await client.state();
-      return { token: state.kind === "ready" ? sessions.create(routed.frame, routed.message.fieldKind) : null };
-    }
+    if (routed.from === "content") return { token: sessions.create(routed.frame, routed.message.fieldKind) };
     const { message, tabId } = routed;
     const session = sessions.get(message.token, tabId);
     if (!session) return message.kind === "menuItems" ? { state: "expired" } : { ok: false, error: "expired" };

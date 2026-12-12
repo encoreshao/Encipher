@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { MenuSessions, recentLogin, route } from "./inline";
+import { describe, expect, it, vi } from "vitest";
+import type { BridgeClient } from "../bridge/client";
+import type { ConnectionState } from "../bridge/protocol";
+import { inlineMenu, MenuSessions, recentLogin, route } from "./inline";
 
 const id = "abcdefghijklmnop";
 const base = `chrome-extension://${id}/`;
@@ -119,5 +121,32 @@ describe("recentLogin", () => {
     expect(recentLogin(last, "https://example.com", 300_001)).toBeUndefined();
     expect(recentLogin(last, "https://other.example", 1)).toBeUndefined();
     expect(recentLogin(undefined, "https://example.com", 1)).toBeUndefined();
+  });
+});
+
+describe("opening the inline menu", () => {
+  const frame = { tabId: 7, frameId: 3, documentId: "doc", origin: "https://example.com" };
+  const open = (states: ConnectionState[]) => {
+    const state = vi.fn(async () => states.shift() ?? { kind: "ready" });
+    const request = vi.fn(async () => ({ id: 1, ok: true, items: [] }));
+    const inline = inlineMenu({ state, request } as unknown as BridgeClient, async () => undefined);
+    const items = (token: string) => inline.handle({ from: "menu", tabId: 7, message: { kind: "menuItems", token } });
+    return { state, request, items, reply: inline.handle({ from: "content", frame, message: { kind: "openMenu", fieldKind: "password" } }) as Promise<{ token: string }> };
+  };
+
+  it("opens for an unpaired browser without contacting the app and offers set-up", async () => {
+    const { state, request, items, reply } = open([{ kind: "unpaired" }]);
+    const { token } = await reply;
+    expect(token).toMatch(/^[0-9a-f-]{36}$/);
+    expect(state).not.toHaveBeenCalled();
+    expect(await items(token)).toEqual({ state: "notPaired" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("does not swallow the first click after an outage", async () => {
+    const { items, reply } = open([{ kind: "appUnavailable" }]);
+    const { token } = await reply;
+    expect(await items(token)).toEqual({ state: "unavailable" });
+    expect(await items(token)).toMatchObject({ state: "ready" });
   });
 });
