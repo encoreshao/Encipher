@@ -1,6 +1,9 @@
 import CryptoKit
 import EncipherCrypto
 import Foundation
+import OSLog
+
+private let logger = Logger(subsystem: "com.ekohe.encipher", category: "biometrics")
 
 extension VaultSession {
     public nonisolated func availableBiometry() -> BiometryKind {
@@ -71,6 +74,7 @@ extension VaultSession {
         do {
             key = try biometrics.wrapper.unwrap(enrollment.wrappedVaultKey, reason: reason, context: context)
         } catch BiometricError.keyInvalidated {
+            logger.error("Turning off biometric unlock: the Secure Enclave key is gone or no longer matches")
             try? disableBiometrics()
             throw BiometricError.keyInvalidated
         }
@@ -82,6 +86,7 @@ extension VaultSession {
                 try database.restorePreviousHeader(vaultID: header.vaultID)
                 header = previous
             } else {
+                logger.error("Turning off biometric unlock: the stored key doesn't open this vault")
                 try? disableBiometrics()
                 throw VaultSessionError.passwordRequired(.vaultKeyChanged)
             }
@@ -101,6 +106,7 @@ extension VaultSession {
 
         if enrollment.keyVersion != session.header.keyVersion {
             guard let wrapped = try? biometrics.wrapper.wrap(session.vaultKey) else {
+                logger.error("Turning off biometric unlock: re-wrapping the rotated vault key failed")
                 try? disableBiometrics()
                 return
             }
