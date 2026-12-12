@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "EncipherAutoFillCore", targets: ["EncipherAutoFillCore"]),
         .library(name: "EncipherVault", targets: ["EncipherVault"]),
         .library(name: "EncipherSync", targets: ["EncipherSync"]),
+        .library(name: "EncipherBridge", targets: ["EncipherBridge"]),
     ],
     dependencies: [
         .package(url: "https://github.com/jedisct1/swift-sodium.git", exact: "0.9.1"),
@@ -39,6 +40,7 @@ let package = Package(
         ),
         .target(name: "EncipherVault", dependencies: ["EncipherStorage", "EncipherModels", "EncipherCrypto"]),
         .target(name: "EncipherSync", dependencies: ["EncipherStorage", "EncipherModels", "EncipherCrypto"]),
+        .target(name: "EncipherBridge", dependencies: ["EncipherModels", "EncipherUtilities", "EncipherAutoFillCore"]),
         .testTarget(name: "EncipherCryptoTests", dependencies: ["EncipherCrypto"]),
         .testTarget(name: "EncipherModelsTests", dependencies: ["EncipherModels"]),
         .testTarget(name: "EncipherStorageTests", dependencies: ["EncipherStorage"]),
@@ -46,5 +48,6 @@ let package = Package(
         .testTarget(name: "EncipherAutoFillCoreTests", dependencies: ["EncipherAutoFillCore"]),
         .testTarget(name: "EncipherVaultTests", dependencies: ["EncipherVault"], resources: [.copy("Fixtures")]),
         .testTarget(name: "EncipherSyncTests", dependencies: ["EncipherSync", "EncipherVault"]),
+        .testTarget(name: "EncipherBridgeTests", dependencies: ["EncipherBridge", "EncipherModels", "EncipherUtilities", "EncipherAutoFillCore"]),
     ]
 )
