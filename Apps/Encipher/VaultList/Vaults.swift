@@ -144,15 +144,17 @@ struct VaultRail: View {
 }
 
 /// The current vault gets a pill at the rail's edge and a ring in its own colour, lifted off
-/// the rail by a soft glow; the others brighten and show a short pill on hover.
+/// the rail by a soft glow; the others brighten and show a short pill on hover or keyboard focus.
 private struct VaultRailButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     let vault: VaultSummary
     let index: Int
     @State private var isHovering = false
+    @FocusState private var isFocused: Bool
 
     private var isCurrent: Bool { vault.id == model.currentVault?.id }
+    private var isHighlighted: Bool { isHovering || isFocused }
 
     var body: some View {
         Button {
@@ -170,8 +172,8 @@ private struct VaultRailButton: View {
                             .strokeBorder(isCurrent ? vault.color : .clear, lineWidth: 2)
                     }
                     .shadow(color: isCurrent ? vault.color.opacity(colorScheme == .dark ? 0.45 : 0.35) : .clear, radius: 8, y: 3)
-                    .scaleEffect(isHovering && !isCurrent ? 1.06 : 1)
-                    .opacity(isCurrent || isHovering ? 1 : 0.82)
+                    .scaleEffect(isHighlighted && !isCurrent ? 1.06 : 1)
+                    .opacity(isCurrent || isHighlighted ? 1 : 0.82)
                 Text(vault.name)
                     .font(.system(size: 10, weight: isCurrent ? .semibold : .regular))
                     .foregroundStyle(isCurrent ? .primary : .secondary)
@@ -182,15 +184,18 @@ private struct VaultRailButton: View {
             .overlay(alignment: .leading) {
                 UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3, style: .continuous)
                     .fill(isCurrent ? vault.color : Color.primary.opacity(0.35))
-                    .frame(width: 4, height: isCurrent ? 28 : (isHovering ? 10 : 0))
+                    .frame(width: 4, height: isCurrent ? 28 : (isHighlighted ? 10 : 0))
                     .offset(y: -9)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The system ring is a rectangle around the whole 84pt cell; focus shows as the hover highlight instead.
+        .focusEffectDisabled()
+        .focused($isFocused)
         .onHover { isHovering = $0 }
         .animation(.snappy(duration: 0.22), value: isCurrent)
-        .animation(.snappy(duration: 0.18), value: isHovering)
+        .animation(.snappy(duration: 0.18), value: isHighlighted)
         .help(index < 9 ? "\(vault.name) (⌘\(index + 1))" : vault.name)
         .accessibilityLabel(vault.name)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])

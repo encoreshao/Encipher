@@ -31,12 +31,26 @@ struct RecentlyDeletedView: View {
             }
         }
         .navigationTitle("Recently Deleted")
+        #if os(iOS)
         .toolbar {
-            ToolbarItem {
-                Button("Delete All", role: .destructive) { isConfirmingEmpty = true }
-                    .disabled(model.trashedItems.isEmpty)
-            }
+            ToolbarItem { deleteAllButton }
         }
+        #else
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Text("Recently Deleted").font(.headline)
+                Spacer()
+                deleteAllButton
+                    .buttonStyle(.bordered)
+                    .tint(.red)
+            }
+            .controlSize(.large)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.bar)
+            .overlay(alignment: .bottom) { Divider() }
+        }
+        #endif
         .confirmationDialog("Delete all items in Recently Deleted?", isPresented: $isConfirmingEmpty) {
             Button("Delete All", role: .destructive) {
                 Task { error = await model.emptyTrash() }
@@ -44,6 +58,11 @@ struct RecentlyDeletedView: View {
         } message: {
             Text("They will be removed from all your devices. This can't be undone.")
         }
+    }
+
+    private var deleteAllButton: some View {
+        Button("Delete All", role: .destructive) { isConfirmingEmpty = true }
+            .disabled(model.trashedItems.isEmpty)
     }
 
     @ViewBuilder
