@@ -275,6 +275,39 @@ final class AppModel {
         }
     }
 
+    // MARK: Generator history
+
+    private static let generatorHistoryName = "generator-history"
+    private static var generatorHistoryURL: URL {
+        URL.applicationSupportDirectory.appending(path: "GeneratorHistory.sealed")
+    }
+
+    /// Empty if there is none, or it can't be opened (e.g. sealed before a vault key rotation).
+    func generatorHistory() async -> GeneratorHistory {
+        guard let session,
+              let sealed = try? Data(contentsOf: Self.generatorHistoryURL),
+              let data = try? await session.openLocalCache(sealed, name: Self.generatorHistoryName),
+              let history = try? JSONDecoder().decode(GeneratorHistory.self, from: data)
+        else { return GeneratorHistory() }
+        return history
+    }
+
+    @discardableResult
+    func recordGeneratedPassword(_ value: String) async -> GeneratorHistory {
+        var history = await generatorHistory()
+        history.record(value, at: .now)
+        if let session, let data = try? JSONEncoder().encode(history),
+           let sealed = try? await session.sealLocalCache(data, name: Self.generatorHistoryName) {
+            try? FileManager.default.createDirectory(at: Self.generatorHistoryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? sealed.write(to: Self.generatorHistoryURL, options: .atomic)
+        }
+        return history
+    }
+
+    func clearGeneratorHistory() {
+        try? FileManager.default.removeItem(at: Self.generatorHistoryURL)
+    }
+
     // MARK: Copying and recents
 
     func copy(_ value: String, notice: String, from item: VaultItem.ID? = nil) {
@@ -508,6 +541,7 @@ final class AppModel {
     }
 
     func deleteVaultFromThisDevice() async {
+        clearGeneratorHistory()
         vaultRemovedFromICloud = false
         do {
             try await session?.deleteLocalVault()

@@ -1505,6 +1505,28 @@
         }
       }
     },
+    "Clear History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer l’historique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴を消去"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除历史记录"
+          }
+        }
+      }
+    },
     "Clear Search": {
       "localizations": {
         "fr": {
@@ -3673,6 +3695,28 @@
         }
       }
     },
+    "History": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Historique"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "履歴"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "历史记录"
+          }
+        }
+      }
+    },
     "Hyphen": {
       "localizations": {
         "fr": {
@@ -5773,6 +5817,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "密码一致"
+          }
+        }
+      }
+    },
+    "Passwords you copy from the generator appear here, on this device only.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les mots de passe copiés depuis le générateur apparaissent ici, sur cet appareil uniquement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ジェネレータからコピーしたパスワードがここに表示されます（このデバイスのみ）。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你从生成器复制的密码会显示在这里，仅保存在此设备上。"
           }
         }
       }

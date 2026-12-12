@@ -21,6 +21,8 @@ struct GeneratorView: View {
     @State private var passphrase = PassphraseOptions()
     @State private var result: GeneratedPassword?
     @State private var error: String?
+    @Environment(AppModel.self) private var model
+    @State private var history = GeneratorHistory()
 
     var body: some View {
         ScrollView {
@@ -65,6 +67,30 @@ struct GeneratorView: View {
                     }
                 }
 
+                if !history.entries.isEmpty {
+                    Tile(title: "History") {
+                        ForEach(Array(history.entries.enumerated()), id: \.offset) { index, entry in
+                            if index > 0 { TileDivider() }
+                            CopyRow(
+                                verbatimLabel: entry.createdAt.formatted(date: .abbreviated, time: .shortened),
+                                value: entry.value,
+                                isSecret: true
+                            )
+                        }
+                    }
+                    HStack {
+                        Text("Passwords you copy from the generator appear here, on this device only.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Clear History", role: .destructive) {
+                            model.clearGeneratorHistory()
+                            history = GeneratorHistory()
+                        }
+                        .font(.caption)
+                    }
+                }
+
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
@@ -75,6 +101,7 @@ struct GeneratorView: View {
         }
         .navigationTitle("Generator")
         .onAppear(perform: generate)
+        .task { history = await model.generatorHistory() }
         .onChange(of: mode) { generate() }
         .onChange(of: characters) { generate() }
         .onChange(of: passphrase) { generate() }
@@ -97,7 +124,10 @@ struct GeneratorView: View {
                     Label("Regenerate", systemImage: "arrow.clockwise")
                 }
                 Button {
-                    if let value = result?.value { Clipboard.copySecret(value) }
+                    if let value = result?.value {
+                        Clipboard.copySecret(value)
+                        Task { history = await model.recordGeneratedPassword(value) }
+                    }
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
                 }
