@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import OSLog
 import Security
 
 struct BrowserPairing: Codable, Identifiable, Equatable {
@@ -30,35 +31,61 @@ enum BrowserPairings {
         return query
     }
 
-    static func all() -> [BrowserPairing] {
+    private static let logger = Logger(subsystem: "com.ekohe.encipher", category: "browser")
+
+    /// nil when the keychain can't be read; an absent item is an empty list.
+    static func load() -> [BrowserPairing]? {
         var query = baseQuery
         query[kSecReturnData as String] = true
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return [] }
-        return (try? JSONDecoder().decode([BrowserPairing].self, from: data)) ?? []
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return [] }
+        guard status == errSecSuccess, let data = result as? Data else {
+            logger.error("Reading browser pairings failed: \(status)")
+            return nil
+        }
+        guard let pairings = try? JSONDecoder().decode([BrowserPairing].self, from: data) else {
+            logger.error("Decoding browser pairings failed")
+            return nil
+        }
+        return pairings
+    }
+
+    static func all() -> [BrowserPairing] {
+        load() ?? []
     }
 
     static func pairing(id: String) -> BrowserPairing? {
         all().first { $0.id == id }
     }
 
-    static func save(_ pairing: BrowserPairing) {
-        write(all().filter { $0.id != pairing.id } + [pairing])
+    @discardableResult
+    static func save(_ pairing: BrowserPairing) -> Bool {
+        guard let current = load() else { return false }
+        return write(current.filter { $0.id != pairing.id } + [pairing])
     }
 
-    static func remove(id: String) {
-        write(all().filter { $0.id != id })
+    @discardableResult
+    static func remove(id: String) -> Bool {
+        guard let current = load() else { return false }
+        return write(current.filter { $0.id != id })
     }
 
-    private static func write(_ pairings: [BrowserPairing]) {
-        guard let data = try? JSONEncoder().encode(pairings) else { return }
-        if SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecItemNotFound {
+    private static func write(_ pairings: [BrowserPairing]) -> Bool {
+        guard let data = try? JSONEncoder().encode(pairings) else { return false }
+        var status = SecItemUpdate(baseQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
             var item = baseQuery
             item[kSecValueData as String] = data
             item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            SecItemAdd(item as CFDictionary, nil)
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
+        guard status == errSecSuccess else {
+            logger.error("Writing browser pairings failed: \(status)")
+            return false
         }
         NotificationCenter.default.post(name: didChange, object: nil)
+        return true
     }
 }
 #endif

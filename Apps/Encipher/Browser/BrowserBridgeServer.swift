@@ -5,6 +5,7 @@ import EncipherBridge
 import EncipherUtilities
 import Foundation
 import Network
+import OSLog
 
 @MainActor
 final class BrowserBridgeServer {
@@ -52,6 +53,7 @@ final class BrowserBridgeServer {
 /// One helper process, i.e. one browser profile. Frames are handled one at a time, in order.
 @MainActor
 private final class BridgeConnection {
+    private static let logger = Logger(subsystem: "com.ekohe.encipher", category: "browser")
     private static var isPairing = false
 
     private let connection: NWConnection
@@ -133,23 +135,37 @@ private final class BridgeConnection {
               let key = try? BridgeKeys.sessionKey(privateKey: privateKey, peerPublicKey: extensionKey,
                                                    appPublicKey: appKey, extensionPublicKey: extensionKey)
         else { return send(ControlMessage(type: "pairDeclined", pairID: pairID)) }
-        BrowserPairings.save(BrowserPairing(id: pairID, browser: browser, extensionPublicKey: extensionKey,
-                                            key: key.withUnsafeBytes { Data($0) }, lastSeq: 0, connectedAt: .now))
+        guard BrowserPairings.save(BrowserPairing(id: pairID, browser: browser, extensionPublicKey: extensionKey,
+                                                  key: key.withUnsafeBytes { Data($0) }, lastSeq: 0, connectedAt: .now))
+        else { return send(ControlMessage(type: "pairDeclined", pairID: pairID)) }
         send(ControlMessage(type: "paired", pairID: pairID))
     }
 
     private func respond(to envelope: Envelope) async {
         guard envelope.v == BridgeProtocol.version else { return send(ControlMessage(type: "versionMismatch")) }
-        guard var pairing = BrowserPairings.pairing(id: envelope.pairID) else {
+        guard let pairings = BrowserPairings.load() else {
+            return send(ControlMessage(type: "badMessage", pairID: envelope.pairID))
+        }
+        guard var pairing = pairings.first(where: { $0.id == envelope.pairID }) else {
             return send(ControlMessage(type: "notPaired", pairID: envelope.pairID))
         }
         var channel = BridgeChannel(pairID: pairing.id, key: SymmetricKey(data: pairing.key), lastSeq: pairing.lastSeq)
-        guard let plaintext = try? channel.openRequest(envelope),
-              let request = try? JSONDecoder().decode(BridgeRequest.self, from: plaintext)
-        else { return send(ControlMessage(type: "badMessage", pairID: envelope.pairID)) }
+        let plaintext: Data
+        do {
+            plaintext = try channel.openRequest(envelope)
+        } catch {
+            Self.logger.error("Rejected request for pairing \(envelope.pairID, privacy: .public): \(String(describing: error), privacy: .public)")
+            return send(ControlMessage(type: "badMessage", pairID: envelope.pairID))
+        }
+        guard let request = try? JSONDecoder().decode(BridgeRequest.self, from: plaintext) else {
+            Self.logger.error("Undecodable request for pairing \(envelope.pairID, privacy: .public)")
+            return send(ControlMessage(type: "badMessage", pairID: envelope.pairID))
+        }
         pairing.lastSeq = channel.lastSeq
         pairing.lastUsedAt = .now
-        BrowserPairings.save(pairing)
+        guard BrowserPairings.save(pairing) else {
+            return send(ControlMessage(type: "badMessage", pairID: envelope.pairID))
+        }
 
         let response = await handler.handle(request)
         // Disconnected while a dialog was open: the answer must not reach the browser.
