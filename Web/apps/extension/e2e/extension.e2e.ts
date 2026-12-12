@@ -153,6 +153,30 @@ test("Return without an arrow key shows a hint instead of filling", async () => 
   await page.close();
 });
 
+test("with two logins, ↓ then Return fills the first one", async () => {
+  writeFileSync(join(profile, "pairing.json.two"), "");
+  try {
+    const page = await context.newPage();
+    await page.goto(`${base}/login.html`);
+    await page.locator("#username").click();
+    const menu = await menuFrame(page);
+    await expect(menu.locator("li.item")).toHaveCount(2);
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.locator("ul.list")).toBeFocused();
+    await expect(menu.locator("li.item[aria-selected=true]")).toHaveCount(0);
+    await page.waitForTimeout(450);
+    await page.keyboard.press("Enter");
+    await expect(menu.locator("li.item").first().locator(".early")).toHaveText("Press ↓ to choose, then Return");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.locator("li.item").first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#username")).toHaveValue("alice@example.com");
+    await page.close();
+  } finally {
+    rmSync(join(profile, "pairing.json.two"));
+  }
+});
+
 test("a login form shown by a class change opens the menu on click", async () => {
   const page = await context.newPage();
   await page.goto(`${base}/modal.html`);

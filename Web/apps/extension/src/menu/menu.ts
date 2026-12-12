@@ -152,7 +152,6 @@ function select(index: number) {
 function focusList() {
   if (!list) return root.querySelector("button")?.focus();
   list.focus();
-  if (selected < 0) select(0);
 }
 
 async function pick(item: BridgeItem) {
@@ -181,9 +180,8 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     const allowed = event.isTrusted && keyPickAllowed({ arrowed, gateReady: gate.ready(performance.now()) });
     arrowed = false;
-    if (selected < 0) select(0);
-    if (allowed) void pick(rows[selected].item);
-    else rows[selected].flash("Press ↓ to choose, then Return");
+    if (allowed && rows[selected]) void pick(rows[selected].item);
+    else rows[Math.max(selected, 0)].flash("Press ↓ to choose, then Return");
   }
 });
 

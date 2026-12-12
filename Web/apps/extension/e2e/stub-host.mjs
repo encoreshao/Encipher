@@ -4,6 +4,7 @@ import { b64, generateKeyPair, open, rawPublicKey, seal } from "../src/bridge/cr
 const [statePath, logPath] = process.argv.slice(2);
 const encoder = new TextEncoder();
 const ITEM = { itemID: "6f1c2a4e-8b3d-4c1a-9e2f-0a1b2c3d4e5f", vaultID: "v1", vaultName: "Personal", vaultColorIndex: 0, title: "Stub Login", username: "alice@example.com", url: "http://127.0.0.1", hasTOTP: true };
+const SECOND = { ...ITEM, itemID: "0b6e1f7a-2c4d-4e8f-9a1b-3c5d7e9f1a2b", title: "Second Login", username: "bob@example.com" };
 const VALUES = { username: "alice@example.com", password: "correct horse battery staple", totp: "123456" };
 
 function send(message) {
@@ -46,12 +47,13 @@ function answer(request) {
     case "status":
       return { state: "unlocked", appVersion: "stub" };
     case "suggestions":
-      return { items: ownHost(request.origin) ? [ITEM] : [] };
+      if (!ownHost(request.origin)) return { items: [] };
+      return { items: existsSync(`${statePath}.two`) ? [ITEM, SECOND] : [ITEM] };
     case "search":
       return { items: [ITEM] };
     case "reveal":
       if (!ownHost(request.origin)) return { ok: false, error: "declined" };
-      return { values: Object.fromEntries((request.fields ?? []).map((field) => [field, VALUES[field]])) };
+      return { values: Object.fromEntries((request.fields ?? []).map((field) => [field, request.itemID === SECOND.itemID && field === "username" ? SECOND.username : VALUES[field]])) };
     case "totp":
       return { values: { totp: VALUES.totp }, secondsRemaining: 20 };
     default:
