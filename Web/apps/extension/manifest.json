@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Encipher",
   "version": "0.1.0",
-  "description": "Fill passwords from the Encipher app on your Mac.",
+  "description": "Fill, save and generate passwords with the Encipher app on your Mac.",
   "minimum_chrome_version": "133",
   "permissions": [
     "nativeMessaging",
