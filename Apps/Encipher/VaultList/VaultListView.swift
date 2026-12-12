@@ -266,10 +266,9 @@ private struct WideVaultView: View {
         }
         .task(id: model.phase == .unlocked ? model.pendingItemID : nil) {
             guard let id = model.pendingItemID, model.phase == .unlocked else { return }
-            let vaultBefore = model.currentVault?.id
-            if await model.showVault(containing: id) {
-                if model.currentVault?.id == vaultBefore { selection = .item(id) } else { deepLinkedItem = id }
-            }
+            deepLinkedItem = id
+            if await model.showVault(containing: id) { selection = .item(id) }
+            deepLinkedItem = nil
             model.pendingItemID = nil
         }
     }
