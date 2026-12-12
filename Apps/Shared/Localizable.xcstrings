@@ -765,6 +765,28 @@
         }
       }
     },
+    "Anyone who gets this file can read every login and note in it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toute personne qui obtient ce fichier peut lire chaque identifiant et chaque note qu’il contient."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルを入手した人は、中のすべてのログインとメモを読むことができます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何拿到此文件的人都能读取其中的所有登录信息和备注。"
+          }
+        }
+      }
+    },
     "Appearance": {
       "localizations": {
         "fr": {
@@ -2413,6 +2435,28 @@
         }
       }
     },
+    "Delete the file as soon as you have imported it elsewhere.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimez le fichier dès que vous l’avez importé ailleurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他の場所に読み込んだら、すぐにファイルを削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入到其他地方后请立即删除此文件。"
+          }
+        }
+      }
+    },
     "Delete “%@” and everything in it?": {
       "localizations": {
         "fr": {
@@ -2765,6 +2809,28 @@
         }
       }
     },
+    "Encipher Export %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Encipher %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher 書き出し %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher 导出 %@"
+          }
+        }
+      }
+    },
     "Encipher can't reset this password. If you forget it, only your recovery key can open the vault.": {
       "localizations": {
         "fr": {
@@ -3035,6 +3101,28 @@
         }
       }
     },
+    "Export Unencrypted CSV": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporter en CSV non chiffré"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暗号化されていない CSV を書き出す"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出未加密的 CSV"
+          }
+        }
+      }
+    },
     "Export a CSV file from Chrome, Edge, Safari or Apple Passwords, Firefox, Bitwarden or 1Password, then choose it here.": {
       "localizations": {
         "fr": {
@@ -3233,6 +3321,28 @@
         }
       }
     },
+    "File saved": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fichier enregistré"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを保存しました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件已保存"
+          }
+        }
+      }
+    },
     "Folder": {
       "localizations": {
         "fr": {
@@ -3295,6 +3405,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "用于 %@"
+          }
+        }
+      }
+    },
+    "For moving to another app": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour passer à une autre app"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "他のアプリへの移行用"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于迁移到其他应用"
           }
         }
       }
@@ -4343,6 +4475,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录信息"
+          }
+        }
+      }
+    },
+    "Logins and secure notes only. Cards, identities and passkeys aren't included; use an encrypted backup for those.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifiants et notes sécurisées uniquement. Les cartes, identités et clés d’accès ne sont pas incluses ; utilisez une sauvegarde chiffrée pour celles-ci."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログインとセキュアメモのみです。カード、個人情報、パスキーは含まれません。これらには暗号化バックアップを使用してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅包含登录信息和安全备注。不包含银行卡、身份信息和通行密钥；请使用加密备份保存它们。"
           }
         }
       }
@@ -6037,6 +6191,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "此项为必填，因为备份包含保险库中的所有密码。"
+          }
+        }
+      }
+    },
+    "Required because the file will contain your passwords.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requis, car le fichier contiendra vos mots de passe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルにパスワードが含まれるため必要です。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因为文件将包含你的密码，所以需要输入。"
           }
         }
       }

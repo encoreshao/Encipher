@@ -79,7 +79,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .security:
             [String(localized: "Change Master Password"), String(localized: "Create New Recovery Key"), String(localized: "Rotate Vault Key")]
         case .data:
-            [String(localized: "Import Passwords"), String(localized: "Export Encrypted Backup"), String(localized: "Restore from Backup")]
+            [String(localized: "Import Passwords"), String(localized: "Export Encrypted Backup"), String(localized: "Export Unencrypted CSV"), String(localized: "Restore from Backup")]
         case .sync:
             [String(localized: "Status")]
         }
@@ -385,6 +385,9 @@ private struct DataSettings: View {
             SettingsGroup("Backup") {
                 SettingsPageLink("Export Encrypted Backup", detail: "Protected by its own password", symbol: "lock.doc") {
                     ExportBackupView()
+                }
+                SettingsPageLink("Export Unencrypted CSV", detail: "For moving to another app", symbol: "tablecells") {
+                    ExportCSVView()
                 }
                 SettingsPageLink("Restore from Backup", detail: "Adds items that aren't already in your vault", symbol: "clock.arrow.circlepath") {
                     RestoreBackupView()

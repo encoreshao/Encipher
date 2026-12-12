@@ -2,6 +2,7 @@ import EncipherCrypto
 import EncipherModels
 import EncipherStorage
 import EncipherSync
+import EncipherUtilities
 import EncipherVault
 import Observation
 import SwiftUI
@@ -378,6 +379,11 @@ final class AppModel {
     func exportBackup(masterPassword: String, backupPassword: String) async throws -> Data {
         guard let session else { throw VaultSessionError.locked }
         return try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword)
+    }
+
+    func exportCSV(masterPassword: String) async throws -> Data {
+        guard let session else { throw VaultSessionError.locked }
+        return Data(PasswordExporter.csv(try await session.itemsForExport(masterPassword: masterPassword)).utf8)
     }
 
     func restoreBackup(_ data: Data, password: String) async throws -> ImportSummary {
