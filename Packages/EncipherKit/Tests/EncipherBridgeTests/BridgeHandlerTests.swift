@@ -49,7 +49,11 @@ final class FakeVault: BridgeVault {
         return "generated-1"
     }
     func isNeverSave(_ domain: String) async -> Bool { neverSave.contains(domain) }
-    func addNeverSave(_ domain: String) async { neverSave.insert(domain) }
+    var neverSaveFails = false
+    func addNeverSave(_ domain: String) async throws {
+        if neverSaveFails { throw CancellationError() }
+        neverSave.insert(domain)
+    }
 }
 
 private let rfcSecret = TOTPConfig(secret: Data("12345678901234567890".utf8))
@@ -233,6 +237,14 @@ private func login(_ title: String, url: String, mode: URLMatchMode? = nil, totp
         _ = await handler.handle(BridgeRequest(id: 1, type: "neverSave", origin: "https://accounts.example.co.uk"))
         #expect(vault.neverSave == ["example.co.uk"])
         #expect(await saveCheck("a", "b", origin: "https://shop.example.co.uk").action == "none")
+    }
+
+    @Test func neverSaveReportsAFailedWrite() async {
+        vault.neverSaveFails = true
+        #expect(await handler.handle(BridgeRequest(id: 1, type: "neverSave", origin: "https://example.com")) == .failure(1, .badRequest))
+        vault.isUnlocked = false
+        #expect(await handler.handle(BridgeRequest(id: 1, type: "neverSave", origin: "https://example.com")) == .failure(1, .locked))
+        #expect(vault.neverSave.isEmpty)
     }
 
     @Test func saveRequestsRefuseNonWebOrigins() async {

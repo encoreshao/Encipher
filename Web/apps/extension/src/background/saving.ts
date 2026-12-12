@@ -64,9 +64,13 @@ export class PendingSaves {
     const held = this.peek(from.tabId, now);
     if (!held || held.shown) return false;
     if (event.kind === "pageReady") {
-      // The same site asking for a password again is most likely a failed sign-in; wait for the next attempt.
-      const retry = event.showsPassword && from.origin === held.frame.origin;
-      return from.frameId === 0 && from.documentId !== held.frame.documentId && !retry;
+      if (from.frameId !== 0 || from.documentId === held.frame.documentId) return false;
+      // The same site asking for a password again is most likely a failed sign-in, so what was typed is wrong.
+      if (event.showsPassword && from.origin === held.frame.origin) {
+        this.drop(from.tabId);
+        return false;
+      }
+      return true;
     }
     return from.frameId === held.frame.frameId && from.documentId === held.frame.documentId;
   }

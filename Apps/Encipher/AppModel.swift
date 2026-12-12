@@ -358,18 +358,25 @@ final class AppModel {
         return neverSaveCache ?? Set(domains)
     }
 
-    func addNeverSaveDomain(_ domain: String) async {
+    /// Throws if the list wasn't written. Sealing fails while locked, so a read cut short by a lock never replaces the list.
+    func addNeverSaveDomain(_ domain: String) async throws {
+        guard let session, let url = Self.neverSaveURL else { throw VaultSessionError.locked }
         var domains = await neverSaveDomains()
         domains.insert(domain)
         neverSaveCache = domains
         let previous = neverSaveWrite
-        let session = session
-        neverSaveWrite = Task {
+        let write = Task {
             await previous?.value
-            guard let session, let url = Self.neverSaveURL, let data = try? JSONEncoder().encode(domains.sorted()),
-                  let sealed = try? await session.sealLocalCache(data, name: Self.neverSaveName) else { return }
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? sealed.write(to: url, options: .atomic)
+            let sealed = try await session.sealLocalCache(JSONEncoder().encode(domains.sorted()), name: Self.neverSaveName)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try sealed.write(to: url, options: .atomic)
+        }
+        neverSaveWrite = Task { _ = try? await write.value }
+        do {
+            try await write.value
+        } catch {
+            neverSaveCache = nil
+            throw error
         }
     }
 

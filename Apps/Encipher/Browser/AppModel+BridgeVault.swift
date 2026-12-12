@@ -71,8 +71,8 @@ extension AppModel: BridgeVault {
         await neverSaveDomains().contains(domain)
     }
 
-    func addNeverSave(_ domain: String) async {
-        await addNeverSaveDomain(domain)
+    func addNeverSave(_ domain: String) async throws {
+        try await addNeverSaveDomain(domain)
     }
 }
 

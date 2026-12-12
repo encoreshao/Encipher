@@ -36,7 +36,7 @@ public protocol BridgeVault: AnyObject {
     /// Generates with the item editor's defaults and records it in the generator history.
     func generatePassword() async throws -> String
     func isNeverSave(_ domain: String) async -> Bool
-    func addNeverSave(_ domain: String) async
+    func addNeverSave(_ domain: String) async throws
 }
 
 @MainActor
@@ -122,7 +122,7 @@ public final class BridgeHandler {
             return BridgeResponse(id: id, password: password)
         case "neverSave":
             guard let origin = request.origin.flatMap(validOrigin), let domain = matcher.registrableDomain(of: origin) else { return .failure(id, .badRequest) }
-            await vault.addNeverSave(domain)
+            guard (try? await vault.addNeverSave(domain)) != nil else { return .failure(id, vault.isUnlocked ? .badRequest : .locked) }
             return BridgeResponse(id: id)
         default:
             return .failure(id, .unsupported)

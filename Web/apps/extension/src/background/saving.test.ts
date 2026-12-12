@@ -67,14 +67,14 @@ describe("PendingSaves", () => {
     expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 120_001)).toBe(false);
   });
 
-  it("keeps holding when the next page on the same origin still asks for a password, as after a failed sign-in", () => {
+  it("forgets the capture when the next page on the same origin still asks for a password, as after a failed sign-in", () => {
     const saves = new PendingSaves();
     saves.hold(top, creds, 0);
     const withPassword = { kind: "pageReady", showsPassword: true } as const;
-    expect(saves.shouldShow({ ...top, documentId: "retry" }, withPassword, 1)).toBe(false);
-    expect(saves.peek(7, 1)).toMatchObject(creds);
     expect(saves.shouldShow({ ...top, documentId: "next", origin: "https://other.example" }, withPassword, 1)).toBe(true);
-    expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 1)).toBe(true);
+    expect(saves.shouldShow({ ...top, documentId: "retry" }, withPassword, 1)).toBe(false);
+    expect(saves.peek(7, 1)).toBeUndefined();
+    expect(saves.shouldShow({ ...top, documentId: "next" }, ready, 1)).toBe(false);
   });
 
   it("shows when the capturing frame's password field goes away, and only for that frame", () => {
