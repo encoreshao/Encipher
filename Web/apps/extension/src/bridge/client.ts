@@ -2,6 +2,7 @@ import { b64, generateKeyPair, open, pairingCode, rawPublicKey, seal, sessionKey
 import { HOST_NAME, PROTOCOL_VERSION, type BridgeRequest, type BridgeResponse, type ConnectionState, type ControlMessage } from "./protocol";
 
 const TIMEOUT_MS = 10_000;
+const REVEAL_TIMEOUT_MS = 120_000;
 const MAX_BAD_MESSAGES = 3;
 const unavailable = (id: number): BridgeResponse => ({ id, ok: false, error: "unavailable" });
 
@@ -65,7 +66,7 @@ export class BridgeClient {
         this.pending.set(seq, resolve);
         setTimeout(() => {
           if (this.pending.delete(seq)) resolve(null);
-        }, TIMEOUT_MS);
+        }, request.type === "reveal" ? REVEAL_TIMEOUT_MS : TIMEOUT_MS);
       });
       this.connect().postMessage(envelope);
       return { seq, reply };
