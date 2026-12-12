@@ -267,3 +267,31 @@ test("popup Fill fills the login page", async () => {
   await expect(page.locator("#password")).toHaveValue("correct horse battery staple");
   await page.close();
 });
+
+test("signing in with a new password offers to save it, and Save sends it to the app", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  await page.locator("#username").fill("carol@example.com");
+  await page.locator("#password").fill("a brand new password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect.poll(() => page.frames().some((f) => f.url().startsWith(`chrome-extension://${extensionID}/savebar.html`))).toBe(true);
+  const bar = page.frames().find((f) => f.url().startsWith(`chrome-extension://${extensionID}/savebar.html`)) as Frame;
+  await expect(bar.locator("h1")).toHaveText("Save login for 127.0.0.1?");
+  await expect(bar.locator("select option")).toHaveText(["Personal", "Work"]);
+  const shots = process.env.SAVEBAR_SHOTS;
+  if (shots) {
+    await page.screenshot({ path: join(shots, "savebar-light.png"), clip: { x: 0, y: 0, width: 1280, height: 220 } });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: join(shots, "savebar-dark.png"), clip: { x: 0, y: 0, width: 1280, height: 220 } });
+    await page.emulateMedia({ colorScheme: "light" });
+  }
+  const save = bar.getByRole("button", { name: "Save", exact: true });
+  await save.hover();
+  await page.waitForTimeout(600);
+  await save.click();
+  await expect(bar.locator("h1")).toHaveText("Saved");
+  expect(requests().filter((r) => r.type === "save")).toEqual([expect.objectContaining({ origin: `${base}`, username: "carol@example.com", password: "a brand new password", vaultID: "v1" })]);
+  await expect.poll(() => page.frames().some((f) => f.url().includes("savebar.html"))).toBe(false);
+  await page.close();
+});

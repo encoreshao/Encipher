@@ -138,3 +138,18 @@ body.menu { width: 280px; }
 .menu .list:focus-visible .item[aria-selected="true"] { outline: 2px solid var(--accent); outline-offset: -2px; }
 .menu .state { padding: 14px 16px; gap: 4px; }
 .menu .state .primary { margin-top: 6px; }
+
+/* Save bar */
+body.savebar { width: 360px; }
+.savebar main { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.savebar .head { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; }
+.savebar .head img { width: 28px; height: 28px; }
+.savebar h1 { font-size: 14px; font-weight: var(--semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savebar .head p { font-size: 12px; color: var(--secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savebar .head p.early { color: var(--accent); }
+.savebar select { height: 30px; padding: 0 8px; border: none; border-radius: var(--radius); background: var(--fill); color: var(--ink); font: inherit; }
+.savebar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.buttons .leading { margin-right: auto; }
+.secondary { height: 30px; padding: 0 12px; border-radius: var(--radius); background: var(--fill); font-weight: var(--semibold); }
+.secondary:hover { background: var(--hairline); }

@@ -2,18 +2,27 @@ import { BridgeClient } from "../bridge/client";
 import type { BridgeResponse } from "../bridge/protocol";
 import { fillFields } from "../content/fill";
 import type { PopupMessage, ToContent } from "../messages";
-import { inlineMenu, route } from "./inline";
+import { inlineMenu, route, type Routed } from "./inline";
+import { saving } from "./saving";
 
 const client = new BridgeClient();
 const inline = inlineMenu(client, openWelcome);
+const saves = saving(client);
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   const routed = route(message, sender, chrome.runtime.id, chrome.runtime.getURL(""));
   if (!routed) return false;
-  const reply = routed.from === "page" ? handle(message as PopupMessage) : inline.handle(routed);
+  const reply = routed.from === "page" ? handle(message as PopupMessage) : dispatch(routed);
   reply.then(sendResponse, (error: unknown) => sendResponse({ id: 0, ok: false, error: "unavailable", detail: String(error) }));
   return true;
 });
+
+function dispatch(routed: Exclude<Routed, { from: "page" }>): Promise<unknown> {
+  if (routed.from === "menu") return inline.handle(routed);
+  if (routed.from === "savebar") return saves.handle(routed);
+  const { frame, message } = routed;
+  return message.kind === "openMenu" ? inline.handle({ from: "content", frame, message }) : saves.handle({ from: "content", frame, message });
+}
 
 async function handle(message: PopupMessage): Promise<unknown> {
   switch (message.kind) {
@@ -124,6 +133,7 @@ client.onDisconnect = () => void refreshActiveTab();
 chrome.tabs.onRemoved.addListener((tabId) => {
   generations.delete(tabId);
   inline.dropTab(tabId);
+  saves.dropTab(tabId);
 });
 
 async function fill(itemID: string, tabID: number): Promise<BridgeResponse & { filled?: boolean }> {

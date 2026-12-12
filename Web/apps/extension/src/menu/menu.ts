@@ -2,7 +2,7 @@ import type { BridgeItem } from "../bridge/protocol";
 import type { MenuMessage, MenuState, PickResult } from "../messages";
 import { move } from "../popup/selection";
 import { el, itemSummary } from "../ui/dom";
-import { keyPickAllowed, type Offset, offsetAt, pointerPickAllowed, sameOffset, VisibilityGate, Zoom } from "./gate";
+import { keyPickAllowed, stillnessGate } from "./gate";
 
 const token = location.hash.slice(1);
 const root = document.getElementById("root") as HTMLElement;
@@ -14,32 +14,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let lockedSince: number | undefined;
 let picking = false;
 const LOCKED_POLL_MS = 30_000;
-const gate = new VisibilityGate();
-let offset: Offset | undefined;
-let offsetSince: number | undefined;
-const zoom = new Zoom();
-
-function track(event: MouseEvent) {
-  if (!event.isTrusted) return;
-  zoom.observe(event);
-  const now = offsetAt(event, zoom.k);
-  if (offset && sameOffset(now, offset)) return;
-  offset = now;
-  offsetSince = performance.now();
-  gate.moved(offsetSince);
-}
-for (const type of ["pointermove", "pointerover", "pointerdown"]) addEventListener(type, track as EventListener, true);
-
-// Picks count only while Chrome confirms the menu is unobscured, so a page can't overlay it to steal a click.
-if ("isVisible" in IntersectionObserverEntry.prototype) {
-  const options = { trackVisibility: true, delay: 100 } as IntersectionObserverInit;
-  new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if ((entry as IntersectionObserverEntry & { isVisible: boolean }).isVisible) gate.visible(performance.now());
-      else gate.hidden();
-    }
-  }, options).observe(document.body);
-} else gate.visible(performance.now());
+const gate = stillnessGate();
 
 const send = <T>(message: MenuMessage): Promise<T | undefined> => chrome.runtime.sendMessage(message).catch(() => undefined);
 const close = () => void send({ kind: "menuClose", token });
@@ -126,12 +101,7 @@ function row(item: BridgeItem, index: number, title: string) {
   };
   li.addEventListener("click", (event) => {
     if (!event.isTrusted) return;
-    const at = offsetAt(event, zoom.k);
-    if (pointerPickAllowed({ offset: at, recorded: offset, since: offsetSince, now: performance.now(), gateReady: gate.ready(performance.now()) })) return void pick(item);
-    if (!offset || !sameOffset(at, offset)) {
-      offset = undefined;
-      track(event);
-    }
+    if (gate.pointerAllowed(event)) return void pick(item);
     flash("Click again to fill");
   });
   li.addEventListener("mousemove", () => {
@@ -155,7 +125,7 @@ function focusList() {
 }
 
 async function pick(item: BridgeItem) {
-  if (picking || !gate.ready(performance.now())) return;
+  if (picking || !gate.ready()) return;
   picking = true;
   const result = await send<PickResult>({ kind: "menuPick", token, itemID: item.itemID }).finally(() => (picking = false));
   if (!result || result.ok || result.error === "busy") return;
@@ -166,9 +136,6 @@ async function pick(item: BridgeItem) {
 }
 
 addEventListener("focus", focusList);
-addEventListener("message", (event) => {
-  if (event.data?.kind === "encipherMoved") gate.moved(performance.now());
-});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") return close();
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -178,7 +145,7 @@ document.addEventListener("keydown", (event) => {
     select(move(selected, event.key === "ArrowDown" ? 1 : -1, rows.length));
   } else if (event.key === "Enter" && rows.length && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
-    const allowed = event.isTrusted && keyPickAllowed({ arrowed, gateReady: gate.ready(performance.now()) });
+    const allowed = event.isTrusted && keyPickAllowed({ arrowed, gateReady: gate.ready() });
     arrowed = false;
     if (allowed && rows[selected]) void pick(rows[selected].item);
     else rows[Math.max(selected, 0)].flash("Press ↓ to choose, then Return");

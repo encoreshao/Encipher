@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const out = "dist/chromium";
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: { background: "src/background/background.ts", popup: "src/popup/popup.ts", welcome: "src/welcome/welcome.ts", menu: "src/menu/menu.ts" },
+  entryPoints: { background: "src/background/background.ts", popup: "src/popup/popup.ts", welcome: "src/welcome/welcome.ts", menu: "src/menu/menu.ts", savebar: "src/savebar/savebar.ts" },
   bundle: true,
   format: "esm",
   target: "chrome133",
@@ -12,6 +12,7 @@ await build({
 });
 await build({ entryPoints: { content: "src/content/content.ts" }, bundle: true, format: "iife", target: "chrome133", outdir: out });
 cpSync("src/menu/menu.html", `${out}/menu.html`);
+cpSync("src/savebar/savebar.html", `${out}/savebar.html`);
 cpSync("src/popup/popup.html", `${out}/popup.html`);
 cpSync("src/welcome/welcome.html", `${out}/welcome.html`);
 cpSync("src/ui/encipher.css", `${out}/encipher.css`);

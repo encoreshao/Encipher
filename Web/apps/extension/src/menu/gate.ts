@@ -71,3 +71,52 @@ export function pointerPickAllowed(p: { offset: Offset; recorded?: Offset; since
 
 /** A page can focus the menu while the user types, so Return fills only after an arrow key chose a row inside the menu. */
 export const keyPickAllowed = (p: { arrowed: boolean; gateReady: boolean }): boolean => p.arrowed && p.gateReady;
+
+/** Wires the visibility gate and pointer stillness into an Encipher frame drawn inside a web page. */
+export function stillnessGate() {
+  const gate = new VisibilityGate();
+  const zoom = new Zoom();
+  let offset: Offset | undefined;
+  let since: number | undefined;
+
+  function track(event: MouseEvent) {
+    if (!event.isTrusted) return;
+    zoom.observe(event);
+    const now = offsetAt(event, zoom.k);
+    if (offset && sameOffset(now, offset)) return;
+    offset = now;
+    since = performance.now();
+    gate.moved(since);
+  }
+  for (const type of ["pointermove", "pointerover", "pointerdown"]) addEventListener(type, track as EventListener, true);
+
+  // Picks count only while Chrome confirms the frame is unobscured, so a page can't overlay it to steal a click.
+  if (typeof IntersectionObserverEntry !== "undefined" && "isVisible" in IntersectionObserverEntry.prototype) {
+    const options = { trackVisibility: true, delay: 100 } as IntersectionObserverInit;
+    new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if ((entry as IntersectionObserverEntry & { isVisible: boolean }).isVisible) gate.visible(performance.now());
+        else gate.hidden();
+      }
+    }, options).observe(document.body);
+  } else gate.visible(performance.now());
+
+  addEventListener("message", (event) => {
+    if (event.data?.kind === "encipherMoved") gate.moved(performance.now());
+  });
+
+  return {
+    ready: () => gate.ready(performance.now()),
+    /** True for a trusted click that passes the gate; otherwise restarts the delay from where the pointer is now. */
+    pointerAllowed(event: MouseEvent): boolean {
+      if (!event.isTrusted) return false;
+      const at = offsetAt(event, zoom.k);
+      if (pointerPickAllowed({ offset: at, recorded: offset, since, now: performance.now(), gateReady: gate.ready(performance.now()) })) return true;
+      if (!offset || !sameOffset(at, offset)) {
+        offset = undefined;
+        track(event);
+      }
+      return false;
+    },
+  };
+}

@@ -4,12 +4,22 @@ export const HOST_NAME = "com.ekohe.encipher";
 export type Field = "username" | "password" | "totp";
 
 export interface BridgeRequest {
-  type: "status" | "unlock" | "suggestions" | "search" | "reveal" | "totp" | "copy" | "lock";
+  type: "status" | "unlock" | "suggestions" | "search" | "reveal" | "totp" | "copy" | "lock" | "vaults" | "saveCheck" | "save" | "update" | "generate" | "neverSave";
   origin?: string;
   query?: string;
   itemID?: string;
   fields?: Field[];
   field?: Field;
+  username?: string;
+  password?: string;
+  vaultID?: string;
+}
+
+export interface BridgeVaultSummary {
+  vaultID: string;
+  name: string;
+  colorIndex: number;
+  isCurrent: boolean;
 }
 
 export interface BridgeItem {
@@ -32,6 +42,10 @@ export interface BridgeResponse {
   items?: BridgeItem[];
   values?: Partial<Record<Field, string>>;
   secondsRemaining?: number;
+  vaults?: BridgeVaultSummary[];
+  action?: "save" | "update" | "none";
+  itemID?: string;
+  password?: string;
 }
 
 export interface ControlMessage {

@@ -68,6 +68,8 @@
       "resources": [
         "menu.html",
         "menu.js",
+        "savebar.html",
+        "savebar.js",
         "encipher.css",
         "icons/icon-32.png"
       ],

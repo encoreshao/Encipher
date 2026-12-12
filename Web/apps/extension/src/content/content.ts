@@ -1,4 +1,5 @@
 import type { ContentMessage, ToContent } from "../messages";
+import { isSubmitLike, passwordGone, pickCredentials, submitScope } from "./capture";
 import { detectFields, type FieldKind } from "./detect";
 import { fillFields, fillOTP } from "./fill";
 import { createOverlay, iconPosition, MENU_WIDTH, menuPosition, place } from "./overlay";
@@ -11,6 +12,12 @@ let opening = 0;
 let gesture: { target: EventTarget | null; at: number } | undefined;
 let tabAt: number | undefined;
 const GESTURE_MS = 1_000;
+const RECENT_USERNAME_MS = 120_000;
+const LOGIN_GONE_MS = 5_000;
+let saveBar: HTMLIFrameElement | undefined;
+let recentUsername: { value: string; at: number } | undefined;
+let lastCaptured = "";
+let goneWatch: ReturnType<typeof setInterval> | undefined;
 const menuOrigin = new URL(chrome.runtime.getURL("")).origin;
 
 const viewport = () => ({ width: innerWidth, height: innerHeight });
@@ -50,9 +57,9 @@ function closeMenu() {
   menu = undefined;
 }
 
-// The menu restarts its click delay on every move, so a page can't slide a row under a resting cursor.
+// Encipher frames restart their click delay on every move, so a page can't slide a button under a resting cursor.
 function watchMoves(frame: HTMLIFrameElement, last = "") {
-  if (menu?.frame !== frame) return;
+  if (!frame.isConnected) return;
   const r = frame.getBoundingClientRect();
   const now = `${r.x},${r.y},${r.width},${r.height}`;
   if (now !== last) frame.contentWindow?.postMessage({ kind: "encipherMoved" }, menuOrigin);
@@ -92,6 +99,37 @@ function openAtFocus(): Promise<boolean> {
   return Promise.resolve(false);
 }
 
+const send = (message: ContentMessage) => void chrome.runtime.sendMessage(message).catch(() => undefined);
+
+function closeSaveBar() {
+  saveBar?.remove();
+  saveBar = undefined;
+}
+
+function capture(scope: ParentNode) {
+  const recent = recentUsername && performance.now() - recentUsername.at < RECENT_USERNAME_MS ? recentUsername.value : undefined;
+  const found = pickCredentials(scope, recent);
+  if (!found) return;
+  // An SPA or XHR sign-in never navigates, so the login counts as done when its password field goes away.
+  clearInterval(goneWatch);
+  const started = performance.now();
+  goneWatch = setInterval(() => {
+    if (passwordGone(found.field)) send({ kind: "loginGone" });
+    else if (performance.now() - started < LOGIN_GONE_MS) return;
+    clearInterval(goneWatch);
+  }, 250);
+  const key = JSON.stringify([found.username, found.password]);
+  if (key === lastCaptured) return;
+  lastCaptured = key;
+  send({ kind: "captured", username: found.username, password: found.password });
+}
+
+addEventListener("message", (event) => {
+  if (!saveBar || event.source !== saveBar.contentWindow || event.origin !== menuOrigin) return;
+  if (event.data?.kind === "encipherBarClose") closeSaveBar();
+  else if (event.data?.kind === "encipherBarHeight" && Number.isFinite(event.data.height)) saveBar.style.height = `${Math.min(Math.max(event.data.height, 0), 320)}px`;
+});
+
 chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) => {
   if (sender.id !== chrome.runtime.id) return false;
   switch (message.kind) {
@@ -114,6 +152,13 @@ chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) 
     case "openMenuAtFocus":
       void openAtFocus().then(sendResponse);
       return true;
+    case "showSaveBar":
+      if (window !== top) return false;
+      closeSaveBar();
+      saveBar = overlay.menu(chrome.runtime.getURL(`savebar.html#${message.token}`), "savebar");
+      overlay.attach();
+      watchMoves(saveBar);
+      return false;
   }
 });
 
@@ -169,12 +214,31 @@ document.addEventListener(
   "keydown",
   (event) => {
     if (event.isTrusted && event.key === "Tab") tabAt = performance.now();
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "password") capture(submitScope(event.target));
     if (!menu || event.target !== menu.field) return;
     if (event.key === "Escape") closeMenu();
     else if (event.key === "ArrowDown") {
       event.preventDefault();
       menu.frame.focus();
     }
+  },
+  true,
+);
+
+document.addEventListener("submit", (event) => capture(event.target as HTMLFormElement), true);
+document.addEventListener(
+  "click",
+  (event) => {
+    const button = event.isTrusted && event.target instanceof Element ? event.target.closest("button, input[type=submit], [role=button]") : null;
+    if (button && isSubmitLike(button)) capture(submitScope(button));
+  },
+  true,
+);
+document.addEventListener(
+  "input",
+  (event) => {
+    const field = event.target as HTMLInputElement;
+    if (fields.get(field)?.kind === "username" && field.value) recentUsername = { value: field.value, at: performance.now() };
   },
   true,
 );
@@ -194,3 +258,4 @@ new MutationObserver(() => {
 addEventListener("scroll", scheduleLayout, { capture: true, passive: true });
 addEventListener("resize", scheduleLayout, { passive: true });
 refresh();
+if (window === top) send({ kind: "pageReady" });

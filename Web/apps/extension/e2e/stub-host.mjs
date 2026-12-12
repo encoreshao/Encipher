@@ -54,6 +54,12 @@ function answer(request) {
     case "reveal":
       if (!ownHost(request.origin)) return { ok: false, error: "declined" };
       return { values: Object.fromEntries((request.fields ?? []).map((field) => [field, request.itemID === SECOND.itemID && field === "username" ? SECOND.username : VALUES[field]])) };
+    case "saveCheck":
+      return { action: request.password === VALUES.password ? "none" : "save" };
+    case "vaults":
+      return { vaults: [{ vaultID: "v2", name: "Work", colorIndex: 2, isCurrent: false }, { vaultID: "v1", name: "Personal", colorIndex: 0, isCurrent: true }] };
+    case "save":
+      return { itemID: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d" };
     case "totp":
       return { values: { totp: VALUES.totp }, secondsRemaining: 20 };
     default:

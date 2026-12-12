@@ -15,6 +15,8 @@ const MIN_FIELD_WIDTH = 48;
 const GAP = 4;
 const MARGIN = 4;
 export const MENU_WIDTH = 280;
+const BAR_WIDTH = 360;
+const BAR_INSET = 16;
 
 export function iconPosition(rect: Box, viewport: Size): { left: number; top: number } | null {
   if (rect.width < MIN_FIELD_WIDTH || rect.height < ICON) return null;
@@ -41,6 +43,7 @@ iframe {
   all: initial; position: fixed; width: ${MENU_WIDTH}px; height: 0; border: 0; border-radius: 12px;
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.22), 0 0 0 0.5px rgb(0 0 0 / 0.14);
 }
+iframe.savebar { top: ${BAR_INSET}px; right: ${BAR_INSET}px; width: ${BAR_WIDTH}px; }
 [hidden] { display: none; }
 `;
 
@@ -70,10 +73,11 @@ export function createOverlay() {
       root.append(icon);
       return icon;
     },
-    menu(src: string): HTMLIFrameElement {
+    menu(src: string, className = ""): HTMLIFrameElement {
       const frame = document.createElement("iframe");
       frame.src = src;
       frame.title = "Encipher";
+      frame.className = className;
       root.append(frame);
       return frame;
     },

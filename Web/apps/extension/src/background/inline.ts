@@ -1,13 +1,14 @@
 import type { BridgeClient } from "../bridge/client";
 import type { BridgeItem, ConnectionState, Field } from "../bridge/protocol";
 import type { FieldKind } from "../content/detect";
-import type { ContentMessage, MenuMessage, MenuState, PickResult, ToContent } from "../messages";
+import type { BarMessage, ContentMessage, MenuMessage, MenuState, PickResult, ToContent } from "../messages";
 
 const SESSION_MS = 120_000;
 const RECENT_MS = 300_000;
 const MAX_MENU_HEIGHT = 320;
 const FIELD_KINDS = new Set<unknown>(["username", "password", "newPassword", "otp"]);
 const MENU_KINDS = new Set<unknown>(["menuItems", "menuPick", "menuUnlock", "menuClose", "menuResize", "menuSetUp"]);
+const BAR_KINDS = new Set<unknown>(["barState", "barSave", "barUpdate", "barNotNow", "barNever", "barUnlock"]);
 
 export interface Frame {
   tabId: number;
@@ -19,7 +20,8 @@ export interface Frame {
 export type Routed =
   | { from: "page" }
   | { from: "content"; frame: Frame; message: ContentMessage }
-  | { from: "menu"; tabId: number; message: MenuMessage };
+  | { from: "menu"; tabId: number; message: MenuMessage }
+  | { from: "savebar"; tabId: number; message: BarMessage };
 
 function webOrigin(sender: chrome.runtime.MessageSender): string | null {
   let origin = sender.origin;
@@ -39,8 +41,13 @@ export function route(message: unknown, sender: chrome.runtime.MessageSender, ex
   const m = message as Record<string, unknown>;
   const url = sender.url ?? "";
   if (url.startsWith(extensionBase)) {
-    if (!url.startsWith(`${extensionBase}menu.html`)) return { from: "page" };
     const tabId = sender.tab?.id;
+    if (url.startsWith(`${extensionBase}savebar.html`)) {
+      if (tabId === undefined || !BAR_KINDS.has(m.kind) || typeof m.token !== "string") return null;
+      if (m.kind === "barSave" && m.vaultID !== undefined && typeof m.vaultID !== "string") return null;
+      return { from: "savebar", tabId, message: m as BarMessage };
+    }
+    if (!url.startsWith(`${extensionBase}menu.html`)) return { from: "page" };
     if (tabId === undefined || !MENU_KINDS.has(m.kind) || typeof m.token !== "string") return null;
     if (m.kind === "menuPick" && typeof m.itemID !== "string") return null;
     if (m.kind === "menuResize" && !Number.isFinite(m.height)) return null;
@@ -50,30 +57,41 @@ export function route(message: unknown, sender: chrome.runtime.MessageSender, ex
   const frameId = sender.frameId;
   const origin = webOrigin(sender);
   if (tabId === undefined || frameId === undefined || !origin) return null;
-  if (m.kind !== "openMenu" || !FIELD_KINDS.has(m.fieldKind)) return null;
-  return { from: "content", frame: { tabId, frameId, documentId: sender.documentId, origin }, message: { kind: "openMenu", fieldKind: m.fieldKind as FieldKind } };
+  const frame = { tabId, frameId, documentId: sender.documentId, origin };
+  switch (m.kind) {
+    case "openMenu":
+      return FIELD_KINDS.has(m.fieldKind) ? { from: "content", frame, message: { kind: "openMenu", fieldKind: m.fieldKind as FieldKind } } : null;
+    case "captured":
+      if (typeof m.username !== "string" || typeof m.password !== "string" || !m.password) return null;
+      return { from: "content", frame, message: { kind: "captured", username: m.username, password: m.password } };
+    case "pageReady":
+      return frameId === 0 ? { from: "content", frame, message: { kind: "pageReady" } } : null;
+    case "loginGone":
+      return { from: "content", frame, message: { kind: "loginGone" } };
+  }
+  return null;
 }
 
 export interface Session extends Frame {
   fieldKind: FieldKind;
-  created: number;
   items?: BridgeItem[];
   picking?: boolean;
 }
 
-export class MenuSessions {
-  private sessions = new Map<string, Session>();
+/** One random, tab-bound, two-minute token per tab for a page Encipher draws inside a web page. */
+export class TabSessions<T extends { tabId: number }> {
+  private sessions = new Map<string, T & { created: number }>();
 
   constructor(private now: () => number = Date.now) {}
 
-  create(frame: Frame, fieldKind: FieldKind): string {
-    this.dropTab(frame.tabId);
+  open(value: T): string {
+    this.dropTab(value.tabId);
     const token = crypto.randomUUID();
-    this.sessions.set(token, { ...frame, fieldKind, created: this.now() });
+    this.sessions.set(token, { ...value, created: this.now() });
     return token;
   }
 
-  get(token: string, tabId: number): Session | undefined {
+  get(token: string, tabId: number): T | undefined {
     const session = this.sessions.get(token);
     if (!session) return undefined;
     if (this.now() - session.created > SESSION_MS) {
@@ -83,7 +101,7 @@ export class MenuSessions {
     return session.tabId === tabId ? session : undefined;
   }
 
-  consume(token: string, tabId: number): Session | undefined {
+  consume(token: string, tabId: number): T | undefined {
     const session = this.get(token, tabId);
     if (session) this.sessions.delete(token);
     return session;
@@ -91,6 +109,12 @@ export class MenuSessions {
 
   dropTab(tabId: number): void {
     for (const [token, session] of this.sessions) if (session.tabId === tabId) this.sessions.delete(token);
+  }
+}
+
+export class MenuSessions extends TabSessions<Session> {
+  create(frame: Frame, fieldKind: FieldKind): string {
+    return this.open({ ...frame, fieldKind });
   }
 }
 
@@ -104,14 +128,15 @@ export function recentLogin(last: LastFilled | undefined, origin: string, now: n
   return last && last.origin === origin && now - last.at < RECENT_MS ? last.itemID : undefined;
 }
 
+export const toFrame = (frame: Pick<Frame, "tabId" | "frameId" | "documentId">, message: ToContent) =>
+  chrome.tabs.sendMessage(frame.tabId, message, frame.documentId ? { documentId: frame.documentId } : { frameId: frame.frameId });
+
 const hint = (state: ConnectionState) => (state.kind === "appUnavailable" || state.kind === "versionMismatch" ? "unavailable" : "notPaired");
 
 export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void>) {
   const sessions = new MenuSessions();
   const lastFilled = new Map<number, LastFilled>();
 
-  const toFrame = (frame: Frame, message: ToContent) =>
-    chrome.tabs.sendMessage(frame.tabId, message, frame.documentId ? { documentId: frame.documentId } : { frameId: frame.frameId });
 
   async function items(session: Session): Promise<MenuState> {
     const state = await client.state();
@@ -158,7 +183,7 @@ export function inlineMenu(client: BridgeClient, openWelcome: () => Promise<void
     lastFilled.set(tabId, { itemID, origin, at: Date.now() });
   }
 
-  async function handle(routed: Exclude<Routed, { from: "page" }>): Promise<unknown> {
+  async function handle(routed: Extract<Routed, { from: "menu" }> | { from: "content"; frame: Frame; message: Extract<ContentMessage, { kind: "openMenu" }> }): Promise<unknown> {
     if (routed.from === "content") return { token: sessions.create(routed.frame, routed.message.fieldKind) };
     const { message, tabId } = routed;
     const session = sessions.get(message.token, tabId);
