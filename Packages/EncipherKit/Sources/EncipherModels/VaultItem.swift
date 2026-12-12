@@ -15,6 +15,8 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
     public var modifiedAt: Date
     /// Increases with every saved change; sync uses it to refuse replayed older versions.
     public var revision: Int
+    /// When the item was moved to Recently Deleted; nil for a live item.
+    public var trashedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -28,7 +30,8 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
         passwordHistory: [PasswordHistoryEntry] = [],
         createdAt: Date = Date(),
         modifiedAt: Date = Date(),
-        revision: Int = 0
+        revision: Int = 0,
+        trashedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -42,12 +45,13 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.modifiedAt = modifiedAt
         self.revision = revision
+        self.trashedAt = trashedAt
     }
 }
 
 extension VaultItem {
     enum CodingKeys: String, CodingKey {
-        case id, title, content, folder, tags, isFavorite, notes, customFields, passwordHistory, createdAt, modifiedAt, revision
+        case id, title, content, folder, tags, isFavorite, notes, customFields, passwordHistory, createdAt, modifiedAt, revision, trashedAt
     }
 
     /// Fields other than the identity, title and content are optional when reading, so items saved
@@ -67,7 +71,8 @@ extension VaultItem {
             passwordHistory: try c.decodeIfPresent([PasswordHistoryEntry].self, forKey: .passwordHistory) ?? [],
             createdAt: try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? now,
             modifiedAt: try c.decodeIfPresent(Date.self, forKey: .modifiedAt) ?? now,
-            revision: try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
+            revision: try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0,
+            trashedAt: try c.decodeIfPresent(Date.self, forKey: .trashedAt)
         )
     }
 }
