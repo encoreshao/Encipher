@@ -33,6 +33,11 @@ export class BridgeClient {
   private seq: number | null = null;
   private sending: Promise<unknown> = Promise.resolve();
   private badMessages = 0;
+  onDisconnect?: () => void;
+
+  get isConnected(): boolean {
+    return this.port !== null;
+  }
 
   async state(): Promise<ConnectionState> {
     const transient = this.transient;
@@ -97,6 +102,7 @@ export class BridgeClient {
       this.port = null;
       this.pairing = null;
       this.failPending();
+      this.onDisconnect?.();
     });
     this.port = port;
     return port;

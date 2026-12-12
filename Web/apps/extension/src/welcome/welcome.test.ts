@@ -45,3 +45,15 @@ describe("welcome", () => {
     expect(sent.filter((k) => k === "pair").length).toBe(pairs);
   });
 });
+
+describe("welcome ready view", () => {
+  it("refreshes the toolbar once and stops polling", async () => {
+    states.push({ kind: "ready" });
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sent.filter((k) => k === "refreshToolbar").length).toBe(1);
+    const count = sent.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sent.length).toBe(count);
+  });
+});

@@ -10,6 +10,8 @@ let mode: Mode = "idle";
 let retryStartedAt = 0;
 let ticks = 0;
 let showing = "";
+let readying = false;
+let poll: ReturnType<typeof setInterval> | undefined;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -61,6 +63,9 @@ async function shortcuts(): Promise<HTMLElement> {
 }
 
 async function renderReady() {
+  if (showing === "ready" || readying) return;
+  readying = true;
+  clearInterval(poll);
   show(
     "ready",
     el("h1", undefined, "You're all set"),
@@ -113,4 +118,4 @@ async function tick() {
 }
 
 void tick();
-setInterval(() => void tick(), 1000);
+poll = setInterval(() => void tick(), 1000);

@@ -48,31 +48,37 @@ const openPopup = () => chrome.action.openPopup().catch(() => undefined);
 
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== "fill-best-match") return;
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id === undefined || !isWebURL(tab.url)) return void openPopup();
-  const suggestions = await client.request({ type: "suggestions", origin: tab.url });
-  const item = suggestions.ok ? bestMatch(suggestions.items ?? []) : undefined;
-  if (!item) return void openPopup();
-  const result = await fill(item.itemID, tab.id);
-  if (!result.ok) void openPopup();
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id === undefined || !isWebURL(tab.url)) return void openPopup();
+    const suggestions = await client.request({ type: "suggestions", origin: tab.url });
+    const item = suggestions.ok ? bestMatch(suggestions.items ?? []) : undefined;
+    if (!item) return void openPopup();
+    const result = await fill(item.itemID, tab.id);
+    if (!result.ok) void openPopup();
+  } catch {
+    void openPopup();
+  }
 });
 
 const generations = new Map<number, number>();
 const inFlight = new Set<number>();
 const rerun = new Set<number>();
+let iconGeneration = 0;
+
+const setIcon = (colour: boolean) =>
+  chrome.action.setIcon({ path: colour ? { 16: "icons/icon-16.png", 32: "icons/icon-32.png" } : { 16: "icons/icon-gray-16.png", 32: "icons/icon-gray-32.png" } });
 
 async function paintToolbar(tabId: number, url: string | undefined, generation: number): Promise<void> {
-  const { pairID } = (await chrome.storage.local.get("pairID")) as { pairID?: string };
-  const status = pairID ? await client.request({ type: "status" }) : undefined;
-  const unlocked = status?.ok === true && status.state === "unlocked";
-  let count = 0;
-  if (unlocked && isWebURL(url)) {
+  if (!isWebURL(url)) return void (await chrome.action.setBadgeText({ tabId, text: "" }));
+  const icon = ++iconGeneration;
+  let count: number | undefined;
+  if (client.isConnected) {
     const suggestions = await client.request({ type: "suggestions", origin: url });
-    count = suggestions.ok ? (suggestions.items?.length ?? 0) : 0;
+    if (suggestions.ok) count = suggestions.items?.length ?? 0;
   }
   if (generations.get(tabId) !== generation) return;
-  const prefix = unlocked ? "icons/icon" : "icons/icon-gray";
-  await chrome.action.setIcon({ path: { 16: `${prefix}-16.png`, 32: `${prefix}-32.png` } });
+  if (icon === iconGeneration) await setIcon(count !== undefined);
   await chrome.action.setBadgeText({ tabId, text: count ? String(Math.min(count, 99)) : "" });
   await chrome.action.setBadgeBackgroundColor({ color: "#5C4AC7" });
 }
@@ -104,8 +110,9 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
   void chrome.tabs.get(tabId).then((tab) => updateTab(tabId, tab.url), () => undefined);
 });
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (changeInfo.status === "complete") void updateTab(tabId, tab.url);
+  if (changeInfo.status === "complete" && tab.active) void updateTab(tabId, tab.url);
 });
+client.onDisconnect = () => void refreshActiveTab();
 chrome.tabs.onRemoved.addListener((tabId) => generations.delete(tabId));
 
 async function fill(itemID: string, tabID: number): Promise<BridgeResponse & { filled?: boolean }> {
