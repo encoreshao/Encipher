@@ -71,6 +71,7 @@ public final class BridgeHandler {
                 guard await vault.confirmFill(title: entry.item.title, savedFor: login.urls.first?.value ?? "", on: origin) else {
                     return .failure(id, .declined)
                 }
+                guard vault.isUnlocked else { return .failure(id, .locked) }
             }
             vault.markUsed(itemID)
             return BridgeResponse(id: id, values: values(fields, of: login))

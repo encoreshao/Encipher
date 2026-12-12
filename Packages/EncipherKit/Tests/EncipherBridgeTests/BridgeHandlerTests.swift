@@ -10,6 +10,7 @@ final class FakeVault: BridgeVault {
     let appVersion = "1.0"
     var logins: [BridgeVaultItem] = []
     var confirmAnswer = false
+    var locksDuringConfirm = false
     private(set) var confirmCount = 0
     private(set) var unlockRequests = 0
     private(set) var used: [UUID] = []
@@ -20,6 +21,7 @@ final class FakeVault: BridgeVault {
     func search(_ query: String) async -> [BridgeVaultItem] { logins.filter { $0.item.title.localizedCaseInsensitiveContains(query) } }
     func confirmFill(title: String, savedFor: String, on origin: String) async -> Bool {
         confirmCount += 1
+        if locksDuringConfirm { isUnlocked = false }
         return confirmAnswer
     }
     func markUsed(_ id: UUID) { used.append(id) }
@@ -101,6 +103,16 @@ private func login(_ title: String, url: String, mode: URLMatchMode? = nil, totp
         vault.confirmAnswer = true
         #expect(await handler.handle(request).values == ["password": "pw-GitHub"])
         #expect(vault.confirmCount == 2)
+    }
+
+    @Test func revealIsRefusedWhenTheVaultLocksDuringConfirmation() async {
+        let github = login("GitHub", url: "https://github.com")
+        vault.logins = [github]
+        vault.confirmAnswer = true
+        vault.locksDuringConfirm = true
+        let request = BridgeRequest(id: 5, type: "reveal", origin: "https://g1thub.com", itemID: github.item.id, fields: [.password])
+        #expect(await handler.handle(request) == .failure(5, .locked))
+        #expect(vault.used.isEmpty)
     }
 
     @Test func totpReturnsTheCurrentCode() async {
