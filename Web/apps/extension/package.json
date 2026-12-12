@@ -5,9 +5,11 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@types/chrome": "0.3.10",
     "@types/node": "20.19.43",
     "esbuild": "0.28.2",

@@ -1,0 +1,183 @@
+import { chromium, expect, test, type BrowserContext, type Frame, type Page, type Worker } from "@playwright/test";
+import { build } from "esbuild";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const root = resolve(import.meta.dirname, "..");
+const extensionPath = join(root, "dist/chromium");
+const extensionID = [...createHash("sha256").update(Buffer.from(readFileSync(join(root, "manifest-key.txt"), "utf8").trim(), "base64")).digest("hex").slice(0, 32)]
+  .map((c) => String.fromCharCode(97 + parseInt(c, 16)))
+  .join("");
+
+let profile: string;
+let context: BrowserContext;
+let worker: Worker;
+let server: Server;
+let base: string;
+
+const requests = () =>
+  readFileSync(join(profile, "requests.log"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { type: string; origin?: string });
+
+async function installHost() {
+  const bundle = join(profile, "stub-host.mjs");
+  await build({ entryPoints: [join(root, "e2e/stub-host.mjs")], bundle: true, format: "esm", platform: "node", outfile: bundle, logLevel: "warning" });
+  const wrapper = join(profile, "stub-host.sh");
+  writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${bundle}" "${join(profile, "pairing.json")}" "${join(profile, "requests.log")}"\n`);
+  chmodSync(wrapper, 0o755);
+  writeFileSync(join(profile, "requests.log"), "");
+  mkdirSync(join(profile, "NativeMessagingHosts"));
+  const manifest = { name: "com.ekohe.encipher", description: "Encipher stub host", path: wrapper, type: "stdio", allowed_origins: [`chrome-extension://${extensionID}/`] };
+  writeFileSync(join(profile, "NativeMessagingHosts/com.ekohe.encipher.json"), JSON.stringify(manifest));
+}
+
+function serveFixtures(): Promise<string> {
+  server = createServer((request, response) => {
+    const name = new URL(request.url ?? "/", "http://x").pathname.replace(/^\//, "");
+    if (!/^[a-z-]+\.html$/.test(name)) return void response.writeHead(404).end();
+    response.writeHead(200, { "content-type": "text/html" }).end(readFileSync(join(root, "e2e/fixtures", name)));
+  });
+  return new Promise((done) => server.listen(0, "127.0.0.1", () => done(`http://127.0.0.1:${(server.address() as { port: number }).port}`)));
+}
+
+async function menuFrame(page: Page): Promise<Frame> {
+  await expect.poll(() => page.frames().some((f) => f.url().startsWith(`chrome-extension://${extensionID}/menu.html`))).toBe(true);
+  return page.frames().find((f) => f.url().startsWith(`chrome-extension://${extensionID}/menu.html`)) as Frame;
+}
+
+async function pickFirst(menu: Frame) {
+  const row = menu.locator("li.item").first();
+  await row.hover();
+  await menu.page().waitForTimeout(600);
+  await row.click();
+}
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async () => {
+  profile = mkdtempSync(join(tmpdir(), "encipher-e2e-"));
+  await installHost();
+  base = await serveFixtures();
+  context = await chromium.launchPersistentContext(profile, {
+    channel: "chromium",
+    headless: process.env.HEADED !== "1",
+    args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
+  });
+  // Chromium quits when its last tab closes, and the popup closes itself.
+  await context.newPage();
+  worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  expect(new URL(worker.url()).host).toBe(extensionID);
+});
+
+test.afterAll(async () => {
+  await context?.close();
+  server?.close();
+  rmSync(profile, { recursive: true, force: true });
+});
+
+test("pairs through the welcome page against the stub host", async () => {
+  const welcome = await context.newPage();
+  await welcome.goto(`chrome-extension://${extensionID}/welcome.html`);
+  await welcome.getByRole("button", { name: "Connect to Encipher" }).click();
+  await expect(welcome.locator(".words")).toHaveText(/^\S+ \S+ \S+ \S+$/);
+  await expect(welcome.getByRole("heading", { name: "You're all set" })).toBeVisible();
+  expect(await worker.evaluate(() => chrome.storage.local.get("pairID"))).toHaveProperty("pairID");
+  await welcome.close();
+});
+
+test("inline menu lists the stub login and a pick fills both fields", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  await page.locator("#username").click();
+  const menu = await menuFrame(page);
+  await expect(menu.locator("li.item")).toHaveCount(1);
+  await expect(menu.locator("li.item .title")).toHaveText("Stub Login");
+  await pickFirst(menu);
+  await expect(page.locator("#username")).toHaveValue("alice@example.com");
+  await expect(page.locator("#password")).toHaveValue("correct horse battery staple");
+  await page.close();
+});
+
+test("inline pick still fills at 125% zoom", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  const url = page.url();
+  const ratio = await page.evaluate(() => devicePixelRatio);
+  await worker.evaluate(async (url) => {
+    const [tab] = await chrome.tabs.query({ url });
+    await chrome.tabs.setZoom(tab.id, 1.25);
+  }, url);
+  await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBeCloseTo(ratio * 1.25);
+  await page.locator("#username").click();
+  const menu = await menuFrame(page);
+  await pickFirst(menu);
+  await expect(page.locator("#password")).toHaveValue("correct horse battery staple");
+  await page.close();
+});
+
+test("a localhost frame inside a 127.0.0.1 page gets its own origin's logins, none", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/frame.html`);
+  const frame = page.frameLocator("#login");
+  const before = requests().length;
+  await frame.locator("#username").click();
+  const login = page.frames().find((f) => f.url().startsWith("http://localhost:")) as Frame;
+  const menu = await menuFrame(page);
+  await expect(menu.getByText(/^No logins for localhost\.$/)).toBeVisible();
+  const asked = requests().slice(before);
+  const suggested = asked.filter((r) => r.type === "suggestions").map((r) => r.origin);
+  expect(suggested).toContain(`http://localhost:${new URL(base).port}`);
+  // The only 127.0.0.1 lookup allowed is the toolbar badge for the top page.
+  expect(suggested.filter((origin) => origin?.includes("127.0.0.1"))).toEqual(suggested.filter((origin) => origin === `${base}/frame.html`));
+  expect(asked.some((r) => r.type === "reveal")).toBe(false);
+  await expect(login.locator("#password")).toHaveValue("");
+  await page.close();
+});
+
+async function openPopup(over: Page): Promise<Page> {
+  const popup = await context.newPage();
+  // Playwright can't attach to the toolbar popup, so popup.html runs in a tab that sees the login page as the active tab.
+  await popup.addInitScript((url) => {
+    const query = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = ((info: chrome.tabs.QueryInfo) => query(info.active && info.currentWindow ? { url } : info)) as typeof chrome.tabs.query;
+  }, over.url());
+  await popup.goto(`chrome-extension://${extensionID}/popup.html`);
+  return popup;
+}
+
+test("popup Open in Encipher opens the item link", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  const popup = await openPopup(page);
+  await expect(popup.locator("li.item .title")).toHaveText("Stub Login");
+  await worker.evaluate(() => {
+    const listener = (tab: chrome.tabs.Tab) => {
+      chrome.tabs.onCreated.removeListener(listener);
+      (globalThis as { opened?: string }).opened = tab.pendingUrl ?? tab.url;
+      if (tab.id !== undefined) void chrome.tabs.remove(tab.id);
+    };
+    chrome.tabs.onCreated.addListener(listener);
+  });
+  await popup.locator("li.item").hover();
+  const closed = popup.waitForEvent("close");
+  await popup.getByRole("button", { name: "Open in Encipher" }).click();
+  await expect.poll(() => worker.evaluate(() => (globalThis as { opened?: string }).opened)).toBe("encipher://item/6f1c2a4e-8b3d-4c1a-9e2f-0a1b2c3d4e5f");
+  await closed;
+  await page.close();
+});
+
+test("popup Fill fills the login page", async () => {
+  const page = await context.newPage();
+  await page.goto(`${base}/login.html`);
+  const popup = await openPopup(page);
+  await popup.locator("li.item").hover();
+  await popup.getByRole("button", { name: "Fill", exact: true }).click();
+  await expect(page.locator("#username")).toHaveValue("alice@example.com");
+  await expect(page.locator("#password")).toHaveValue("correct horse battery staple");
+  await page.close();
+});
