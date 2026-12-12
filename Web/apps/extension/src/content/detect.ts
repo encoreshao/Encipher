@@ -9,12 +9,19 @@ const NEW_PASSWORD = /new|confirm|repeat|retype|create|signup|register/i;
 const OTP = /otp|one.?time|2fa|mfa|totp|verification|security.?code|auth.?code|\bcode\b/i;
 const USERNAME = /user|login|email|e-mail|account|identifier|phone/i;
 const NEXT = /next|continue|sign.?in|log.?in/i;
+const NOT_OTP = /zip|postal|post.?code/i;
+const STRONG_OTP = /otp|one.?time|2fa|mfa|totp|verification/i;
 const TEXTUAL = new Set(["", "text", "email", "tel", "number", "password"]);
 
 export function isUsable(el: HTMLInputElement): boolean {
   if (el.type === "hidden" || el.disabled || el.readOnly) return false;
   if (typeof el.checkVisibility === "function") {
-    return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    return (
+      el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+      el.getClientRects().length > 0 &&
+      el.offsetWidth > 0 &&
+      el.offsetHeight > 0
+    );
   }
   if (getComputedStyle(el).visibility === "hidden") return false;
   for (let node: Element | null = el; node; node = node.parentElement) {
@@ -63,9 +70,10 @@ function classify(el: HTMLInputElement, root: ParentNode): FieldKind | null {
   const text = hints(el);
   const maxLength = el.maxLength;
   const sized = maxLength === 1 || (maxLength >= 4 && maxLength <= 8);
-  if ((el.inputMode === "numeric" || type === "" || type === "text" || type === "tel" || type === "number") && sized && OTP.test(text)) {
-    return "otp";
-  }
+  const numeric = el.inputMode === "numeric" || type === "number";
+  const otpType = numeric || type === "" || type === "text" || type === "tel";
+  const otpShape = sized || (maxLength < 0 && numeric && STRONG_OTP.test(text));
+  if (otpType && otpShape && OTP.test(text) && !NOT_OTP.test(text)) return "otp";
 
   if (type === "email") return "username";
   if (type === "text" || type === "tel") {

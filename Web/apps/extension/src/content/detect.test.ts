@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { detectFields } from "./detect";
+import { detectFields, isUsable } from "./detect";
 
 const kinds = (name: string) => {
   document.body.innerHTML = readFileSync(join(process.cwd(), "src/content/fixtures", `${name}.html`), "utf8");
@@ -50,5 +50,30 @@ describe("detectFields", () => {
     expect(detectFields(document)).toHaveLength(1);
     document.querySelector("form")!.insertAdjacentHTML("beforeend", `<input name="pw" type="password">`);
     expect(detectFields(document).map((f) => f.kind)).toEqual(["username", "password"]);
+  });
+
+  it("does not treat postal codes as one-time codes", () => {
+    document.body.innerHTML = `<form><label>Zip code <input name="zip" type="text" maxlength="5"></label></form>`;
+    expect(detectFields(document)).toEqual([]);
+  });
+  it("accepts an unbounded numeric field only on a strong keyword", () => {
+    document.body.innerHTML = `<form><input name="otp" type="number"><input name="code" type="number"></form>`;
+    expect(detectFields(document).map((f) => f.element.name)).toEqual(["otp"]);
+  });
+});
+
+describe("isUsable with checkVisibility", () => {
+  const stub = (width: number, height: number, rects: number) => {
+    document.body.innerHTML = `<input id="f" type="text">`;
+    const el = document.getElementById("f") as HTMLInputElement;
+    Object.assign(el, { checkVisibility: () => true });
+    Object.defineProperty(el, "offsetWidth", { value: width });
+    Object.defineProperty(el, "offsetHeight", { value: height });
+    el.getClientRects = () => ({ length: rects }) as DOMRectList;
+    return el;
+  };
+  it("rejects a zero-size field and accepts a sized one", () => {
+    expect(isUsable(stub(0, 0, 0))).toBe(false);
+    expect(isUsable(stub(100, 20, 1))).toBe(true);
   });
 });
