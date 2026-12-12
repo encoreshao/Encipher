@@ -243,9 +243,9 @@ final class AppModel {
 
     // MARK: Items
 
-    func save(_ item: VaultItem) async -> String? {
+    func save(_ item: VaultItem, inVault vaultID: UUID? = nil) async -> String? {
         await perform { session in
-            try await session.save(item, inVault: self.currentVault?.id)
+            try await session.save(item, inVault: vaultID ?? self.currentVault?.id)
             await self.refreshItems()
             await self.reindex()
             await self.uploadLocalChanges()
@@ -328,6 +328,47 @@ final class AppModel {
         generatorHistoryWrite = Task {
             await previous?.value
             if let url = Self.generatorHistoryURL { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    // MARK: Never-save sites
+
+    private static let neverSaveName = "never-save"
+    private static var neverSaveURL: URL? {
+        try? VaultEnvironment.databaseURL().deletingLastPathComponent().appending(path: "NeverSave.sealed")
+    }
+
+    @ObservationIgnored private var neverSaveCache: Set<String>?
+    @ObservationIgnored private var neverSaveWrite: Task<Void, Never>?
+
+    func neverSaveDomains() async -> Set<String> {
+        if let neverSaveCache { return neverSaveCache }
+        await neverSaveWrite?.value
+        if let neverSaveCache { return neverSaveCache }
+        guard let url = Self.neverSaveURL, let sealed = try? Data(contentsOf: url) else {
+            neverSaveCache = []
+            return []
+        }
+        guard let session,
+              let data = try? await session.openLocalCache(sealed, name: Self.neverSaveName),
+              let domains = try? JSONDecoder().decode([String].self, from: data)
+        else { return [] }
+        if neverSaveCache == nil { neverSaveCache = Set(domains) }
+        return neverSaveCache ?? Set(domains)
+    }
+
+    func addNeverSaveDomain(_ domain: String) async {
+        var domains = await neverSaveDomains()
+        domains.insert(domain)
+        neverSaveCache = domains
+        let previous = neverSaveWrite
+        let session = session
+        neverSaveWrite = Task {
+            await previous?.value
+            guard let session, let url = Self.neverSaveURL, let data = try? JSONEncoder().encode(domains.sorted()),
+                  let sealed = try? await session.sealLocalCache(data, name: Self.neverSaveName) else { return }
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? sealed.write(to: url, options: .atomic)
         }
     }
 
@@ -588,6 +629,7 @@ final class AppModel {
 
     func deleteVaultFromThisDevice() async {
         clearGeneratorHistory()
+        neverSaveCache = nil
         vaultRemovedFromICloud = false
         do {
             try await session?.deleteLocalVault()

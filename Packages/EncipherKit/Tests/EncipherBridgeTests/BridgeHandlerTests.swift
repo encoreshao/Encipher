@@ -27,6 +27,29 @@ final class FakeVault: BridgeVault {
     }
     func markUsed(_ id: UUID) { used.append(id) }
     func copySecret(_ value: String, itemID: UUID) { copied.append(value) }
+
+    let currentVaultID = UUID()
+    let otherVaultID = UUID()
+    var neverSave: Set<String> = []
+    private(set) var saved: [(login: Login, title: String, vaultID: UUID?)] = []
+    private(set) var updated: [(UUID, String)] = []
+    private(set) var generated: [String] = []
+
+    func vaultSummaries() -> [BridgeVaultSummary] {
+        [BridgeVaultSummary(vaultID: currentVaultID, name: "Personal", colorIndex: 0, isCurrent: true),
+         BridgeVaultSummary(vaultID: otherVaultID, name: "Work", colorIndex: 1, isCurrent: false)]
+    }
+    func saveLogin(_ login: Login, title: String, inVault: UUID?) async throws -> UUID {
+        saved.append((login, title, inVault))
+        return UUID()
+    }
+    func updatePassword(itemID: UUID, password: String) async throws { updated.append((itemID, password)) }
+    func generatePassword() async throws -> String {
+        generated.append("generated-1")
+        return "generated-1"
+    }
+    func isNeverSave(_ domain: String) async -> Bool { neverSave.contains(domain) }
+    func addNeverSave(_ domain: String) async { neverSave.insert(domain) }
 }
 
 private let rfcSecret = TOTPConfig(secret: Data("12345678901234567890".utf8))
@@ -62,7 +85,7 @@ private func login(_ title: String, url: String, mode: URLMatchMode? = nil, totp
     @Test func lockedVaultRefusesEverythingButStatus() async {
         vault.isUnlocked = false
         vault.logins = [login("GitHub", url: "https://github.com")]
-        for type in ["suggestions", "search", "reveal", "totp", "copy"] {
+        for type in ["suggestions", "search", "reveal", "totp", "copy", "vaults", "saveCheck", "save", "update", "generate", "neverSave"] {
             let response = await handler.handle(BridgeRequest(id: 1, type: type, origin: "https://github.com", query: "Git",
                                                               itemID: vault.logins[0].item.id, fields: [.password], field: .password))
             #expect(response == .failure(1, .locked))
@@ -139,5 +162,76 @@ private func login(_ title: String, url: String, mode: URLMatchMode? = nil, totp
         #expect(await handler.handle(BridgeRequest(id: 8, type: "reveal", origin: "https://a.com", itemID: UUID(), fields: [.password])) == .failure(8, .notFound))
         #expect(await handler.handle(BridgeRequest(id: 9, type: "teleport")) == .failure(9, .unsupported))
         #expect(await handler.handle(BridgeRequest(id: 10, type: "suggestions")) == .failure(10, .badRequest))
+    }
+
+    private func saveCheck(_ username: String, _ password: String, origin: String = "https://github.com/login") async -> BridgeResponse {
+        await handler.handle(BridgeRequest(id: 20, type: "saveCheck", origin: origin, username: username, password: password))
+    }
+
+    @Test func vaultsListsSummaries() async {
+        let response = await handler.handle(BridgeRequest(id: 1, type: "vaults"))
+        #expect(response.vaults?.map(\.name) == ["Personal", "Work"] && response.vaults?.first?.isCurrent == true)
+    }
+
+    @Test func saveCheckIsNoneForNeverSaveSameOrEmptyPassword() async {
+        vault.logins = [login("GitHub", url: "https://github.com")]
+        vault.neverSave = ["bank.example"]
+        #expect(await saveCheck("new", "x", origin: "https://login.bank.example").action == "none")
+        #expect(await saveCheck(" JANE ", "pw-GitHub").action == "none")
+        #expect(await saveCheck("new", "").action == "none")
+    }
+
+    @Test func saveCheckUpdatesADifferentPasswordForTheSameUsername() async {
+        let github = login("GitHub", url: "https://github.com")
+        vault.logins = [github]
+        let response = await saveCheck("jane", "changed")
+        #expect(response.action == "update" && response.itemID == github.item.id)
+    }
+
+    @Test func saveCheckSavesOtherwise() async {
+        vault.logins = [login("GitHub", url: "https://github.com"), login("Bank", url: "https://bank.example")]
+        let response = await saveCheck("john", "secret")
+        #expect(response.action == "save" && response.itemID == nil)
+        #expect(await saveCheck("jane", "secret", origin: "https://other.example").action == "save")
+    }
+
+    @Test func saveCreatesALoginForTheOriginInTheRequestedVault() async {
+        let response = await handler.handle(BridgeRequest(id: 1, type: "save", origin: "https://www.github.com/login", username: "jane", password: "pw", vaultID: vault.otherVaultID))
+        #expect(response.ok && response.itemID != nil)
+        let saved = vault.saved.first
+        #expect(saved?.title == "github.com" && saved?.vaultID == vault.otherVaultID)
+        #expect(saved?.login.username == "jane" && saved?.login.password == "pw" && saved?.login.urls.map(\.value) == ["https://www.github.com/login"])
+    }
+
+    @Test func saveRejectsUnknownVaultsAndEmptyPasswords() async {
+        let unknown = await handler.handle(BridgeRequest(id: 1, type: "save", origin: "https://github.com", username: "a", password: "pw", vaultID: UUID()))
+        let empty = await handler.handle(BridgeRequest(id: 2, type: "save", origin: "https://github.com", username: "a", password: ""))
+        #expect(unknown == .failure(1, .notFound) && empty == .failure(2, .badRequest))
+        #expect(vault.saved.isEmpty)
+    }
+
+    @Test func updateChangesAnItemSavedForTheOrigin() async {
+        let github = login("GitHub", url: "https://github.com")
+        vault.logins = [github]
+        let response = await handler.handle(BridgeRequest(id: 1, type: "update", origin: "https://github.com", itemID: github.item.id, password: "new"))
+        #expect(response.ok && vault.updated.first?.0 == github.item.id && vault.updated.first?.1 == "new" && vault.used == [github.item.id])
+    }
+
+    @Test func updateRefusesAnItemNotSavedForTheOrigin() async {
+        let github = login("GitHub", url: "https://github.com")
+        vault.logins = [github]
+        let response = await handler.handle(BridgeRequest(id: 1, type: "update", origin: "https://evil.example", itemID: github.item.id, password: "new"))
+        #expect(response == .failure(1, .notFound) && vault.updated.isEmpty)
+    }
+
+    @Test func generateRecordsHistoryAndReturnsThePassword() async {
+        let response = await handler.handle(BridgeRequest(id: 1, type: "generate", origin: "https://github.com"))
+        #expect(response.password == "generated-1" && vault.generated == ["generated-1"])
+    }
+
+    @Test func neverSaveCoversTheWholeRegistrableDomain() async {
+        _ = await handler.handle(BridgeRequest(id: 1, type: "neverSave", origin: "https://accounts.example.co.uk"))
+        #expect(vault.neverSave == ["example.co.uk"])
+        #expect(await saveCheck("a", "b", origin: "https://shop.example.co.uk").action == "none")
     }
 }
