@@ -358,7 +358,8 @@ final class AppModel {
     }
 
     func addNeverSaveDomain(_ domain: String) async {
-        var domains = await neverSaveDomains()
+        _ = await neverSaveDomains()
+        guard var domains = neverSaveCache else { return }
         domains.insert(domain)
         neverSaveCache = domains
         let previous = neverSaveWrite
@@ -754,6 +755,7 @@ final class AppModel {
                     self.allItems = []
                     self.trashedItems = []
                     self.generatorHistoryCache = nil
+                    self.neverSaveCache = nil
                     self.emptyFolders = []
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0

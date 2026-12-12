@@ -102,17 +102,17 @@ public final class BridgeHandler {
         case "vaults":
             return BridgeResponse(id: id, vaults: vault.vaultSummaries())
         case "saveCheck":
-            guard let origin = request.origin, let username = request.username, let password = request.password else { return .failure(id, .badRequest) }
+            guard let origin = request.origin.flatMap(validOrigin), let username = request.username, let password = request.password else { return .failure(id, .badRequest) }
             return await saveCheck(id, origin: origin, username: username, password: password)
         case "save":
-            guard let origin = request.origin, let password = request.password, !password.isEmpty else { return .failure(id, .badRequest) }
+            guard let origin = request.origin.flatMap(validOrigin), let password = request.password, !password.isEmpty else { return .failure(id, .badRequest) }
             if let vaultID = request.vaultID, !vault.vaultSummaries().contains(where: { $0.vaultID == vaultID }) { return .failure(id, .notFound) }
-            let title = matcher.registrableDomain(of: origin) ?? origin
+            guard let title = matcher.registrableDomain(of: origin) else { return .failure(id, .badRequest) }
             let login = Login(username: request.username ?? "", password: password, urls: [LoginURL(origin)])
             guard let itemID = try? await vault.saveLogin(login, title: title, inVault: request.vaultID) else { return .failure(id, .badRequest) }
             return BridgeResponse(id: id, itemID: itemID)
         case "update":
-            guard let itemID = request.itemID, let origin = request.origin, let password = request.password, !password.isEmpty else { return .failure(id, .badRequest) }
+            guard let itemID = request.itemID, let origin = request.origin.flatMap(validOrigin), let password = request.password, !password.isEmpty else { return .failure(id, .badRequest) }
             guard let entry = await entry(itemID), isSaved(entry.item, for: origin) else { return .failure(id, .notFound) }
             guard (try? await vault.updatePassword(itemID: itemID, password: password)) != nil else { return .failure(id, .badRequest) }
             vault.markUsed(itemID)
@@ -121,7 +121,7 @@ public final class BridgeHandler {
             guard let password = try? await vault.generatePassword() else { return .failure(id, .badRequest) }
             return BridgeResponse(id: id, password: password)
         case "neverSave":
-            guard let origin = request.origin, let domain = matcher.registrableDomain(of: origin) else { return .failure(id, .badRequest) }
+            guard let origin = request.origin.flatMap(validOrigin), let domain = matcher.registrableDomain(of: origin) else { return .failure(id, .badRequest) }
             await vault.addNeverSave(domain)
             return BridgeResponse(id: id)
         default:
@@ -142,6 +142,13 @@ public final class BridgeHandler {
         }
         guard let existing = sameUser.first else { return BridgeResponse(id: id, action: "save") }
         return BridgeResponse(id: id, action: "update", itemID: existing.item.id)
+    }
+
+    private func validOrigin(_ origin: String) -> String? {
+        guard let url = URL(string: origin.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              url.host()?.isEmpty == false else { return nil }
+        return origin
     }
 
     private func entry(_ id: UUID) async -> BridgeVaultItem? {

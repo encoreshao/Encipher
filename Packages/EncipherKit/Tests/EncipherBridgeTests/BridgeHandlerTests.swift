@@ -234,4 +234,30 @@ private func login(_ title: String, url: String, mode: URLMatchMode? = nil, totp
         #expect(vault.neverSave == ["example.co.uk"])
         #expect(await saveCheck("a", "b", origin: "https://shop.example.co.uk").action == "none")
     }
+
+    @Test func saveRequestsRefuseNonWebOrigins() async {
+        let id = UUID()
+        for origin in ["javascript:alert(1)", "ftp://x.com", "foo", "file:///etc/passwd", "https://"] {
+            for type in ["saveCheck", "save", "update", "neverSave"] {
+                let response = await handler.handle(BridgeRequest(id: 1, type: type, origin: origin, itemID: id, username: "a", password: "pw"))
+                #expect(response == .failure(1, .badRequest))
+            }
+        }
+        #expect(vault.saved.isEmpty && vault.updated.isEmpty && vault.neverSave.isEmpty)
+    }
+
+    @Test func updateKeepsALoginInItsOwnVault() async {
+        let work = BridgeVaultItem(item: VaultItem(title: "GitHub", content: .login(Login(username: "jane", password: "old", urls: [LoginURL("https://github.com")]))),
+                                   vaultID: vault.otherVaultID, vaultName: "Work", vaultColorIndex: 1)
+        vault.logins = [work]
+        let response = await handler.handle(BridgeRequest(id: 1, type: "update", origin: "https://github.com", itemID: work.item.id, password: "new"))
+        #expect(response.ok && vault.updated.map(\.0) == [work.item.id] && vault.saved.isEmpty)
+    }
+
+    @Test func saveCheckUpdatesTheMostRecentlyUsedSameUserLogin() async {
+        let first = login("First", url: "https://github.com")
+        let second = login("Second", url: "https://github.com")
+        vault.logins = [first, second]
+        #expect(await saveCheck("jane", "changed").itemID == first.item.id)
+    }
 }
