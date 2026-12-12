@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Bridge test vectors are derived from fixed public test bytes"
+paths = ['''Packages/EncipherKit/Tests/EncipherBridgeTests/Fixtures/bridge-vectors\.json''']
