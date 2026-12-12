@@ -13,7 +13,7 @@ struct BrowserPairing: Codable, Identifiable, Equatable {
     var lastUsedAt: Date?
 }
 
-/// One keychain item in the app's own group, so the AutoFill extension can't read browser keys.
+/// One keychain item in a keychain group only the app is entitled to, so the AutoFill extension and helper can't read browser keys.
 @MainActor
 enum BrowserPairings {
     static let didChange = Notification.Name("BrowserPairingsDidChange")
@@ -26,7 +26,7 @@ enum BrowserPairings {
         ]
         if let prefix = VaultEnvironment.appIdentifierPrefix {
             query[kSecUseDataProtectionKeychain as String] = true
-            query[kSecAttrAccessGroup as String] = prefix + "com.ekohe.encipher"
+            query[kSecAttrAccessGroup as String] = prefix + "com.ekohe.encipher.browser"
         }
         return query
     }
@@ -53,10 +53,6 @@ enum BrowserPairings {
 
     static func all() -> [BrowserPairing] {
         load() ?? []
-    }
-
-    static func pairing(id: String) -> BrowserPairing? {
-        all().first { $0.id == id }
     }
 
     @discardableResult
