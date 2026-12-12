@@ -35,7 +35,9 @@ export class BridgeClient {
   private badMessages = 0;
 
   async state(): Promise<ConnectionState> {
-    if (this.transient) return this.transient;
+    const transient = this.transient;
+    if (transient && transient.kind !== "pairing") this.transient = null;
+    if (transient) return transient;
     const stored = (await chrome.storage.local.get(["pairID"])) as Stored;
     return stored.pairID ? { kind: "ready" } : { kind: "unpaired" };
   }
