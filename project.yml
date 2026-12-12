@@ -64,6 +64,8 @@ targets:
       path: Apps/Encipher/Info.plist
       properties:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Encipher
         CFBundleURLTypes:
           - CFBundleURLName: com.ekohe.encipher
@@ -116,6 +118,8 @@ targets:
       path: Apps/EncipherAutoFill/Info.plist
       properties:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Encipher
         NSFaceIDUsageDescription: Unlock your vault with Face ID.
         NSExtension:
@@ -143,6 +147,8 @@ targets:
       path: Apps/EncipherBrowserHelper/Info.plist
       properties:
         AppIdentifierPrefix: $(AppIdentifierPrefix)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
     settings:
       base:
         PRODUCT_NAME: EncipherBrowserHelper
