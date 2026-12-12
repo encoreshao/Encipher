@@ -69,7 +69,7 @@ struct GeneratorView: View {
 
                 if !history.entries.isEmpty {
                     Tile(title: "History") {
-                        ForEach(Array(history.entries.enumerated()), id: \.offset) { index, entry in
+                        ForEach(Array(history.entries.enumerated()), id: \.element.value) { index, entry in
                             if index > 0 { TileDivider() }
                             CopyRow(
                                 verbatimLabel: entry.createdAt.formatted(date: .abbreviated, time: .shortened),

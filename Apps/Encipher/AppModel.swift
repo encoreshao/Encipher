@@ -282,22 +282,36 @@ final class AppModel {
         URL.applicationSupportDirectory.appending(path: "GeneratorHistory.sealed")
     }
 
+    @ObservationIgnored private var generatorHistoryCache: GeneratorHistory?
+    @ObservationIgnored private var generatorHistoryWrite: Task<Void, Never>?
+
     /// Empty if there is none, or it can't be opened (e.g. sealed before a vault key rotation).
     func generatorHistory() async -> GeneratorHistory {
-        guard let session,
-              let sealed = try? Data(contentsOf: Self.generatorHistoryURL),
-              let data = try? await session.openLocalCache(sealed, name: Self.generatorHistoryName),
-              let history = try? JSONDecoder().decode(GeneratorHistory.self, from: data)
-        else { return GeneratorHistory() }
-        return history
+        if let generatorHistoryCache { return generatorHistoryCache }
+        await generatorHistoryWrite?.value
+        if let generatorHistoryCache { return generatorHistoryCache }
+        var history = GeneratorHistory()
+        if let session,
+           let sealed = try? Data(contentsOf: Self.generatorHistoryURL),
+           let data = try? await session.openLocalCache(sealed, name: Self.generatorHistoryName),
+           let decoded = try? JSONDecoder().decode(GeneratorHistory.self, from: data) {
+            history = decoded
+        }
+        if generatorHistoryCache == nil { generatorHistoryCache = history }
+        return generatorHistoryCache ?? history
     }
 
     @discardableResult
     func recordGeneratedPassword(_ value: String) async -> GeneratorHistory {
         var history = await generatorHistory()
         history.record(value, at: .now)
-        if let session, let data = try? JSONEncoder().encode(history),
-           let sealed = try? await session.sealLocalCache(data, name: Self.generatorHistoryName) {
+        generatorHistoryCache = history
+        let previous = generatorHistoryWrite
+        let session = session
+        generatorHistoryWrite = Task {
+            await previous?.value
+            guard let session, let data = try? JSONEncoder().encode(history),
+                  let sealed = try? await session.sealLocalCache(data, name: Self.generatorHistoryName) else { return }
             try? FileManager.default.createDirectory(at: Self.generatorHistoryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? sealed.write(to: Self.generatorHistoryURL, options: .atomic)
         }
@@ -305,7 +319,12 @@ final class AppModel {
     }
 
     func clearGeneratorHistory() {
-        try? FileManager.default.removeItem(at: Self.generatorHistoryURL)
+        generatorHistoryCache = GeneratorHistory()
+        let previous = generatorHistoryWrite
+        generatorHistoryWrite = Task {
+            await previous?.value
+            try? FileManager.default.removeItem(at: Self.generatorHistoryURL)
+        }
     }
 
     // MARK: Copying and recents
@@ -665,6 +684,7 @@ final class AppModel {
                     self.items = []
                     self.allItems = []
                     self.trashedItems = []
+                    self.generatorHistoryCache = nil
                     self.emptyFolders = []
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
