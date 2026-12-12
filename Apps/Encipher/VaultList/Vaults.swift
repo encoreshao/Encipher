@@ -308,6 +308,7 @@ private struct VaultMenu: View {
                 Divider()
                 VaultMenuRow(title: "Edit Vault…", systemImage: "pencil") { open(.vault(vault.id)) }
                 VaultMenuRow(title: "Import Passwords…", systemImage: "square.and.arrow.down") { open(.importPasswords) }
+                VaultMenuRow(title: "Recently Deleted", systemImage: "trash") { open(.recentlyDeleted) }
 
                 Divider()
                 #if os(macOS)

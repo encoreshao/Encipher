@@ -2215,6 +2215,28 @@
         }
       }
     },
+    "Delete All": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout supprimer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部删除"
+          }
+        }
+      }
+    },
     "Delete Folder": {
       "localizations": {
         "fr": {
@@ -2259,6 +2281,28 @@
         }
       }
     },
+    "Delete Now": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer maintenant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ削除"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即删除"
+          }
+        }
+      }
+    },
     "Delete Vault": {
       "localizations": {
         "fr": {
@@ -2299,6 +2343,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除保险库…"
+          }
+        }
+      }
+    },
+    "Delete all items in Recently Deleted?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer tous les éléments des suppressions récentes ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」のすべての項目を削除しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除“最近删除”中的所有项目？"
           }
         }
       }
@@ -2409,6 +2475,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除“%@”…"
+          }
+        }
+      }
+    },
+    "Deleted items stay here for 30 days.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les éléments supprimés restent ici pendant 30 jours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除した項目はここに30日間保管されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除的项目会在这里保留 30 天。"
           }
         }
       }
@@ -3807,6 +3895,28 @@
         }
       }
     },
+    "It moves to Recently Deleted and is removed for good after 30 days.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il est placé dans les suppressions récentes et supprimé définitivement au bout de 30 jours."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「最近削除した項目」に移動し、30日後に完全に削除されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它会移到“最近删除”，30 天后永久移除。"
+          }
+        }
+      }
+    },
     "It will be removed from all your devices.": {
       "localizations": {
         "fr": {
@@ -4985,6 +5095,28 @@
         }
       }
     },
+    "Nothing Deleted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun élément supprimé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除した項目はありません"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有已删除的项目"
+          }
+        }
+      }
+    },
     "Nothing matches “%@”.": {
       "localizations": {
         "fr": {
@@ -5667,6 +5799,28 @@
         }
       }
     },
+    "Recently Deleted": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppressions récentes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近削除した項目"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近删除"
+          }
+        }
+      }
+    },
     "Recovery": {
       "localizations": {
         "fr": {
@@ -5773,6 +5927,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "从个人收藏中移除"
+          }
+        }
+      }
+    },
+    "Removed for good on %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimé définitivement le %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ に完全に削除されます"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将于 %@ 永久移除"
           }
         }
       }
@@ -7355,6 +7531,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "主题"
+          }
+        }
+      }
+    },
+    "They will be removed from all your devices. This can't be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ils seront supprimés de tous vos appareils. Cette action est irréversible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのデバイスから削除されます。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它们将从你的所有设备上移除。此操作无法撤销。"
           }
         }
       }

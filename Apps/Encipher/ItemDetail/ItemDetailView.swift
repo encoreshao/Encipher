@@ -104,10 +104,10 @@ struct ItemDetailView: View {
         #endif
         .confirmationDialog("Delete “\(item.title)”?", isPresented: $isConfirmingDelete) {
             Button("Delete", role: .destructive) {
-                Task { error = await model.delete(id: item.id) }
+                Task { error = await model.moveToTrash(id: item.id) }
             }
         } message: {
-            Text("It will be removed from all your devices.")
+            Text("It moves to Recently Deleted and is removed for good after 30 days.")
         }
     }
 

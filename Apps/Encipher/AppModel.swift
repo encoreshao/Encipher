@@ -26,6 +26,8 @@ final class AppModel {
     /// Filtered by `searchText`; `allItems` is the unfiltered vault.
     private(set) var items: [VaultItem] = []
     private(set) var allItems: [VaultItem] = []
+    /// The current vault's Recently Deleted, most recent first.
+    private(set) var trashedItems: [VaultItem] = []
     /// Every vault this device can open, the main one first.
     private(set) var vaults: [VaultSession.VaultSummary] = []
     /// The vault shown in the list; new items and imports go here.
@@ -246,9 +248,26 @@ final class AppModel {
         }
     }
 
-    func delete(id: UUID) async -> String? {
+    func moveToTrash(id: UUID) async -> String? {
+        await changeItems { _ = try await $0.moveToTrash(id: id) }
+    }
+
+    func restore(id: UUID) async -> String? {
+        await changeItems { _ = try await $0.restore(id: id) }
+    }
+
+    func deletePermanently(id: UUID) async -> String? {
+        await changeItems { try await $0.delete(id: id) }
+    }
+
+    func emptyTrash() async -> String? {
+        guard let vaultID = currentVault?.id else { return nil }
+        return await changeItems { try await $0.emptyTrash(inVault: vaultID) }
+    }
+
+    private func changeItems(_ change: (VaultSession) async throws -> Void) async -> String? {
         await perform { session in
-            try await session.delete(id: id)
+            try await change(session)
             await self.refreshItems()
             await self.reindex()
             await self.uploadLocalChanges()
@@ -605,6 +624,7 @@ final class AppModel {
                 } else {
                     self.items = []
                     self.allItems = []
+                    self.trashedItems = []
                     self.emptyFolders = []
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
@@ -626,10 +646,12 @@ final class AppModel {
         }
         guard let vault = currentVault else {
             allItems = []
+            trashedItems = []
             items = []
             return
         }
         allItems = (try? await session.items(inVault: vault.id)) ?? []
+        trashedItems = (try? await session.trashedItems(inVault: vault.id)) ?? []
         if searchText.isEmpty {
             items = allItems
         } else {
