@@ -290,13 +290,14 @@ final class AppModel {
         if let generatorHistoryCache { return generatorHistoryCache }
         await generatorHistoryWrite?.value
         if let generatorHistoryCache { return generatorHistoryCache }
-        var history = GeneratorHistory()
-        if let session,
-           let sealed = try? Data(contentsOf: Self.generatorHistoryURL),
-           let data = try? await session.openLocalCache(sealed, name: Self.generatorHistoryName),
-           let decoded = try? JSONDecoder().decode(GeneratorHistory.self, from: data) {
-            history = decoded
+        guard let sealed = try? Data(contentsOf: Self.generatorHistoryURL) else {
+            generatorHistoryCache = GeneratorHistory()
+            return GeneratorHistory()
         }
+        guard let session,
+              let data = try? await session.openLocalCache(sealed, name: Self.generatorHistoryName),
+              let history = try? JSONDecoder().decode(GeneratorHistory.self, from: data)
+        else { return GeneratorHistory() }
         if generatorHistoryCache == nil { generatorHistoryCache = history }
         return generatorHistoryCache ?? history
     }
