@@ -133,6 +133,9 @@ async function pick(item: BridgeItem) {
 }
 
 addEventListener("focus", focusList);
+addEventListener("message", (event) => {
+  if (event.data?.kind === "encipherMoved") gate.moved(performance.now());
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") return close();
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {

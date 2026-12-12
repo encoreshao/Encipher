@@ -8,6 +8,10 @@ export class VisibilityGate {
     this.since ??= now;
   }
 
+  moved(now: number): void {
+    if (this.since !== undefined) this.since = now;
+  }
+
   hidden(): void {
     this.since = undefined;
   }

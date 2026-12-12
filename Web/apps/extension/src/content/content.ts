@@ -9,7 +9,9 @@ const autoOpened = new WeakSet<HTMLInputElement>();
 let menu: { field: HTMLInputElement; kind: FieldKind; frame: HTMLIFrameElement; height: number } | undefined;
 let opening = 0;
 let gesture: { target: EventTarget | null; at: number } | undefined;
+let tabAt: number | undefined;
 const GESTURE_MS = 1_000;
+const menuOrigin = new URL(chrome.runtime.getURL("")).origin;
 
 const viewport = () => ({ width: innerWidth, height: innerHeight });
 
@@ -48,6 +50,15 @@ function closeMenu() {
   menu = undefined;
 }
 
+// The menu restarts its click delay on every move, so a page can't slide a row under a resting cursor.
+function watchMoves(frame: HTMLIFrameElement, last = "") {
+  if (menu?.frame !== frame) return;
+  const r = frame.getBoundingClientRect();
+  const now = `${r.x},${r.y},${r.width},${r.height}`;
+  if (now !== last) frame.contentWindow?.postMessage({ kind: "encipherMoved" }, menuOrigin);
+  requestAnimationFrame(() => watchMoves(frame, now));
+}
+
 async function openMenu(field: HTMLInputElement, kind: FieldKind, focusMenu: boolean): Promise<boolean> {
   closeMenu();
   autoOpened.add(field);
@@ -58,6 +69,7 @@ async function openMenu(field: HTMLInputElement, kind: FieldKind, focusMenu: boo
   const frame = overlay.menu(chrome.runtime.getURL(`menu.html#${reply.token}`));
   menu = { field, kind, frame, height: 0 };
   if (focusMenu) frame.addEventListener("load", () => frame.focus(), { once: true });
+  watchMoves(frame);
   overlay.attach();
   layout();
   return true;
@@ -83,9 +95,9 @@ chrome.runtime.onMessage.addListener((message: ToContent, sender, sendResponse) 
   if (sender.id !== chrome.runtime.id) return false;
   switch (message.kind) {
     case "fill":
-      if (message.origin === location.origin) {
+      if (menu && message.origin === location.origin) {
         if (message.values.totp !== undefined) fillOTP(message.values.totp, message.origin, codeFields());
-        else fillFields(message.values, message.origin, menu?.field.form ?? menu?.field.closest("[role=form], dialog") ?? document);
+        else fillFields(message.values, message.origin, menu.field.form ?? menu.field.closest("[role=form], dialog") ?? document);
       }
       closeMenu();
       return false;
@@ -108,10 +120,12 @@ document.addEventListener(
   "focusin",
   (event) => {
     const field = event.target as HTMLInputElement;
+    if (tabAt !== undefined && performance.now() - tabAt < GESTURE_MS) gesture = { target: field, at: tabAt };
+    tabAt = undefined;
     const entry = fields.get(field);
     if (!entry || field.value || autoOpened.has(field) || menu?.field === field) return;
     // Pages can focus fields from script; only a real click or Tab may open the menu.
-    const byUser = gesture && performance.now() - gesture.at < GESTURE_MS && (gesture.target === field || gesture.target === null);
+    const byUser = gesture && performance.now() - gesture.at < GESTURE_MS && gesture.target === field;
     if (!byUser) return;
     void openMenu(field, entry.kind, false);
   },
@@ -144,7 +158,7 @@ document.addEventListener(
 document.addEventListener(
   "keydown",
   (event) => {
-    if (event.isTrusted && event.key === "Tab") gesture = { target: null, at: performance.now() };
+    if (event.isTrusted && event.key === "Tab") tabAt = performance.now();
     if (!menu || event.target !== menu.field) return;
     if (event.key === "Escape") closeMenu();
     else if (event.key === "ArrowDown") {
