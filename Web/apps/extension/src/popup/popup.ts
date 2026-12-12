@@ -51,22 +51,25 @@ async function refresh(): Promise<void> {
     return;
   }
   search.hidden = false;
+  void send({ kind: "refreshToolbar" });
   await renderItems();
+}
+
+function setUpEncipher() {
+  message("Connect this browser to the Encipher app on your Mac.", button("Set Up Encipher", async () => {
+    await send({ kind: "openWelcome" });
+    window.close();
+  }, true));
 }
 
 function renderState(state: ConnectionState): void | Promise<void> {
   switch (state.kind) {
     case "notConnected":
-      return message("Encipher can't reach Chrome yet. In Encipher, open Settings › Browsers and click Set Up…", button("Retry", refresh, true));
+      return setUpEncipher();
     case "appUnavailable":
       return message("Encipher didn't open.", button("Retry", refresh, true));
     case "unpaired":
-      return message(
-        "Connect this browser to the Encipher app on your Mac.",
-        button("Connect to Encipher", async () => {
-          renderState(await send<ConnectionState>({ kind: "pair" }));
-        }, true),
-      );
+      return setUpEncipher();
     case "pairing":
       timer = setTimeout(refresh, 1000);
       if (state.code.length === 0) return message("Waiting for Encipher…");

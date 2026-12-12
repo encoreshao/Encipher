@@ -1,0 +1,10 @@
+:root {
+  color-scheme: light dark;
+  --accent: #5c4ac7;
+  --radius: 10px;
+  --radius-large: 14px;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #998ffa; }
+}

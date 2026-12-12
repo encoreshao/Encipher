@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const out = "dist/chromium";
 mkdirSync(out, { recursive: true });
 await build({
-  entryPoints: { background: "src/background/background.ts", popup: "src/popup/popup.ts" },
+  entryPoints: { background: "src/background/background.ts", popup: "src/popup/popup.ts", welcome: "src/welcome/welcome.ts" },
   bundle: true,
   format: "esm",
   target: "chrome133",
@@ -12,6 +12,9 @@ await build({
 });
 cpSync("src/popup/popup.html", `${out}/popup.html`);
 cpSync("src/popup/popup.css", `${out}/popup.css`);
+cpSync("src/welcome/welcome.html", `${out}/welcome.html`);
+cpSync("src/ui/encipher.css", `${out}/encipher.css`);
+cpSync("icons", `${out}/icons`, { recursive: true });
 cpSync("../../../Packages/EncipherKit/Sources/EncipherUtilities/Resources/eff_large_wordlist.txt", `${out}/wordlist.txt`);
 const manifest = JSON.parse(readFileSync("manifest.json", "utf8"));
 manifest.key = readFileSync("manifest-key.txt", "utf8").trim();

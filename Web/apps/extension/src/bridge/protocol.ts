@@ -4,7 +4,7 @@ export const HOST_NAME = "com.ekohe.encipher";
 export type Field = "username" | "password" | "totp";
 
 export interface BridgeRequest {
-  type: "status" | "unlock" | "suggestions" | "search" | "reveal" | "totp" | "copy";
+  type: "status" | "unlock" | "suggestions" | "search" | "reveal" | "totp" | "copy" | "lock";
   origin?: string;
   query?: string;
   itemID?: string;
