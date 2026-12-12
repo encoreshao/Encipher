@@ -161,6 +161,7 @@ function row(item: BridgeItem, index: number): HTMLLIElement {
     iconButton("key", "Copy password", () => void copy(item, "password")),
   );
   if (item.hasTOTP) actions.append(iconButton("clock", "Copy code", () => void copy(item, "totp")));
+  actions.append(iconButton("open", "Open in Encipher", () => void openInEncipher(item)));
   actions.addEventListener("click", (event) => event.stopPropagation());
   li.append(...itemSummary(item), actions);
   if (item.hasTOTP) li.append(codeView(item));
@@ -228,6 +229,11 @@ async function fill(item: BridgeItem) {
   if (result.ok) return card("No login form found", "Copy the password instead.", button("Back", refresh));
   if (result.error === "badRequest") return card("Can't fill this page", "Copy the password instead.", button("Back", refresh));
   unavailable();
+}
+
+async function openInEncipher(item: BridgeItem) {
+  await chrome.tabs.create({ url: `encipher://item/${item.itemID}` });
+  window.close();
 }
 
 async function copy(item: BridgeItem, field: Field): Promise<void> {
