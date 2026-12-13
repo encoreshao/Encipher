@@ -136,6 +136,12 @@ final class AppModel {
         await perform { session in
             let recoveryKey = try await session.createVault(password: password)
             self.pendingRecoveryKey = recoveryKey.displayString
+            #if DEBUG
+            if DemoVault.isRequested {
+                for item in DemoVault.items { try await session.save(item, inVault: self.currentVault?.id) }
+                await self.refreshItems()
+            }
+            #endif
             await self.uploadLocalChanges()
         }
     }
