@@ -185,8 +185,8 @@ struct ItemEditView: View {
             .controlSize(.large)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(.bar)
-            .overlay(alignment: .bottom) { Divider() }
+            .background(Theme.paper)
+            .overlay(alignment: .bottom) { DashedDivider() }
         }
         #endif
     }

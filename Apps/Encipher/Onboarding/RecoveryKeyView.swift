@@ -32,7 +32,7 @@ struct RecoveryKeyView: View {
                 .padding(.vertical, 18)
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .card(radius: 12)
                 .overlay {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))

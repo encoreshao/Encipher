@@ -50,7 +50,7 @@ struct VaultListView: View {
             }
             #endif
         }
-        .overlay(alignment: .bottom) {
+        .overlay(alignment: .bottomTrailing) {
             if let notice = model.copyNotice {
                 CopyToast(message: notice)
             }
@@ -137,7 +137,7 @@ private struct PhoneVaultView: View {
                 .padding(.bottom, 80)
             }
             .scrollDismissesKeyboard(.immediately)
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.paper)
             .toolbar(.hidden, for: .navigationBar)
             .navigationTitle("Encipher")
             .navigationDestination(for: VaultDestination.self) { destination in
@@ -209,7 +209,7 @@ private struct PhoneVaultView: View {
                         }
                     }
                 }
-                .background(.background, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .card()
             }
         }
     }
@@ -252,6 +252,7 @@ private struct WideVaultView: View {
             }
             .id(selection)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.paper.ignoresSafeArea())
         }
         #if os(macOS)
         .ignoresSafeArea(edges: .top)
@@ -277,7 +278,7 @@ private struct WideVaultView: View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    VaultMenuButton(font: .title2.bold()) { selection = $0 }
+                    VaultMenuButton(font: .serif(24)) { selection = $0 }
                     Spacer()
                     CircleButton(title: "Password Generator", systemImage: "dice") { selection = .generator }
                     CircleButton(title: "New Item", systemImage: "plus", isProminent: true) {
@@ -301,9 +302,9 @@ private struct WideVaultView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .overlay(alignment: .top) { Divider() }
+            .overlay(alignment: .top) { DashedDivider() }
         }
-        .background(Color.primary.opacity(0.025).ignoresSafeArea())
+        .background(Theme.sidebar.ignoresSafeArea())
     }
 
     #if os(macOS)
@@ -349,7 +350,8 @@ private struct CircleButton: View {
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(isProminent ? Color.white : .primary)
                 .frame(width: 36, height: 36)
-                .background(isProminent ? Color.accentColor : Color.primary.opacity(0.08), in: Circle())
+                .background(isProminent ? Color.accentColor : Theme.card, in: Circle())
+                .overlay(Circle().strokeBorder(isProminent ? .clear : Theme.hairline))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -370,8 +372,7 @@ private struct SectionLabel: View {
 
     var body: some View {
         text
-            .font(.footnote.weight(.semibold))
-            .textCase(.uppercase)
+            .font(.subheadline)
             .foregroundStyle(.secondary)
             .padding(.leading, 4)
     }
@@ -412,11 +413,9 @@ struct EmptyVaultMessage<Actions: View>: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(.secondary)
+            IconTile(systemImage: systemImage, size: 56)
             Text(title)
-                .font(.title3.weight(.semibold))
+                .font(.serif(22))
             Text(message)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -468,10 +467,10 @@ private struct SearchField: View {
         #else
         .frame(height: 34)
         #endif
-        .background(.background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isFocused ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: isFocused ? 2 : 1)
+                .strokeBorder(isFocused ? Color.accentColor : Theme.hairline, lineWidth: isFocused ? 2 : 1)
         }
         .background {
             Button("") { isFocused = true }

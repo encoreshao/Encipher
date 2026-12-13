@@ -120,7 +120,7 @@ struct VaultRail: View {
         .padding(.bottom, 16)
         .frame(width: 84)
         .frame(maxHeight: .infinity)
-        .background(Color.primary.opacity(0.06).ignoresSafeArea())
+        .background(Theme.sidebar.ignoresSafeArea())
     }
 
     #if os(macOS)
@@ -221,7 +221,7 @@ private struct NumberShortcut: ViewModifier {
 /// The current vault's name; opens a Slack-style menu for that vault.
 struct VaultMenuButton: View {
     @Environment(AppModel.self) private var model
-    var font: Font = .largeTitle.bold()
+    var font: Font = .serif(32)
     let open: (VaultDestination) -> Void
     @State private var isShowingMenu = false
 
@@ -504,7 +504,7 @@ struct VaultEditorView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle(vaultID == nil ? LocalizedStringKey("New Vault") : LocalizedStringKey("Edit Vault"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -530,8 +530,8 @@ struct VaultEditorView: View {
             .controlSize(.large)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(.bar)
-            .overlay(alignment: .bottom) { Divider() }
+            .background(Theme.paper)
+            .overlay(alignment: .bottom) { DashedDivider() }
         }
         #endif
         .confirmationDialog("Delete “\(vault?.name ?? "")” and everything in it?", isPresented: $isConfirmingDelete) {

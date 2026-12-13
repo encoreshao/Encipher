@@ -32,7 +32,7 @@ struct ImportView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle("Import Passwords")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

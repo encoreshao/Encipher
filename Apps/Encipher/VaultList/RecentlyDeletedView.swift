@@ -25,6 +25,8 @@ struct RecentlyDeletedView: View {
                 .swipeActions { actions(for: item) }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.paper)
         .overlay {
             if model.trashedItems.isEmpty {
                 EmptyVaultMessage(title: "Nothing Deleted", message: "Deleted items stay here for 30 days.", systemImage: "trash")
@@ -47,8 +49,8 @@ struct RecentlyDeletedView: View {
             .controlSize(.large)
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(.bar)
-            .overlay(alignment: .bottom) { Divider() }
+            .background(Theme.paper)
+            .overlay(alignment: .bottom) { DashedDivider() }
         }
         #endif
         .confirmationDialog("Delete all items in Recently Deleted?", isPresented: $isConfirmingEmpty) {

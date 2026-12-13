@@ -61,26 +61,26 @@ struct SettingsPage<Content: View>: View {
             VStack(alignment: .leading, spacing: 30) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .font(.system(size: 26, weight: .bold))
+                        .font(.pageTitle)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.title3)
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.bottom, 4)
                 content
             }
+            .frame(maxWidth: 640, alignment: .leading)
             .padding(.horizontal, 40)
-            .padding(.top, 20)
+            .padding(.top, 24)
             .padding(.bottom, 40)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
+        .background(Theme.paper)
         .navigationTitle(title)
         .hidingToolbarTitle()
         #else
         Form { content }
-            .formStyle(.grouped)
+            .paperForm()
             .navigationTitle(title)
         #endif
     }
@@ -101,19 +101,18 @@ struct SettingsGroup<Content: View>: View {
         #if os(macOS)
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.headline)
+                .font(.title3)
                 .foregroundStyle(.secondary)
-                .padding(.leading, 4)
+                .padding(.leading, 16)
             _VariadicView.Tree(DividedRows()) { content }
-                .padding(.horizontal, 20)
-                .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.separator.opacity(0.6)))
+                .padding(.horizontal, 16)
+                .card()
             if let footer {
                 footer
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 16)
             }
         }
         #else
@@ -134,7 +133,7 @@ private struct DividedRows: _VariadicView_MultiViewRoot {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(children) { child in
                 if child.id != children.first?.id {
-                    Divider()
+                    DashedDivider()
                 }
                 child
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,7 +203,8 @@ struct SettingsPageLink<Destination: View>: View {
             destination
         } label: {
             #if os(macOS)
-            HStack(spacing: 24) {
+            HStack(spacing: 16) {
+                IconTile(systemImage: symbol)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                     Text(detail)

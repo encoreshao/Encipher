@@ -11,15 +11,14 @@ struct Tile<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             if let title {
                 Text(title)
-                    .font(.footnote.weight(.semibold))
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .padding(.leading, 4)
+                    .padding(.leading, 16)
             }
             VStack(alignment: .leading, spacing: 0) {
                 content
             }
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.05)))
+            .card()
         }
     }
 }
@@ -164,6 +163,6 @@ private struct CountdownRing: View {
 /// A hairline between rows inside a tile.
 struct TileDivider: View {
     var body: some View {
-        Divider().padding(.leading, 16)
+        DashedDivider().padding(.horizontal, 16)
     }
 }

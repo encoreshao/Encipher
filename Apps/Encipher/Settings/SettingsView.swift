@@ -172,22 +172,18 @@ struct MacSettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(sections, selection: $selection) { section in
-                HStack(spacing: 12) {
-                    Image(systemName: section.symbol)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
-                        .background(section.tint.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    Text(section.title)
-                        .font(.system(size: 14))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    SidebarHeader()
+                    ForEach(sections) { section in
+                        SidebarRow(section: section, isSelected: section == selection) { selection = section }
+                    }
                 }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 4)
-                .tag(section)
+                .padding(.horizontal, 12)
             }
             .searchable(text: $query, placement: .sidebar, prompt: Text("Search"))
             .safeAreaInset(edge: .bottom) { SidebarFooter() }
+            .background(Theme.sidebar)
             .frame(minWidth: 240)
             .navigationSplitViewColumnWidth(min: 250, ideal: 250, max: 300)
             .toolbar(removing: .sidebarToggle)
@@ -209,26 +205,69 @@ struct MacSettingsView: View {
     }
 }
 
-private struct SidebarFooter: View {
+private struct SidebarHeader: View {
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        VStack(spacing: 6) {
             BrandMark()
-                .frame(width: 30, height: 30)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "Encipher")
-                    .font(.callout.weight(.semibold))
-                Text(verbatim: version)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
+                .frame(width: 52, height: 52)
+            Text(verbatim: "Encipher")
+                .font(.serif(22))
+            Text(verbatim: version)
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 8)
+        .padding(.bottom, 20)
+    }
+}
+
+private struct SidebarRow: View {
+    let section: SettingsSection
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: section.symbol.replacingOccurrences(of: ".fill", with: ""))
+                    .font(.system(size: 15))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22)
+                Text(section.title)
+                    .font(.system(size: 14))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(isSelected ? Theme.selection : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct SidebarFooter: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            Task { await model.lock() }
+        } label: {
+            Label("Lock Encipher", systemImage: "lock")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 16)
     }
 }
 

@@ -82,7 +82,7 @@ struct ItemDetailView: View {
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
-        .background(pageBackground)
+        .background(Theme.paper)
         .navigationTitle(item.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -109,14 +109,6 @@ struct ItemDetailView: View {
         } message: {
             Text("It moves to Recently Deleted and is removed for good after 30 days.")
         }
-    }
-
-    private var pageBackground: Color {
-        #if os(iOS)
-        Color(.systemGroupedBackground)
-        #else
-        Color(.windowBackgroundColor)
-        #endif
     }
 
     @ViewBuilder

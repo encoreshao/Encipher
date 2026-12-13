@@ -66,7 +66,7 @@ struct ExportBackupView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle("Export Encrypted Backup")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -143,7 +143,7 @@ struct RestoreBackupView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle("Restore from Backup")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -242,7 +242,7 @@ struct ExportCSVView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle("Export Unencrypted CSV")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

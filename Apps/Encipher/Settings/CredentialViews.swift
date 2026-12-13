@@ -35,7 +35,7 @@ struct ChangePasswordView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle("Change Password")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -77,7 +77,7 @@ struct ConfirmWithPasswordView: View {
                 Text(error).foregroundStyle(.red)
             }
         }
-        .formStyle(.grouped)
+        .paperForm()
         .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

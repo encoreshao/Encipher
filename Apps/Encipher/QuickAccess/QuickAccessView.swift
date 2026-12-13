@@ -38,6 +38,7 @@ struct QuickAccessView: View {
             }
         }
         .frame(width: 440, height: 420)
+        .background(Theme.card)
     }
 
     private var unlocked: some View {
@@ -45,7 +46,6 @@ struct QuickAccessView: View {
             searchField
             Divider()
             resultList
-            Divider()
             footer
         }
         .task(id: query) {
@@ -98,7 +98,13 @@ struct QuickAccessView: View {
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 2) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        Text("Logins")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .padding(.top, 8)
+                            .padding(.bottom, 4)
                         ForEach(results) { item in
                             QuickAccessRow(
                                 item: item,
@@ -114,7 +120,7 @@ struct QuickAccessView: View {
                             }
                         }
                     }
-                    .padding(6)
+                    .padding(8)
                 }
                 .onChange(of: selection) { _, id in
                     guard let id else { return }
@@ -256,8 +262,8 @@ private struct QuickAccessRow: View {
         .padding(.horizontal, 10)
         .frame(height: 48)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.18)) : AnyShapeStyle(.clear))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isSelected ? Theme.selection : .clear)
         }
     }
 
@@ -277,7 +283,7 @@ private struct ActionButton: View {
             Image(systemName: systemImage)
                 .font(.system(size: 13, weight: .medium))
                 .frame(width: 28, height: 28)
-                .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
+                .background(isHovered ? Theme.tile : .clear, in: .rect(cornerRadius: 6))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

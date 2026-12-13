@@ -55,7 +55,7 @@ struct UnlockView: View {
                         .shadow(color: BrandMark.indigo.opacity(0.3), radius: compact ? 10 : 16, y: compact ? 5 : 8)
                     VStack(spacing: 4) {
                         Text(title)
-                            .font(compact ? .title3.weight(.semibold) : .title2.weight(.semibold))
+                            .font(compact ? .serif(22) : .serif(32))
                         if let subtitle {
                             subtitle
                                 .font(.callout)
@@ -90,11 +90,8 @@ struct UnlockView: View {
                     } label: {
                         Label("Use \(biometric.kind.displayName)", systemImage: biometric.kind.systemImage)
                             .font(.callout.weight(.medium))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 7)
-                            .background(Color.primary.opacity(0.06), in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.soft)
                     .disabled(isWorking)
                 }
             }
@@ -426,7 +423,7 @@ struct AuthLayout<Content: View>: View {
                             .frame(width: 76, height: 76)
                             .shadow(color: BrandMark.indigo.opacity(0.3), radius: 12, y: 6)
                         Text(title)
-                            .font(.title.bold())
+                            .font(.serif(34))
                             .multilineTextAlignment(.center)
                         if let message {
                             Text(message)
@@ -454,21 +451,11 @@ extension View {
         textFieldStyle(.plain)
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
-            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.1))
-            }
+            .card(radius: 12)
     }
 }
 
 extension Color {
-    /// The plain system background behind full-screen pages.
-    static var appBackground: Color {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color(uiColor: .systemBackground)
-        #endif
-    }
+    /// The warm paper behind full-screen pages.
+    static var appBackground: Color { Theme.paper }
 }
