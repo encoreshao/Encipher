@@ -12,7 +12,7 @@ final class BrowserBridgeServer {
     private static var shared: BrowserBridgeServer?
 
     static func startIfNeeded(model: AppModel) {
-        guard shared == nil, let suffixList = PublicSuffixList.bundled else { return }
+        guard shared == nil, !VaultEnvironment.isUITesting, let suffixList = PublicSuffixList.bundled else { return }
         let server = BrowserBridgeServer(handler: BridgeHandler(vault: model, matcher: DomainMatcher(suffixList: suffixList)))
         server.start()
         BrowserHostInstaller.refresh()
@@ -31,6 +31,8 @@ final class BrowserBridgeServer {
     private func start() {
         guard let url = BridgeSocket.url(appIdentifierPrefix: VaultEnvironment.appIdentifierPrefix) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Another running copy already serves the socket; replacing it would orphan that copy's listener.
+        guard !Self.isListening(at: url.path) else { return }
         try? FileManager.default.removeItem(at: url)
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .unix(path: url.path)
@@ -40,6 +42,18 @@ final class BrowserBridgeServer {
         }
         listener.start(queue: .main)
         self.listener = listener
+    }
+
+    private static func isListening(at path: String) -> Bool {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path.utf8.prefix($0.count - 1)) }
+        return withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+        } == 0
     }
 
     private func accept(_ connection: NWConnection) {
