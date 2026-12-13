@@ -24,7 +24,11 @@ public struct SecureEnclaveKeyWrapper: VaultKeyWrapper {
 
     public func biometryKind() -> BiometryKind {
         let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return .none }
+        var error: NSError?
+        // A lockout is temporary: the hardware and enrolled fingers are still there.
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+                || error?.code == LAError.Code.biometryLockout.rawValue
+        else { return .none }
         switch context.biometryType {
         case .faceID: return .faceID
         case .touchID: return .touchID

@@ -278,7 +278,7 @@ private struct GeneralSettings: View {
                 if model.availableBiometry != .none {
                     SettingsItem(
                         "Unlock with \(model.availableBiometry.displayName)",
-                        description: model.biometricStatus.passwordNotice.map { Text($0) } ?? Text("Your master password is still needed after a restart, at least every 14 days, and when the enrolled faces or fingerprints change. Encipher also locks when the screen locks.")
+                        description: (model.isBiometryLocked ? model.biometryLockedMessage : model.biometricStatus.passwordNotice).map { Text($0) } ?? Text("Your master password is still needed after a restart, at least every 14 days, and when the enrolled faces or fingerprints change. Encipher also locks when the screen locks.")
                     ) {
                         Toggle(
                             "Unlock with \(model.availableBiometry.displayName)",
@@ -311,6 +311,7 @@ private struct GeneralSettings: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
+            .task { await model.refreshBiometricStatus() }
 
             #if os(macOS)
             SettingsGroup("Quick Access") {

@@ -5,6 +5,7 @@ import EncipherStorage
 import EncipherSync
 import EncipherUtilities
 import EncipherVault
+import LocalAuthentication
 import Observation
 import SwiftUI
 #if os(iOS)
@@ -48,6 +49,8 @@ final class AppModel {
     private(set) var unverifiedRemoteChangeCount = 0
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
+    /// The system locked Face ID / Touch ID until the device password is entered.
+    private(set) var isBiometryLocked = false
     /// nil when sync isn't available in this build.
     private(set) var syncStatus: SyncCoordinator.Status?
     /// The initial iCloud check didn't finish, so an existing vault might not have been found.
@@ -108,7 +111,6 @@ final class AppModel {
             quickAccessPanel = panel
             quickAccessShortcutUnavailable = !panel.register(quickAccessShortcut)
             #endif
-            availableBiometry = session.availableBiometry()
             await refreshBiometricStatus()
 
             if VaultEnvironment.isCloudSyncAvailable {
@@ -171,8 +173,16 @@ final class AppModel {
         return message
     }
 
+    var biometryLockedMessage: String {
+        #if os(macOS)
+        String(localized: "\(availableBiometry.displayName) is locked by macOS. Unlock your Mac with its password to use it again.")
+        #else
+        String(localized: "\(availableBiometry.displayName) is locked. Unlock your device with its passcode to use it again.")
+        #endif
+    }
+
     var biometricOption: BiometricOption? {
-        guard let kind = biometricStatus.availableKind else { return nil }
+        guard let kind = biometricStatus.availableKind, !isBiometryLocked else { return nil }
         return BiometricOption(kind: kind, autoPrompt: true) { [weak self] context in
             await self?.unlockWithBiometrics(context: context)
         }
@@ -236,6 +246,7 @@ final class AppModel {
             VaultDatabase.resume()
             #endif
             Task { try? await sync?.fetchChanges() }
+            Task { await refreshBiometricStatus() }
         default:
             break
         }
@@ -781,7 +792,11 @@ final class AppModel {
         }
     }
 
-    private func refreshBiometricStatus() async {
+    func refreshBiometricStatus() async {
+        var error: NSError?
+        isBiometryLocked = !LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+            && error?.code == LAError.Code.biometryLockout.rawValue
+        availableBiometry = session?.availableBiometry() ?? .none
         biometricStatus = (try? await session?.biometricStatus()) ?? .unavailable
     }
 
