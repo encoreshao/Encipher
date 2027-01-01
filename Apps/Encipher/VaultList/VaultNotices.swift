@@ -107,3 +107,23 @@ struct MissingVaultNotice: View {
         }
     }
 }
+
+/// This device switched to another iCloud account, which has never had this vault.
+struct AccountChangedNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("A different iCloud account is signed in", systemImage: "person.crop.circle.badge.exclamationmark")
+                .font(.headline)
+            Text("Sync is off so this vault isn't uploaded to the wrong account. Your items stay on this device, and the old account keeps its copy.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Sync with This Account") { Task { await model.syncWithCurrentAccount() } }
+                Button("Keep Sync Off") { model.setKeepsSyncOff(true) }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}

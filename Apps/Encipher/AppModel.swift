@@ -55,6 +55,9 @@ final class AppModel {
     private(set) var isBiometryLocked = false
     /// nil when sync isn't available in this build.
     private(set) var syncStatus: SyncCoordinator.Status?
+    /// The user chose not to sync with the iCloud account that replaced the vault's own.
+    private(set) var keepsSyncOff = UserDefaults.standard.bool(forKey: AppModel.keepsSyncOffKey)
+    private static let keepsSyncOffKey = "keepsSyncOffAfterAccountChange"
     /// The initial iCloud check didn't finish, so an existing vault might not have been found.
     private(set) var iCloudCheckFailed = false
     /// This device's vault was deleted from iCloud (by another device or in iCloud settings).
@@ -561,6 +564,7 @@ final class AppModel {
         case .syncing?: String(localized: "Syncing…")
         case .upToDate?: String(localized: "Up to date")
         case .noAccount?: String(localized: "Sign in to iCloud to sync this vault.")
+        case .accountChanged?: String(localized: "Off. A different iCloud account is signed in.")
         case .failed(let message)?: String(localized: "Problem: \(message)")
         }
     }
@@ -580,6 +584,17 @@ final class AppModel {
         #else
         NSApplication.shared.registerForRemoteNotifications()
         #endif
+    }
+
+    /// Uploads this vault to the iCloud account that is signed in now.
+    func syncWithCurrentAccount() async {
+        setKeepsSyncOff(false)
+        await sync?.useCurrentAccount()
+    }
+
+    func setKeepsSyncOff(_ keepsOff: Bool) {
+        keepsSyncOff = keepsOff
+        UserDefaults.standard.set(keepsOff, forKey: Self.keepsSyncOffKey)
     }
 
     private func setSyncStatus(_ status: SyncCoordinator.Status) {

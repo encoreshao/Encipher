@@ -523,6 +523,28 @@
         }
       }
     },
+    "A different iCloud account is signed in": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre compte iCloud est connecté"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のiCloudアカウントでサインインしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前登录的是另一个 iCloud 账户"
+          }
+        }
+      }
+    },
     "Add Field": {
       "localizations": {
         "fr": {
@@ -4347,6 +4369,28 @@
         }
       }
     },
+    "Keep Sync Off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser la synchronisation désactivée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期をオフのままにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持同步关闭"
+          }
+        }
+      }
+    },
     "Keep and Upload Again": {
       "localizations": {
         "fr": {
@@ -5531,6 +5575,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭"
+          }
+        }
+      }
+    },
+    "Off. A different iCloud account is signed in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivée. Un autre compte iCloud est connecté."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ。別のiCloudアカウントでサインインしています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭。当前登录的是另一个 iCloud 账户。"
           }
         }
       }
@@ -7487,6 +7553,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "符号（!@#…）"
+          }
+        }
+      }
+    },
+    "Sync is off so this vault isn't uploaded to the wrong account. Your items stay on this device, and the old account keeps its copy.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La synchronisation est désactivée pour éviter d’envoyer ce coffre au mauvais compte. Vos éléments restent sur cet appareil et l’ancien compte conserve sa copie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この保管庫が誤ったアカウントにアップロードされないよう、同期はオフになっています。項目はこのデバイスに残り、以前のアカウントにもコピーが残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步已关闭，以免将此保险库上传到错误的账户。您的项目仍保留在此设备上，原账户也保留其副本。"
+          }
+        }
+      }
+    },
+    "Sync with This Account": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchroniser avec ce compte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントと同期"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与此账户同步"
           }
         }
       }

@@ -466,7 +466,9 @@ private struct SyncSettings: View {
         SettingsPage("iCloud Sync", subtitle: "Keep your vault up to date on every device") {
             SettingsGroup("iCloud Sync") {
                 SettingsItem("Status", description: Text(model.syncDescription)) {
-                    EmptyView()
+                    if model.syncStatus == .accountChanged {
+                        Button("Sync with This Account") { Task { await model.syncWithCurrentAccount() } }
+                    }
                 }
                 if model.unverifiedRemoteChangeCount > 0 {
                     Label(

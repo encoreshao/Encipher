@@ -11,6 +11,8 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
         case syncing
         case upToDate
         case noAccount
+        /// A different iCloud account signed in; sync is off until the user decides.
+        case accountChanged
         case failed(String)
     }
 
@@ -26,6 +28,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     /// Pending local changes each in-flight upload will satisfy, keyed by record.
     private var inFlight: [CKRecord.ID: PendingChange] = [:]
     private var progress = SyncProgress()
+    private var isSignedOut = false
 
     public init(
         containerIdentifier: String,
@@ -45,16 +48,28 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     public func start() async {
         guard engine == nil else { return }
         await onStatus(.starting)
+        let container = CKContainer(identifier: containerIdentifier)
+        guard await mayStart(in: container) else {
+            await onStatus(.accountChanged)
+            return
+        }
+        guard engine == nil else { return }
         let state = (try? database.loadSyncState()).flatMap {
             try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
         }
-        let container = CKContainer(identifier: containerIdentifier)
         engine = CKSyncEngine(CKSyncEngine.Configuration(
             database: container.privateCloudDatabase,
             stateSerialization: state,
             delegate: self
         ))
         queueLocalChanges()
+    }
+
+    /// Sync this vault with the iCloud account that is signed in now.
+    public func useCurrentAccount() async {
+        guard let account = try? database.pausedSyncAccount() else { return }
+        try? database.setSyncAccount(account)
+        await start()
     }
 
     /// Hands everything in the local pending-change queue to the engine; it uploads soon after.
@@ -87,6 +102,8 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     // MARK: CKSyncEngineDelegate
 
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        // An engine dropped after an account change must not touch the vault any more.
+        guard syncEngine === engine else { return }
         switch event {
         case .stateUpdate(let update):
             // Until everything fetched is stored, a relaunch must fetch it again.
@@ -115,11 +132,11 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
             await handleSent(sent, engine: syncEngine)
 
         case .willFetchChanges, .willSendChanges:
-            await onStatus(.syncing)
+            if !isSignedOut { await onStatus(.syncing) }
 
         case .didFetchChanges, .didSendChanges:
             await receive([])
-            await onStatus(progress.settledStatus)
+            if !isSignedOut { await onStatus(progress.settledStatus) }
 
         default:
             break
@@ -130,6 +147,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
         _ context: CKSyncEngine.SendChangesContext,
         syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        guard syncEngine === engine else { return nil }
         let changes = syncEngine.state.pendingRecordZoneChanges.filter { context.options.scope.contains($0) }
         var records: [CKRecord.ID: CKRecord] = [:]
         for change in changes {
@@ -155,17 +173,51 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
 
     private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange, engine: CKSyncEngine) async {
         switch change.changeType {
-        case .signIn:
-            try? database.enqueueAllRecords()
-            queueLocalChanges()
-        case .signOut, .switchAccounts:
-            // Keep the local vault; its server metadata belongs to the previous account.
-            try? database.resetSyncMetadata()
-            inFlight.removeAll()
+        case .signIn(let currentUser):
+            await signedIn(currentUser)
+        case .signOut(let previousUser):
+            try? database.accountSignedOut(previousUser.recordName)
+            forgetServerState()
+            isSignedOut = true
             await onStatus(.noAccount)
+        case .switchAccounts(let previousUser, let currentUser):
+            try? database.accountSignedOut(previousUser.recordName)
+            forgetServerState()
+            await signedIn(currentUser)
         @unknown default:
             break
         }
+    }
+
+    private func signedIn(_ user: CKRecord.ID) async {
+        isSignedOut = false
+        guard (try? database.accountSignedIn(user.recordName)) == true else {
+            engine = nil
+            forgetServerState()
+            await onStatus(.accountChanged)
+            return
+        }
+        try? database.enqueueAllRecords()
+        queueLocalChanges()
+    }
+
+    /// Keep the local vault; its server metadata belongs to the previous account.
+    private func forgetServerState() {
+        try? database.resetSyncMetadata()
+        inFlight.removeAll()
+        progress = SyncProgress()
+    }
+
+    /// False while another account's vault is on this device. Signing back in to the original account resumes sync.
+    private func mayStart(in container: CKContainer) async -> Bool {
+        guard let paused = try? database.pausedSyncAccount() else { return true }
+        let current = try? await container.userRecordID().recordName
+        let hasVault = (try? database.headers().isEmpty) != true
+        guard let account = hasVault ? try? database.syncAccount() : paused,
+              !hasVault || current == account
+        else { return false }
+        try? database.setSyncAccount(account)
+        return true
     }
 
     private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) async {
