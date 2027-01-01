@@ -304,13 +304,9 @@ public actor VaultSession {
     @discardableResult
     public func moveItem(id: UUID, toVault vaultID: UUID, now: Date = Date()) throws -> VaultItem {
         guard try self.vaultID(ofItem: id) != vaultID else { return try item(id: id) }
-        var copy = try item(id: id)
-        let moved = VaultItem(
-            title: copy.title, content: copy.content, folder: nil, tags: copy.tags, isFavorite: copy.isFavorite,
-            notes: copy.notes, customFields: copy.customFields, passwordHistory: copy.passwordHistory,
-            createdAt: copy.createdAt, modifiedAt: copy.modifiedAt
-        )
-        copy = try save(moved, inVault: vaultID, now: now)
+        var moved = try item(id: id).withNewID()
+        moved.folder = nil
+        let copy = try save(moved, inVault: vaultID, now: now)
         try delete(id: id, now: now)
         return copy
     }

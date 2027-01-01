@@ -17,6 +17,7 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
     public var revision: Int
     /// When the item was moved to Recently Deleted; nil for a live item.
     public var trashedAt: Date?
+    var unknownFields: [UnknownField] = []
 
     public init(
         id: UUID = UUID(),
@@ -74,6 +75,44 @@ extension VaultItem {
             revision: try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0,
             trashedAt: try c.decodeIfPresent(Date.self, forKey: .trashedAt)
         )
+        unknownFields = try JSONValue(from: decoder).fields(missingFrom: knownFields())
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        guard unknownFields.isEmpty else {
+            try unknownFields.reduce(knownFields()) { $0.inserting($1.value, at: $1.path[...]) }.encode(to: encoder)
+            return
+        }
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(title, forKey: .title)
+        try c.encode(content, forKey: .content)
+        try c.encodeIfPresent(folder, forKey: .folder)
+        try c.encode(tags, forKey: .tags)
+        try c.encode(isFavorite, forKey: .isFavorite)
+        try c.encode(notes, forKey: .notes)
+        try c.encode(customFields, forKey: .customFields)
+        try c.encode(passwordHistory, forKey: .passwordHistory)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(modifiedAt, forKey: .modifiedAt)
+        try c.encode(revision, forKey: .revision)
+        try c.encodeIfPresent(trashedAt, forKey: .trashedAt)
+    }
+
+    private func knownFields() throws -> JSONValue {
+        var known = self
+        known.unknownFields = []
+        return try JSONDecoder().decode(JSONValue.self, from: ItemCodec.jsonEncoder().encode(known))
+    }
+
+    /// A new live item with the same content, for when its ID is taken or it moves to another vault.
+    public func withNewID() -> VaultItem {
+        var copy = VaultItem(
+            title: title, content: content, folder: folder, tags: tags, isFavorite: isFavorite, notes: notes,
+            customFields: customFields, passwordHistory: passwordHistory, createdAt: createdAt, modifiedAt: modifiedAt
+        )
+        copy.unknownFields = unknownFields
+        return copy
     }
 }
 

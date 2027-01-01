@@ -24,7 +24,7 @@ extension VaultSession {
                 continue
             }
             let isIDTaken = (try? self.item(id: item.id)) != nil || session.items[item.id] != nil
-            try save(isIDTaken ? Self.withNewID(item) : item, inVault: target, now: now)
+            try save(isIDTaken ? item.withNewID() : item, inVault: target, now: now)
             imported += 1
         }
         return ImportSummary(imported: imported, duplicates: duplicates)
@@ -48,20 +48,5 @@ extension VaultSession {
             ["unsupported", content.type, item.title.lowercased()]
         }
         return parts.joined(separator: "\u{1F}")
-    }
-
-    private static func withNewID(_ item: VaultItem) -> VaultItem {
-        VaultItem(
-            title: item.title,
-            content: item.content,
-            folder: item.folder,
-            tags: item.tags,
-            isFavorite: item.isFavorite,
-            notes: item.notes,
-            customFields: item.customFields,
-            passwordHistory: item.passwordHistory,
-            createdAt: item.createdAt,
-            modifiedAt: item.modifiedAt
-        )
     }
 }
