@@ -1439,6 +1439,28 @@
         }
       }
     },
+    "Choose Image…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir une image…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を選択…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择图片…"
+          }
+        }
+      }
+    },
     "Choose a Login": {
       "localizations": {
         "fr": {
@@ -5469,6 +5491,28 @@
         }
       }
     },
+    "No QR code was found in that image.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun code QR trouvé dans cette image."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その画像にQRコードが見つかりませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在该图片中未找到二维码。"
+          }
+        }
+      }
+    },
     "No Results": {
       "localizations": {
         "fr": {
@@ -6305,6 +6349,28 @@
         }
       }
     },
+    "Paste Screenshot": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coller une capture d’écran"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットをペースト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴截图"
+          }
+        }
+      }
+    },
     "Paste the setup key or link the website shows when you turn on two-factor authentication.": {
       "localizations": {
         "fr": {
@@ -6367,6 +6433,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "电话"
+          }
+        }
+      }
+    },
+    "Point the camera at the QR code the website shows.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirigez l’appareil photo vers le code QR affiché par le site web."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウェブサイトに表示されたQRコードにカメラを向けてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将相机对准网站显示的二维码。"
           }
         }
       }
@@ -6477,6 +6565,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用新密钥重新加密每个项目，并生成新的恢复密钥。你的其他设备将要求输入主密码。"
+          }
+        }
+      }
+    },
+    "Read QR Code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire un code QR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRコードを読み取る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取二维码"
           }
         }
       }
@@ -7149,6 +7259,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存储到保险库并完成填充。"
+          }
+        }
+      }
+    },
+    "Scan QR Code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanner un code QR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRコードをスキャン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描二维码"
           }
         }
       }
@@ -8173,6 +8305,28 @@
         }
       }
     },
+    "The camera isn't available. Allow camera access for Encipher in Settings, or paste the setup key.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appareil photo n’est pas disponible. Autorisez Encipher à y accéder dans Réglages, ou collez la clé de configuration."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを使用できません。「設定」でEncipherのカメラへのアクセスを許可するか、セットアップキーをペーストしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机不可用。请在“设置”中允许 Encipher 访问相机，或粘贴设置密钥。"
+          }
+        }
+      }
+    },
     "The edits made on this device will be lost. This can't be undone.": {
       "localizations": {
         "fr": {
@@ -8477,6 +8631,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "它们将从你的所有设备上移除。此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "This QR code isn't a verification code setup.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce code QR ne sert pas à configurer un code de vérification."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このQRコードは確認コードの設定用ではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此二维码不是验证码设置。"
           }
         }
       }
