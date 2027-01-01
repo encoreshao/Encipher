@@ -101,6 +101,7 @@ final class AppModel {
     @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
     @ObservationIgnored private var healthTask: Task<Void, Never>?
+    @ObservationIgnored private var indexTask: Task<Void, Never>?
     @ObservationIgnored private let indexer = CredentialIdentityIndexer()
 
     func start() async {
@@ -882,7 +883,9 @@ final class AppModel {
 
     private func reindex() async {
         guard let all = try? await session?.items() else { return }
-        await indexer.update(with: all)
+        // The system can take minutes to answer; waiting here would keep items on screen after a lock.
+        indexTask?.cancel()
+        indexTask = Task { [indexer] in await indexer.update(with: all) }
         refreshHealth(all)
     }
 
