@@ -86,7 +86,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
              String(localized: "Lock after"), String(localized: "Quick Access"), String(localized: "Keyboard shortcut"),
              String(localized: "Show in menu bar"), String(localized: "Show website icons")]
         case .security:
-            [String(localized: "Change Master Password"), String(localized: "Create New Recovery Key"), String(localized: "Rotate Vault Key")]
+            [String(localized: "Change Master Password"), String(localized: "Create New Recovery Key"), String(localized: "Rotate Vault Key"), String(localized: "Check for breached passwords")]
         case .data:
             [String(localized: "Import Passwords"), String(localized: "Export Encrypted Backup"), String(localized: "Export Unencrypted CSV"), String(localized: "Restore from Backup")]
         case .sync:
@@ -404,6 +404,19 @@ private struct SecuritySettings: View {
             SettingsGroup("Master Password") {
                 SettingsPageLink("Change Master Password", detail: "Your other devices will ask for the new one", symbol: "key") {
                     ChangePasswordView()
+                }
+            }
+
+            SettingsGroup("Password Health") {
+                SettingsItem(
+                    "Check for breached passwords",
+                    description: Text("Looks your passwords up in Have I Been Pwned about once a week. Only the first 5 characters of a scrambled form (a hash) of each password are sent, never the password.")
+                ) {
+                    Toggle("Check for breached passwords", isOn: Binding(
+                        get: { model.breachChecker.isEnabled },
+                        set: { enabled in Task { await model.setChecksBreaches(enabled) } }
+                    ))
+                    .toggleStyle(.switch)
                 }
             }
 

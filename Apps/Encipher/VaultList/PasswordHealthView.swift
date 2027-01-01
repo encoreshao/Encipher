@@ -5,6 +5,7 @@ import SwiftUI
 extension PasswordHealth.Finding {
     var title: LocalizedStringKey {
         switch self {
+        case .breached: "Passwords found in a breach"
         case .reused: "Reused passwords"
         case .weak: "Weak passwords"
         case .old: "Old passwords"
@@ -13,6 +14,7 @@ extension PasswordHealth.Finding {
 
     var warning: LocalizedStringKey {
         switch self {
+        case .breached: "This password has appeared in a data breach. Change it now."
         case .reused: "This password is used for more than one login."
         case .weak: "This password is easy to guess."
         case .old: "This password hasn't changed for over a year."
@@ -21,6 +23,7 @@ extension PasswordHealth.Finding {
 
     var symbol: String {
         switch self {
+        case .breached: "exclamationmark.triangle"
         case .reused: "square.on.square"
         case .weak: "exclamationmark.shield"
         case .old: "clock"
@@ -39,6 +42,10 @@ struct PasswordHealthView: View {
 
     var body: some View {
         List {
+            if model.breachChecker.didFail {
+                Label("Some passwords couldn't be checked against known breaches. Encipher will try again later.", systemImage: "wifi.slash")
+                    .foregroundStyle(.secondary)
+            }
             ForEach(PasswordHealth.Finding.allCases, id: \.self) { finding in
                 let items = items(with: finding)
                 if !items.isEmpty {

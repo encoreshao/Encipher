@@ -5,7 +5,7 @@ import Foundation
 public struct PasswordHealth: Equatable, Sendable {
     /// Most urgent first.
     public enum Finding: String, CaseIterable, Sendable {
-        case reused, weak, old
+        case breached, reused, weak, old
     }
 
     public static let oldAge: TimeInterval = 365 * 24 * 60 * 60
@@ -14,14 +14,13 @@ public struct PasswordHealth: Equatable, Sendable {
 
     public init() {}
 
-    public init(items: [VaultItem], now: Date = Date()) {
-        let logins = items.compactMap { item -> (item: VaultItem, password: String)? in
-            guard item.trashedAt == nil, case .login(let login) = item.content, !login.password.isEmpty else { return nil }
-            return (item, login.password.precomposedStringWithCanonicalMapping)
-        }
+    public init(items: [VaultItem], breaches: BreachResults = BreachResults(), now: Date = Date()) {
+        let logins = items.compactMap { item in Self.password(of: item).map { (item: item, password: $0) } }
+        // Strings compare equal whatever their Unicode normalisation.
         let uses = Dictionary(grouping: logins, by: \.password).mapValues(\.count)
         for (item, password) in logins {
             var found: Set<Finding> = []
+            if breaches.isBreached(password) { found.insert(.breached) }
             if uses[password, default: 0] > 1 { found.insert(.reused) }
             if PasswordStrength.bits(of: password) < PasswordStrength.weakBits { found.insert(.weak) }
             let changedAt = item.passwordHistory.map(\.retiredAt).max() ?? item.createdAt
@@ -29,5 +28,10 @@ public struct PasswordHealth: Equatable, Sendable {
             found.subtract(item.ignoredWarnings.compactMap(Finding.init(rawValue:)))
             if !found.isEmpty { findings[item.id] = found }
         }
+    }
+
+    public static func password(of item: VaultItem) -> String? {
+        guard item.trashedAt == nil, case .login(let login) = item.content, !login.password.isEmpty else { return nil }
+        return login.password
     }
 }

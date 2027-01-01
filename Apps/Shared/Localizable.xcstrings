@@ -1373,6 +1373,28 @@
         }
       }
     },
+    "Check for breached passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher les mots de passe divulgués"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漏洩したパスワードを確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查已泄露的密码"
+          }
+        }
+      }
+    },
     "Choose Backup File…": {
       "localizations": {
         "fr": {
@@ -4853,6 +4875,28 @@
         }
       }
     },
+    "Looks your passwords up in Have I Been Pwned about once a week. Only the first 5 characters of a scrambled form (a hash) of each password are sent, never the password.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche vos mots de passe dans Have I Been Pwned environ une fois par semaine. Seuls les 5 premiers caractères d’une forme brouillée (un hachage) de chaque mot de passe sont envoyés, jamais le mot de passe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約週に1回、Have I Been Pwnedでパスワードを照会します。送信されるのは各パスワードを変換した値（ハッシュ）の最初の5文字のみで、パスワード自体が送信されることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大约每周在 Have I Been Pwned 中查询您的密码。仅发送每个密码加扰形式（哈希值）的前 5 个字符，绝不发送密码本身。"
+          }
+        }
+      }
+    },
     "Lowercase (a–z)": {
       "localizations": {
         "fr": {
@@ -6191,6 +6235,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已拷贝密码"
+          }
+        }
+      }
+    },
+    "Passwords found in a breach": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe présents dans une fuite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漏洩が確認されたパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已泄露的密码"
           }
         }
       }
@@ -7579,6 +7645,28 @@
         }
       }
     },
+    "Some passwords couldn't be checked against known breaches. Encipher will try again later.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains mots de passe n’ont pas pu être comparés aux fuites connues. Encipher réessaiera plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部のパスワードを既知の漏洩と照合できませんでした。Encipherが後で再試行します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分密码无法与已知泄露数据进行比对。Encipher 稍后会重试。"
+          }
+        }
+      }
+    },
     "Space": {
       "localizations": {
         "fr": {
@@ -8455,6 +8543,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "此通行密钥已损坏，无法使用。"
+          }
+        }
+      }
+    },
+    "This password has appeared in a data breach. Change it now.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est apparu dans une fuite de données. Changez-le maintenant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードはデータ漏洩で確認されています。今すぐ変更してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码曾出现在数据泄露中。请立即更改。"
           }
         }
       }

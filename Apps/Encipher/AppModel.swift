@@ -88,6 +88,7 @@ final class AppModel {
     #endif
 
     let websiteIcons = WebsiteIcons()
+    let breachChecker = BreachChecker()
     /// Shown briefly after a copy, so it's clear what is on the clipboard and that it will clear.
     private(set) var copyNotice: String?
     @ObservationIgnored private var copyNoticeTask: Task<Void, Never>?
@@ -99,7 +100,7 @@ final class AppModel {
     @ObservationIgnored private var session: VaultSession?
     @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
-    @ObservationIgnored private var healthTask: Task<PasswordHealth, Never>?
+    @ObservationIgnored private var healthTask: Task<Void, Never>?
     @ObservationIgnored private let indexer = CredentialIdentityIndexer()
 
     func start() async {
@@ -109,6 +110,7 @@ final class AppModel {
             let session = VaultEnvironment.makeSession(database: database, autoLockInterval: Self.interval(autoLockSeconds))
             self.session = session
             websiteIcons.session = session
+            breachChecker.session = session
             listen(to: session)
             await session.startAutoLockMonitor()
             lockTriggers = LockTriggers { [weak self] in
@@ -696,6 +698,7 @@ final class AppModel {
             items = []
             allItems = []
             websiteIcons.deleteCache()
+            breachChecker.deleteCache()
             recentItemIDs = []
             UserDefaults.standard.removeObject(forKey: Self.recentItemsKey)
             phase = .noVault
@@ -835,6 +838,7 @@ final class AppModel {
                     self.unsentEditCount = 0
                     self.healthTask?.cancel()
                     self.health = PasswordHealth()
+                    self.breachChecker.clearMemory()
                     self.vaultsMissingFromICloud = []
                     Clipboard.clearIfOurs()
                 }
@@ -879,16 +883,30 @@ final class AppModel {
     private func reindex() async {
         guard let all = try? await session?.items() else { return }
         await indexer.update(with: all)
-        await refreshHealth(all)
+        refreshHealth(all)
     }
 
-    private func refreshHealth(_ items: [VaultItem]) async {
+    private func refreshHealth(_ items: [VaultItem]) {
         healthTask?.cancel()
-        let task = Task.detached(priority: .utility) { PasswordHealth(items: items) }
+        let task = Task(priority: .utility) {
+            await updateHealth(items)
+            let before = breachChecker.results
+            await breachChecker.check(Set(items.compactMap(PasswordHealth.password(of:))))
+            if breachChecker.results != before { await updateHealth(items) }
+        }
         healthTask = task
-        let result = await task.value
+    }
+
+    private func updateHealth(_ items: [VaultItem]) async {
+        let breaches = breachChecker.results
+        let result = await Task.detached(priority: .utility) { PasswordHealth(items: items, breaches: breaches) }.value
         // A newer refresh or a lock may have happened meanwhile.
-        if !task.isCancelled { health = result }
+        if !Task.isCancelled { health = result }
+    }
+
+    func setChecksBreaches(_ enabled: Bool) async {
+        breachChecker.setEnabled(enabled)
+        if let all = try? await session?.items() { refreshHealth(all) }
     }
 
     func ignoreWarning(_ finding: PasswordHealth.Finding, for id: VaultItem.ID) async -> String? {
