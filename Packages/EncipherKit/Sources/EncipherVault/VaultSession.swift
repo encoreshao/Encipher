@@ -115,12 +115,14 @@ public actor VaultSession {
     public func unlock(password: String, now: Date = Date()) throws {
         let secret = SecretBytes(password: password)
         let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, password: secret, policy: kdfPolicy) }
+        try carryOverOldKeyItems(header: header, key: key, password: secret, now: now)
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
     }
 
     public func unlock(recoveryKey: RecoveryKey, now: Date = Date()) throws {
         let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, recoveryKey: recoveryKey) }
+        try carryOverOldKeyItems(header: header, key: key, password: nil, now: now)
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
     }
@@ -608,7 +610,7 @@ public actor VaultSession {
     /// and authenticated. Only verified versions are used: a newer revision replaces ours, an
     /// older one (stale or replayed) is refused and ours re-uploaded, and edits made on both
     /// sides are merged. Unverifiable versions stay in the inbox and never touch local data.
-    private func applyRemoteChanges(vaultID: UUID, keyVersion: Int, key: SymmetricKey, now: Date) throws {
+    func applyRemoteChanges(vaultID: UUID, keyVersion: Int, key: SymmetricKey, now: Date) throws {
         for change in try database.conflicts(vaultID: vaultID) {
             let itemID = change.server.itemID
             guard let remote = Self.verified(change.server, keyVersion: keyVersion, key: key) else { continue }

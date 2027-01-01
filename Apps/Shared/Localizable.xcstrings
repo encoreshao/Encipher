@@ -207,6 +207,28 @@
         }
       }
     },
+    "%lld edit(s) made on this device need your previous master password": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld modification(s) faite(s) sur cet appareil nécessitent votre ancien mot de passe principal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでの%lld件の編集には以前のマスターパスワードが必要です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上的 %lld 项编辑需要您之前的主密码"
+          }
+        }
+      }
+    },
     "%lld item(s) can't be decrypted on this device and won't be included.": {
       "localizations": {
         "fr": {
@@ -2611,6 +2633,72 @@
         }
       }
     },
+    "Discard Edits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner les modifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を破棄"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃编辑"
+          }
+        }
+      }
+    },
+    "Discard these edits?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner ces modifications ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの編集を破棄しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要放弃这些编辑吗？"
+          }
+        }
+      }
+    },
+    "Discard…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破棄…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃…"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "fr": {
@@ -3009,6 +3097,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "输入 iCloud 中保险库的主密码。此设备上的项目将移入该保险库，而此设备上独立的保险库将从本机和 iCloud 中移除。"
+          }
+        }
+      }
+    },
+    "Enter the master password you used on this device before the change.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez le mot de passe principal utilisé sur cet appareil avant le changement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更前にこのデバイスで使用していたマスターパスワードを入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入更改之前在此设备上使用的主密码。"
           }
         }
       }
@@ -6063,6 +6173,72 @@
         }
       }
     },
+    "Recover": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复"
+          }
+        }
+      }
+    },
+    "Recover Edits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer les modifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复编辑"
+          }
+        }
+      }
+    },
+    "Recover Edits…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer les modifications…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を復元…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复编辑…"
+          }
+        }
+      }
+    },
     "Recovery": {
       "localizations": {
         "fr": {
@@ -7557,6 +7733,28 @@
         }
       }
     },
+    "The edits made on this device will be lost. This can't be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications faites sur cet appareil seront perdues. Cette action est irréversible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでの編集は失われます。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上进行的编辑将会丢失，且无法撤销。"
+          }
+        }
+      }
+    },
     "The exported file contains your passwords in plain text. Delete it now, and empty the Trash.": {
       "localizations": {
         "fr": {
@@ -7751,6 +7949,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "保险库尚未打开。"
+          }
+        }
+      }
+    },
+    "The vault key was changed on another device before these edits were uploaded.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé du coffre a été changée sur un autre appareil avant l’envoi de ces modifications."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの編集がアップロードされる前に、別のデバイスで保管庫キーが変更されました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在上传这些编辑之前，保险库密钥已在另一台设备上更改。"
           }
         }
       }

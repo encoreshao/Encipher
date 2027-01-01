@@ -12,6 +12,8 @@ public enum StorageError: Error, Equatable, Sendable {
 public enum PendingChangeKind: String, Sendable {
     case header
     case item
+    /// Unchanged content re-encrypted after a key rotation made elsewhere.
+    case reseal
 }
 
 /// A local change waiting to be handed to CloudKit. Removing by `id` (not by record)
@@ -39,7 +41,7 @@ public enum RemoteApplyResult: Equatable, Sendable {
 public final class VaultDatabase: Sendable {
     public static let appGroupIdentifier = "group.com.ekohe.encipher"
 
-    private let writer: any DatabaseWriter
+    let writer: any DatabaseWriter
 
     public init(url: URL) throws {
         let directory = url.deletingLastPathComponent()
@@ -233,6 +235,7 @@ public final class VaultDatabase: Sendable {
             let encoded = try Self.encode(header)
             let existing = try HeaderRow.fetchOne(db, key: header.vaultID.uuidString)
             let previous = existing.flatMap { $0.header == encoded ? $0.previousHeader : $0.header }
+            if let existing { try Self.retire(db, existing, replacedBy: header) }
             try HeaderRow(
                 vaultID: header.vaultID.uuidString, header: encoded, ckSystemFields: ckSystemFields, previousHeader: previous
             ).save(db)
@@ -255,6 +258,7 @@ public final class VaultDatabase: Sendable {
             row.header = previous
             row.previousHeader = nil
             try row.save(db)
+            try Self.removeLocalValues(db, prefix: Self.retiredHeaderPrefix(row.vaultID))
             return try Self.decode(previous)
         }
     }
@@ -448,6 +452,9 @@ public final class VaultDatabase: Sendable {
             guard let conflict = try ConflictRow.fetchOne(db, key: itemID.uuidString) else { return }
             let record = try conflict.toRecord()
             let existingDeletedAt = try ItemRow.fetchOne(db, key: itemID.uuidString)?.deletedAt
+            try PendingChangeRow
+                .filter(Column("kind") == PendingChangeKind.reseal.rawValue && Column("recordID") == itemID.uuidString)
+                .deleteAll(db)
             try ItemRow(record, deletedAt: record.isDeleted ? (existingDeletedAt ?? now) : nil).save(db)
             _ = try ConflictRow.deleteOne(db, key: itemID.uuidString)
         }
@@ -516,6 +523,8 @@ public final class VaultDatabase: Sendable {
                 try db.execute(sql: "DELETE FROM \(table) WHERE vaultID = ?", arguments: [id])
             }
             try db.execute(sql: "DELETE FROM localState WHERE key = 'pinnedVaultID' AND value = ?", arguments: [id])
+            try Self.removeLocalValues(db, prefix: Self.retiredHeaderPrefix(id))
+            try Self.removeLocalValues(db, prefix: Self.unsentEditPrefix(id))
         }
     }
 
@@ -584,7 +593,7 @@ public final class VaultDatabase: Sendable {
 
     // MARK: Helpers
 
-    private static func enqueue(_ db: Database, vaultID: UUID, kind: PendingChangeKind, recordID: UUID, now: Date) throws {
+    static func enqueue(_ db: Database, vaultID: UUID, kind: PendingChangeKind, recordID: UUID, now: Date) throws {
         var row = PendingChangeRow(id: nil, vaultID: vaultID.uuidString, kind: kind.rawValue, recordID: recordID.uuidString, enqueuedAt: now)
         try row.insert(db)
     }

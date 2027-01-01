@@ -54,6 +54,8 @@ public struct SyncChangeHandler: Sendable {
             guard !(try database.hasConflict(itemID: itemID)),
                   let item = try database.item(itemID: itemID)
             else { return nil }
+            // Sealed before a key rotation made elsewhere; the next unlock re-seals it under the new key.
+            if let header = try database.header(vaultID: item.vaultID), item.keyVersion < header.keyVersion { return nil }
             return SyncRecordMapper.record(for: item)
         case nil:
             return nil
@@ -65,7 +67,8 @@ public struct SyncChangeHandler: Sendable {
     public func pendingChange(for recordID: CKRecord.ID) throws -> PendingChange? {
         switch SyncRecordMapper.identify(recordID) {
         case .header(let vaultID)?: try database.pendingChange(kind: .header, recordID: vaultID)
-        case .item(_, let itemID)?: try database.pendingChange(kind: .item, recordID: itemID)
+        case .item(_, let itemID)?:
+            try database.pendingChange(kind: .item, recordID: itemID) ?? database.pendingChange(kind: .reseal, recordID: itemID)
         case nil: nil
         }
     }
@@ -95,6 +98,7 @@ public struct SyncChangeHandler: Sendable {
            local.payload == server.payload, local.isDeleted == server.isDeleted {
             try database.updateItemSystemFields(itemID: server.itemID, ckSystemFields: SyncRecordMapper.systemFields(of: serverRecord))
             try database.discardPendingChanges(kind: .item, recordID: server.itemID)
+            try database.discardPendingChanges(kind: .reseal, recordID: server.itemID)
             return .settled
         }
         try database.saveConflict(serverVersion: server)
@@ -122,7 +126,7 @@ public struct SyncChangeHandler: Sendable {
             case .header:
                 zones.append(SyncRecordMapper.zoneID(vaultID: change.vaultID))
                 records.append(SyncRecordMapper.recordID(.header(vaultID: change.vaultID)))
-            case .item:
+            case .item, .reseal:
                 records.append(SyncRecordMapper.recordID(.item(vaultID: change.vaultID, itemID: change.recordID)))
             }
         }

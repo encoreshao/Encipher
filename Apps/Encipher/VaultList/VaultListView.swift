@@ -387,6 +387,11 @@ private struct VaultNotices: View {
                 .padding(14)
                 .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        if model.unsentEditCount > 0 {
+            UnsentEditsNotice()
+                .padding(14)
+                .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
         if model.undecryptableCount > 0 {
             Label(
                 "\(model.undecryptableCount) item(s) couldn't be decrypted on this device",

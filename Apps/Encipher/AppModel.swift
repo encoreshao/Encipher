@@ -47,6 +47,8 @@ final class AppModel {
     private(set) var undecryptableCount = 0
     /// Sync changes that couldn't be verified with this device's key and were not applied.
     private(set) var unverifiedRemoteChangeCount = 0
+    /// Edits made here before the vault key was rotated elsewhere, waiting for the previous master password.
+    private(set) var unsentEditCount = 0
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
     /// The system locked Face ID / Touch ID until the device password is entered.
@@ -691,6 +693,20 @@ final class AppModel {
         }
     }
 
+    func recoverUnsentEdits(previousPassword: String) async -> String? {
+        await perform { session in
+            try await session.recoverUnsentEdits(previousPassword: previousPassword)
+            await self.refreshItems()
+            await self.reindex()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    func discardUnsentEdits() async {
+        try? await session?.discardUnsentEdits()
+        await refreshItems()
+    }
+
     private func refreshOtherVault() async {
         otherVaultID = (try? await session?.otherVaultIDs())?.first
     }
@@ -792,6 +808,7 @@ final class AppModel {
                     self.emptyFolders = []
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
+                    self.unsentEditCount = 0
                     Clipboard.clearIfOurs()
                 }
             }
@@ -828,6 +845,7 @@ final class AppModel {
         }
         undecryptableCount = (try? await session.undecryptableItemIDs().count) ?? 0
         unverifiedRemoteChangeCount = (try? await session.unverifiedRemoteChangeCount()) ?? 0
+        unsentEditCount = (try? await session.unsentEditCount()) ?? 0
     }
 
     private func reindex() async {
