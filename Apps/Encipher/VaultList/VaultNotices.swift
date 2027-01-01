@@ -1,3 +1,4 @@
+import EncipherVault
 import SwiftUI
 
 /// Shown when a different vault arrived from iCloud, typically because this device created its
@@ -33,5 +34,96 @@ struct OtherVaultNotice: View {
             .frame(minWidth: 420, minHeight: 280)
             #endif
         }
+    }
+}
+
+/// Edits made here before the vault key was rotated elsewhere open only with this device's previous password.
+struct UnsentEditsNotice: View {
+    @Environment(AppModel.self) private var model
+    @State private var isRecovering = false
+    @State private var isDiscarding = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("\(model.unsentEditCount) edit(s) made on this device need your previous master password", systemImage: "clock.arrow.circlepath")
+                .font(.headline)
+            Text("The vault key was changed on another device before these edits were uploaded.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Recover Edits…") { isRecovering = true }
+                Button("Discard…", role: .destructive) { isDiscarding = true }
+            }
+        }
+        .padding(.vertical, 4)
+        .confirmationDialog("Discard these edits?", isPresented: $isDiscarding, titleVisibility: .visible) {
+            Button("Discard Edits", role: .destructive) { Task { await model.discardUnsentEdits() } }
+        } message: {
+            Text("The edits made on this device will be lost. This can't be undone.")
+        }
+        .sheet(isPresented: $isRecovering) {
+            NavigationStack {
+                ConfirmWithPasswordView(
+                    title: "Recover Edits",
+                    explanation: "Enter the master password you used on this device before the change.",
+                    actionLabel: "Recover"
+                ) { await model.recoverUnsentEdits(previousPassword: $0) }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { isRecovering = false }
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 420, minHeight: 280)
+            #endif
+        }
+    }
+}
+
+/// An additional vault's iCloud data disappeared, but this device still has a full copy.
+struct MissingVaultNotice: View {
+    let vault: VaultSession.VaultSummary
+    @Environment(AppModel.self) private var model
+    @State private var isDeleting = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("“\(vault.name)” was removed from iCloud", systemImage: "icloud.slash")
+                .font(.headline)
+            Text("This device still has a full copy. Upload it again to keep syncing, or delete it from every device.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Keep and Upload Again") { Task { await model.uploadAgain(vaultID: vault.id) } }
+                Button("Delete Vault…", role: .destructive) { isDeleting = true }
+            }
+        }
+        .padding(.vertical, 4)
+        .confirmationDialog("Delete “\(vault.name)”?", isPresented: $isDeleting, titleVisibility: .visible) {
+            Button("Delete Vault", role: .destructive) { Task { _ = await model.removeVault(vault.id) } }
+        } message: {
+            Text("Its \(vault.itemCount) item(s) will be deleted from all your devices. This can't be undone.")
+        }
+    }
+}
+
+/// This device switched to another iCloud account, which has never had this vault.
+struct AccountChangedNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("A different iCloud account is signed in", systemImage: "person.crop.circle.badge.exclamationmark")
+                .font(.headline)
+            Text("Sync is off so this vault isn't uploaded to the wrong account. Your items stay on this device, and the old account keeps its copy.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Sync with This Account") { Task { await model.syncWithCurrentAccount() } }
+                Button("Keep Sync Off") { model.setKeepsSyncOff(true) }
+            }
+        }
+        .padding(.vertical, 4)
     }
 }

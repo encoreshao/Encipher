@@ -2,6 +2,7 @@ import CryptoKit
 import EncipherCrypto
 import EncipherModels
 import EncipherStorage
+import EncipherUtilities
 import Foundation
 
 public enum VaultSessionError: Error, Equatable, Sendable {
@@ -10,11 +11,14 @@ public enum VaultSessionError: Error, Equatable, Sendable {
     case vaultAlreadyExists
     case itemNotFound(UUID)
     case passwordTooShort(minimum: Int)
+    case passwordTooWeak
     case undecryptableItemsPresent
     case biometricsUnavailable
     case passwordRequired(PasswordRequiredReason)
     /// The password entered is the old one; it was changed on another device.
     case passwordChangedOnAnotherDevice
+    /// The credentials entered only open the key this device had before another one replaced it.
+    case vaultKeyReplaced
 }
 
 /// Owns the vault key and the decrypted items while unlocked; everything is dropped on lock.
@@ -112,15 +116,18 @@ public actor VaultSession {
         return vault.recoveryKey
     }
 
-    public func unlock(password: String, now: Date = Date()) throws {
+    /// `keepingThisDevicesKey` discards a replacement key from sync that these credentials don't open.
+    public func unlock(password: String, keepingThisDevicesKey: Bool = false, now: Date = Date()) throws {
         let secret = SecretBytes(password: password)
-        let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, password: secret, policy: kdfPolicy) }
+        let (header, key) = try unlockHeader(keepingThisDevicesKey: keepingThisDevicesKey) { try VaultKeyring.unlock($0, password: secret, policy: kdfPolicy) }
+        try carryOverOldKeyItems(header: header, key: key, password: secret, now: now)
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
     }
 
-    public func unlock(recoveryKey: RecoveryKey, now: Date = Date()) throws {
-        let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, recoveryKey: recoveryKey) }
+    public func unlock(recoveryKey: RecoveryKey, keepingThisDevicesKey: Bool = false, now: Date = Date()) throws {
+        let (header, key) = try unlockHeader(keepingThisDevicesKey: keepingThisDevicesKey) { try VaultKeyring.unlock($0, recoveryKey: recoveryKey) }
+        try carryOverOldKeyItems(header: header, key: key, password: nil, now: now)
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
     }
@@ -128,8 +135,11 @@ public actor VaultSession {
     /// A header received from sync can't be verified while locked. Try it first; if it fails
     /// but the last trusted header works, the new one was either a genuine password change made
     /// elsewhere (it verifies with the vault key, so the old password is refused) or a forgery
-    /// (it doesn't, so the trusted header is restored).
-    private func unlockHeader(_ attempt: (VaultHeader) throws -> SymmetricKey) throws -> (VaultHeader, SymmetricKey) {
+    /// (it doesn't, so the trusted header is restored). A header with a newer key can't be told
+    /// apart from a forgery by the old key, so only the user can choose to discard it.
+    private func unlockHeader(
+        keepingThisDevicesKey: Bool, _ attempt: (VaultHeader) throws -> SymmetricKey
+    ) throws -> (VaultHeader, SymmetricKey) {
         let header = try currentHeader()
         do {
             let key = try attempt(header)
@@ -142,6 +152,9 @@ public actor VaultSession {
             else { throw error }
             if (try? VaultKeyring.verifyVaultKey(key, against: header)) != nil {
                 throw VaultSessionError.passwordChangedOnAnotherDevice
+            }
+            guard header.keyVersion == previous.keyVersion || keepingThisDevicesKey else {
+                throw VaultSessionError.vaultKeyReplaced
             }
             try database.restorePreviousHeader(vaultID: header.vaultID)
             try database.pinVault(header.vaultID)
@@ -257,6 +270,7 @@ public actor VaultSession {
             updated.createdAt = existing.createdAt
             if case .login(let old) = existing.content, case .login(let new) = item.content,
                old.password != new.password, !old.password.isEmpty {
+                updated.ignoredWarnings = []
                 updated.passwordHistory.append(PasswordHistoryEntry(password: old.password, retiredAt: now))
                 updated.passwordHistory = Array(updated.passwordHistory.suffix(Self.passwordHistoryLimit))
             }
@@ -302,13 +316,9 @@ public actor VaultSession {
     @discardableResult
     public func moveItem(id: UUID, toVault vaultID: UUID, now: Date = Date()) throws -> VaultItem {
         guard try self.vaultID(ofItem: id) != vaultID else { return try item(id: id) }
-        var copy = try item(id: id)
-        let moved = VaultItem(
-            title: copy.title, content: copy.content, folder: nil, tags: copy.tags, isFavorite: copy.isFavorite,
-            notes: copy.notes, customFields: copy.customFields, passwordHistory: copy.passwordHistory,
-            createdAt: copy.createdAt, modifiedAt: copy.modifiedAt
-        )
-        copy = try save(moved, inVault: vaultID, now: now)
+        var moved = try item(id: id).withNewID()
+        moved.folder = nil
+        let copy = try save(moved, inVault: vaultID, now: now)
         try delete(id: id, now: now)
         return copy
     }
@@ -400,13 +410,30 @@ public actor VaultSession {
         unlocked?.others[vaultID] = nil
     }
 
-    /// An additional vault was removed on another device (its iCloud zone is gone): drop the
-    /// local copy too. Never touches the main vault, which has its own keep-or-delete choice.
-    public func discardRemovedVault(_ vaultID: UUID) throws {
-        let mainID = try currentHeader().vaultID
-        guard vaultID != mainID else { return }
-        try database.deleteVault(vaultID)
-        unlocked?.others[vaultID] = nil
+    /// An additional vault's iCloud zone is gone. The local copy is dropped only once the vault's
+    /// profile is gone too, which shows that it was removed on purpose. Never touches the main vault.
+    public func zoneRemoved(vaultID: UUID) throws {
+        guard try vaultID != currentHeader().vaultID else { return }
+        try database.markZoneRemoved(vaultID: vaultID)
+        try dropRemovedVaults()
+    }
+
+    /// Vaults whose iCloud data disappeared although nobody removed them: the user decides what to do.
+    public func vaultsMissingFromICloud() throws -> [VaultSummary] {
+        let removed = Set(try database.vaultsWithRemovedZone())
+        return try vaults().filter { !$0.isMain && removed.contains($0.id) }
+    }
+
+    private func dropRemovedVaults() throws {
+        // A profile that can't be read yet doesn't mean the vault was removed.
+        guard let session = unlocked, session.undecryptable.isEmpty,
+              try database.conflicts(vaultID: session.header.vaultID).isEmpty
+        else { return }
+        for vaultID in try database.vaultsWithRemovedZone()
+        where vaultID != session.header.vaultID && profile(for: vaultID, in: session) == nil {
+            try database.deleteVault(vaultID)
+            unlocked?.others[vaultID] = nil
+        }
     }
 
     private func profile(for vaultID: UUID, in session: Unlocked) -> VaultProfile? {
@@ -584,6 +611,7 @@ public actor VaultSession {
             header: header, vaultKey: key, items: items, undecryptable: undecryptable,
             lastActivity: now, lastPasswordUnlockAt: lastPasswordUnlockAt, others: others
         )
+        try? dropRemovedVaults()
         try? purgeExpiredTrash(now: now)
         if !wasUnlocked {
             stateContinuation.yield(.unlocked)
@@ -608,7 +636,7 @@ public actor VaultSession {
     /// and authenticated. Only verified versions are used: a newer revision replaces ours, an
     /// older one (stale or replayed) is refused and ours re-uploaded, and edits made on both
     /// sides are merged. Unverifiable versions stay in the inbox and never touch local data.
-    private func applyRemoteChanges(vaultID: UUID, keyVersion: Int, key: SymmetricKey, now: Date) throws {
+    func applyRemoteChanges(vaultID: UUID, keyVersion: Int, key: SymmetricKey, now: Date) throws {
         for change in try database.conflicts(vaultID: vaultID) {
             let itemID = change.server.itemID
             guard let remote = Self.verified(change.server, keyVersion: keyVersion, key: key) else { continue }
@@ -650,6 +678,9 @@ public actor VaultSession {
     static func checkStrength(_ password: String) throws {
         guard password.count >= minimumPasswordLength else {
             throw VaultSessionError.passwordTooShort(minimum: minimumPasswordLength)
+        }
+        guard PasswordStrength.bits(of: password) >= PasswordStrength.minimumMasterBits else {
+            throw VaultSessionError.passwordTooWeak
         }
     }
 

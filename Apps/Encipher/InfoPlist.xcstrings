@@ -65,6 +65,36 @@
         }
       }
     },
+    "NSCameraUsageDescription": {
+      "comment": "Privacy - Camera Usage Description",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Scan the QR code a website shows when you turn on two-factor authentication."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scannez le code QR qu’un site web affiche lorsque vous activez l’authentification à deux facteurs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2ファクタ認証をオンにしたときにウェブサイトに表示されるQRコードをスキャンします。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描网站在你启用双重认证时显示的二维码。"
+          }
+        }
+      }
+    },
     "NSFaceIDUsageDescription": {
       "comment": "Privacy - Face ID Usage Description",
       "extractionState": "extracted_with_value",

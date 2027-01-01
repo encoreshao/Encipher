@@ -65,6 +65,9 @@ The plaintext is JSON: `{ "items": [ … ] }`. Each item:
 | `passwordHistory` | array of `{password, retiredAt}` |
 | `createdAt`, `modifiedAt`, `retiredAt` | integer milliseconds since 1970 UTC |
 | `revision` | integer, increases with every saved change |
+| `ignoredWarnings?` | array of dismissed password warnings: `breached`, `reused`, `weak`, `old` |
+
+Items may contain fields that aren't listed here, written by a newer version. Keep them when rewriting a backup.
 
 `content` has a single key naming the item type, holding its fields under `_0`:
 

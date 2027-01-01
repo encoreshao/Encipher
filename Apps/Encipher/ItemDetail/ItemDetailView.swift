@@ -1,4 +1,5 @@
 import EncipherModels
+import EncipherUtilities
 import SwiftUI
 
 struct ItemDetailView: View {
@@ -126,6 +127,7 @@ struct ItemDetailView: View {
                     StrengthRow(password: login.password)
                 }
             }
+            PasswordWarnings(item: item) { isEditing = true }
             if !login.urls.isEmpty {
                 Tile(title: "Websites") {
                     ForEach(Array(login.urls.enumerated()), id: \.offset) { index, url in
@@ -234,20 +236,13 @@ struct HeroPass: View {
     }
 }
 
-/// A quick strength estimate from length and character variety; generated passwords score high.
 private struct StrengthRow: View {
     let password: String
 
     private var rating: (label: String, color: Color) {
-        var pool = 0
-        if password.contains(where: \.isLowercase) { pool += 26 }
-        if password.contains(where: \.isUppercase) { pool += 26 }
-        if password.contains(where: \.isNumber) { pool += 10 }
-        if password.contains(where: { !$0.isLetter && !$0.isNumber }) { pool += 33 }
-        let bits = Double(password.count) * log2(Double(max(pool, 2)))
-        switch bits {
-        case ..<40: return (String(localized: "Weak"), .red)
-        case ..<64: return (String(localized: "Fair"), .orange)
+        switch PasswordStrength.bits(of: password) {
+        case ..<PasswordStrength.weakBits: return (String(localized: "Weak"), .red)
+        case ..<70: return (String(localized: "Fair"), .orange)
         default: return (String(localized: "Strong"), .green)
         }
     }

@@ -81,6 +81,7 @@ targets:
         ITSAppUsesNonExemptEncryption: true
         LSApplicationCategoryType: public.app-category.productivity
         NSFaceIDUsageDescription: Unlock your vault with Face ID.
+        NSCameraUsageDescription: Scan the QR code a website shows when you turn on two-factor authentication.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:

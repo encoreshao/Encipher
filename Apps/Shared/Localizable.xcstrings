@@ -207,6 +207,28 @@
         }
       }
     },
+    "%lld edit(s) made on this device need your previous master password": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld modification(s) faite(s) sur cet appareil nécessitent votre ancien mot de passe principal"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでの%lld件の編集には以前のマスターパスワードが必要です"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备上的 %lld 项编辑需要您之前的主密码"
+          }
+        }
+      }
+    },
     "%lld item(s) can't be decrypted on this device and won't be included.": {
       "localizations": {
         "fr": {
@@ -497,6 +519,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "5 分钟"
+          }
+        }
+      }
+    },
+    "A different iCloud account is signed in": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un autre compte iCloud est connecté"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のiCloudアカウントでサインインしています"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前登录的是另一个 iCloud 账户"
           }
         }
       }
@@ -1329,6 +1373,28 @@
         }
       }
     },
+    "Check for breached passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher les mots de passe divulgués"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漏洩したパスワードを確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查已泄露的密码"
+          }
+        }
+      }
+    },
     "Choose Backup File…": {
       "localizations": {
         "fr": {
@@ -1369,6 +1435,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "选取 CSV 文件…"
+          }
+        }
+      }
+    },
+    "Choose Image…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisir une image…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画像を選択…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择图片…"
           }
         }
       }
@@ -2611,6 +2699,72 @@
         }
       }
     },
+    "Discard Edits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner les modifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を破棄"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃编辑"
+          }
+        }
+      }
+    },
+    "Discard these edits?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner ces modifications ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの編集を破棄しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要放弃这些编辑吗？"
+          }
+        }
+      }
+    },
+    "Discard…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonner…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "破棄…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放弃…"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "fr": {
@@ -2761,6 +2915,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑保险库…"
+          }
+        }
+      }
+    },
+    "Edits this login": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifie cet identifiant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このログインを編集します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑此登录项"
           }
         }
       }
@@ -3009,6 +3185,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "输入 iCloud 中保险库的主密码。此设备上的项目将移入该保险库，而此设备上独立的保险库将从本机和 iCloud 中移除。"
+          }
+        }
+      }
+    },
+    "Enter the master password you used on this device before the change.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez le mot de passe principal utilisé sur cet appareil avant le changement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更前にこのデバイスで使用していたマスターパスワードを入力してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入更改之前在此设备上使用的主密码。"
           }
         }
       }
@@ -3629,6 +3827,28 @@
         }
       }
     },
+    "Hard to guess, such as three unrelated words": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difficile à deviner, par exemple trois mots sans rapport"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推測されにくい（例: 関連のない3つの単語）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不易猜到，例如三个不相关的词"
+          }
+        }
+      }
+    },
     "Hidden Field": {
       "localizations": {
         "fr": {
@@ -3735,6 +3955,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "连字符"
+          }
+        }
+      }
+    },
+    "I Didn't Change It…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je ne l’ai pas modifiée…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更した覚えがない…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我没有更改过…"
           }
         }
       }
@@ -3889,6 +4131,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "如果你忘记了主密码，此密钥是重新进入保险库的唯一途径。请将其记下并妥善保管。它不会再次显示。"
+          }
+        }
+      }
+    },
+    "Ignore": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無視"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略"
           }
         }
       }
@@ -4181,6 +4445,28 @@
         }
       }
     },
+    "Its %lld item(s) will be deleted from all your devices. This can't be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses %lld élément(s) seront supprimés de tous vos appareils. Cette action est irréversible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の項目がすべてのデバイスから削除されます。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中的 %lld 个项目将从您的所有设备中删除，且无法撤销。"
+          }
+        }
+      }
+    },
     "Its %lld item(s) will be removed from all your devices and from iCloud.": {
       "localizations": {
         "fr": {
@@ -4211,6 +4497,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "其中的 %lld 个项目将从你的所有设备和 iCloud 中移除。"
+          }
+        }
+      }
+    },
+    "Keep Sync Off": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser la synchronisation désactivée"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同期をオフのままにする"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持同步关闭"
+          }
+        }
+      }
+    },
+    "Keep This Device's Key": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver la clé de cet appareil"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスのキーを保持"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留此设备的密钥"
+          }
+        }
+      }
+    },
+    "Keep This Device's Key?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver la clé de cet appareil ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスのキーを保持しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留此设备的密钥？"
           }
         }
       }
@@ -4607,6 +4959,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在 iCloud 中查找你的保险库…"
+          }
+        }
+      }
+    },
+    "Looks your passwords up in Have I Been Pwned about once a week. Only the first 5 characters of a scrambled form (a hash) of each password are sent, never the password.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche vos mots de passe dans Have I Been Pwned environ une fois par semaine. Seuls les 5 premiers caractères d’une forme brouillée (un hachage) de chaque mot de passe sont envoyés, jamais le mot de passe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約週に1回、Have I Been Pwnedでパスワードを照会します。送信されるのは各パスワードを変換した値（ハッシュ）の最初の5文字のみで、パスワード自体が送信されることはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大约每周在 Have I Been Pwned 中查询您的密码。仅发送每个密码加扰形式（哈希值）的前 5 个字符，绝不发送密码本身。"
           }
         }
       }
@@ -5161,6 +5535,50 @@
         }
       }
     },
+    "No Problems Found": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun problème trouvé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "問題は見つかりませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发现问题"
+          }
+        }
+      }
+    },
+    "No QR code was found in that image.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun code QR trouvé dans cette image."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その画像にQRコードが見つかりませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在该图片中未找到二维码。"
+          }
+        }
+      }
+    },
     "No Results": {
       "localizations": {
         "fr": {
@@ -5245,6 +5663,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "无"
+          }
+        }
+      }
+    },
+    "None of this vault's passwords are weak, reused or old.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun mot de passe de ce coffre n’est faible, réutilisé ou ancien."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この保管庫に弱い、使い回し、または古いパスワードはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此保险库中没有弱密码、重复使用的密码或旧密码。"
           }
         }
       }
@@ -5403,6 +5843,28 @@
         }
       }
     },
+    "Off. A different iCloud account is signed in.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivée. Un autre compte iCloud est connecté."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ。別のiCloudアカウントでサインインしています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭。当前登录的是另一个 iCloud 账户。"
+          }
+        }
+      }
+    },
     "Off. iCloud sync needs a signed build.": {
       "localizations": {
         "fr": {
@@ -5425,6 +5887,28 @@
         }
       }
     },
+    "Old passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens mots de passe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古いパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧密码"
+          }
+        }
+      }
+    },
     "One-Time Code": {
       "localizations": {
         "fr": {
@@ -5443,6 +5927,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "验证码"
+          }
+        }
+      }
+    },
+    "Only do this if you didn't replace the key yourself. If you did, this device will stop sharing changes with your other devices.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne faites ceci que si vous n’avez pas remplacé la clé vous-même. Sinon, cet appareil ne partagera plus ses modifications avec vos autres appareils."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分でキーを置き換えていない場合にのみ行ってください。自分で置き換えた場合、このデバイスの変更はほかのデバイスと共有されなくなります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当你没有亲自更换过密钥时才这样做。如果是你更换的，此设备将不再与你的其他设备共享更改。"
           }
         }
       }
@@ -5531,6 +6037,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 Encipher 以设置保险库。"
+          }
+        }
+      }
+    },
+    "Opens the website and edits this login": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre le site web et modifie cet identifiant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウェブサイトを開き、このログインを編集します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开网站并编辑此登录项"
           }
         }
       }
@@ -5777,6 +6305,28 @@
         }
       }
     },
+    "Password Health": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Santé des mots de passe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードの健全性"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码健康"
+          }
+        }
+      }
+    },
     "Password History": {
       "localizations": {
         "fr": {
@@ -5821,6 +6371,28 @@
         }
       }
     },
+    "Passwords found in a breach": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe présents dans une fuite"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漏洩が確認されたパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已泄露的密码"
+          }
+        }
+      }
+    },
     "Passwords match": {
       "localizations": {
         "fr": {
@@ -5861,6 +6433,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在此处复制或为项目生成的密码会显示在这里，仅保存在此设备上。"
+          }
+        }
+      }
+    },
+    "Paste Screenshot": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coller une capture d’écran"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリーンショットをペースト"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴截图"
           }
         }
       }
@@ -5927,6 +6521,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "电话"
+          }
+        }
+      }
+    },
+    "Point the camera at the QR code the website shows.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dirigez l’appareil photo vers le code QR affiché par le site web."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウェブサイトに表示されたQRコードにカメラを向けてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将相机对准网站显示的二维码。"
           }
         }
       }
@@ -6041,6 +6657,28 @@
         }
       }
     },
+    "Read QR Code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lire un code QR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRコードを読み取る"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取二维码"
+          }
+        }
+      }
+    },
     "Recently Deleted": {
       "localizations": {
         "fr": {
@@ -6059,6 +6697,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近删除"
+          }
+        }
+      }
+    },
+    "Recover": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复"
+          }
+        }
+      }
+    },
+    "Recover Edits": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer les modifications"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を復元"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复编辑"
+          }
+        }
+      }
+    },
+    "Recover Edits…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récupérer les modifications…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編集を復元…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复编辑…"
           }
         }
       }
@@ -6383,6 +7087,28 @@
         }
       }
     },
+    "Reused passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe réutilisés"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使い回しのパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复使用的密码"
+          }
+        }
+      }
+    },
     "Reveal": {
       "localizations": {
         "fr": {
@@ -6621,6 +7347,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已存储到保险库并完成填充。"
+          }
+        }
+      }
+    },
+    "Scan QR Code": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanner un code QR"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QRコードをスキャン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描二维码"
           }
         }
       }
@@ -7117,6 +7865,28 @@
         }
       }
     },
+    "Some passwords couldn't be checked against known breaches. Encipher will try again later.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains mots de passe n’ont pas pu être comparés aux fuites connues. Encipher réessaiera plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部のパスワードを既知の漏洩と照合できませんでした。Encipherが後で再試行します。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分密码无法与已知泄露数据进行比对。Encipher 稍后会重试。"
+          }
+        }
+      }
+    },
     "Space": {
       "localizations": {
         "fr": {
@@ -7289,6 +8059,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "符号（!@#…）"
+          }
+        }
+      }
+    },
+    "Sync is off so this vault isn't uploaded to the wrong account. Your items stay on this device, and the old account keeps its copy.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La synchronisation est désactivée pour éviter d’envoyer ce coffre au mauvais compte. Vos éléments restent sur cet appareil et l’ancien compte conserve sa copie."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この保管庫が誤ったアカウントにアップロードされないよう、同期はオフになっています。項目はこのデバイスに残り、以前のアカウントにもコピーが残ります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步已关闭，以免将此保险库上传到错误的账户。您的项目仍保留在此设备上，原账户也保留其副本。"
+          }
+        }
+      }
+    },
+    "Sync with This Account": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchroniser avec ce compte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアカウントと同期"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与此账户同步"
           }
         }
       }
@@ -7491,6 +8305,28 @@
         }
       }
     },
+    "That password is too easy to guess. Try three or more unrelated words.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est trop facile à deviner. Essayez au moins trois mots sans rapport."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのパスワードは推測されやすすぎます。関連のない単語を3つ以上組み合わせてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该密码太容易被猜到。请尝试使用三个或更多不相关的词。"
+          }
+        }
+      }
+    },
     "That password or recovery key is incorrect.": {
       "localizations": {
         "fr": {
@@ -7553,6 +8389,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "备份格式是公开的，因此即使没有 Encipher 也能打开备份。"
+          }
+        }
+      }
+    },
+    "The camera isn't available. Allow camera access for Encipher in Settings, or paste the setup key.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appareil photo n’est pas disponible. Autorisez Encipher à y accéder dans Réglages, ou collez la clé de configuration."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを使用できません。「設定」でEncipherのカメラへのアクセスを許可するか、セットアップキーをペーストしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机不可用。请在“设置”中允许 Encipher 访问相机，或粘贴设置密钥。"
+          }
+        }
+      }
+    },
+    "The edits made on this device will be lost. This can't be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications faites sur cet appareil seront perdues. Cette action est irréversible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスでの編集は失われます。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此设备上进行的编辑将会丢失，且无法撤销。"
           }
         }
       }
@@ -7755,6 +8635,28 @@
         }
       }
     },
+    "The vault key was changed on another device before these edits were uploaded.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé du coffre a été changée sur un autre appareil avant l’envoi de ces modifications."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの編集がアップロードされる前に、別のデバイスで保管庫キーが変更されました。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在上传这些编辑之前，保险库密钥已在另一台设备上更改。"
+          }
+        }
+      }
+    },
     "The vault uses the website's own icon, or the image at the logo URL if you add one. Without either it shows its colour and initial.": {
       "localizations": {
         "fr": {
@@ -7821,6 +8723,50 @@
         }
       }
     },
+    "This QR code isn't a verification code setup.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce code QR ne sert pas à configurer un code de vérification."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このQRコードは確認コードの設定用ではありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此二维码不是验证码设置。"
+          }
+        }
+      }
+    },
+    "This device still has a full copy. Upload it again to keep syncing, or delete it from every device.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil en conserve une copie complète. Renvoyez-la pour continuer la synchronisation, ou supprimez-la de tous vos appareils."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスには完全なコピーが残っています。再アップロードして同期を続けるか、すべてのデバイスから削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备仍保留完整副本。重新上传以继续同步，或将其从所有设备中删除。"
+          }
+        }
+      }
+    },
     "This item needs a newer version of Encipher.": {
       "localizations": {
         "fr": {
@@ -7861,6 +8807,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "此通行密钥已损坏，无法使用。"
+          }
+        }
+      }
+    },
+    "This password has appeared in a data breach. Change it now.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est apparu dans une fuite de données. Changez-le maintenant."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードはデータ漏洩で確認されています。今すぐ変更してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码曾出现在数据泄露中。请立即更改。"
+          }
+        }
+      }
+    },
+    "This password hasn't changed for over a year.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe n’a pas changé depuis plus d’un an."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは1年以上変更されていません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码已超过一年未更改。"
+          }
+        }
+      }
+    },
+    "This password is easy to guess.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est facile à deviner."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは推測されやすいです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码很容易被猜到。"
+          }
+        }
+      }
+    },
+    "This password is used for more than one login.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est utilisé pour plusieurs identifiants."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは複数のログインで使われています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码用于多个登录项。"
           }
         }
       }
@@ -8515,6 +9549,28 @@
         }
       }
     },
+    "Weak passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe faibles"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱いパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱密码"
+          }
+        }
+      }
+    },
     "Website": {
       "localizations": {
         "fr": {
@@ -8845,6 +9901,28 @@
         }
       }
     },
+    "Your vault key was replaced on another device. Use your current master password or the newest recovery key.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé de votre coffre a été remplacée sur un autre appareil. Utilisez votre mot de passe principal actuel ou la dernière clé de récupération."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保管庫のキーが別のデバイスで置き換えられました。現在のマスターパスワードか最新の復旧キーを使用してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的保险库密钥已在另一台设备上更换。请使用当前的主密码或最新的恢复密钥。"
+          }
+        }
+      }
+    },
     "Your vault syncs end-to-end encrypted through your private iCloud database. Apple can't read it.": {
       "localizations": {
         "fr": {
@@ -8907,6 +9985,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud 同步"
+          }
+        }
+      }
+    },
+    "“%@” was removed from iCloud": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » a été supprimé d’iCloud"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」がiCloudから削除されました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已从 iCloud 中移除"
           }
         }
       }

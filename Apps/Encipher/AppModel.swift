@@ -47,16 +47,26 @@ final class AppModel {
     private(set) var undecryptableCount = 0
     /// Sync changes that couldn't be verified with this device's key and were not applied.
     private(set) var unverifiedRemoteChangeCount = 0
+    /// Edits made here before the vault key was rotated elsewhere, waiting for the previous master password.
+    private(set) var unsentEditCount = 0
+    private(set) var health = PasswordHealth()
+    /// The last unlock used credentials from before the vault key was replaced elsewhere.
+    private(set) var vaultKeyWasReplaced = false
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
     /// The system locked Face ID / Touch ID until the device password is entered.
     private(set) var isBiometryLocked = false
     /// nil when sync isn't available in this build.
     private(set) var syncStatus: SyncCoordinator.Status?
+    /// The user chose not to sync with the iCloud account that replaced the vault's own.
+    private(set) var keepsSyncOff = UserDefaults.standard.bool(forKey: AppModel.keepsSyncOffKey)
+    private static let keepsSyncOffKey = "keepsSyncOffAfterAccountChange"
     /// The initial iCloud check didn't finish, so an existing vault might not have been found.
     private(set) var iCloudCheckFailed = false
     /// This device's vault was deleted from iCloud (by another device or in iCloud settings).
     var vaultRemovedFromICloud = false
+    /// Additional vaults whose iCloud data disappeared although they weren't removed on another device.
+    private(set) var vaultsMissingFromICloud: [VaultSession.VaultSummary] = []
     /// A different vault arrived from iCloud, e.g. after this device created its own offline.
     private(set) var otherVaultID: UUID?
 
@@ -80,6 +90,7 @@ final class AppModel {
     #endif
 
     let websiteIcons = WebsiteIcons()
+    let breachChecker = BreachChecker()
     /// Shown briefly after a copy, so it's clear what is on the clipboard and that it will clear.
     private(set) var copyNotice: String?
     @ObservationIgnored private var copyNoticeTask: Task<Void, Never>?
@@ -91,6 +102,8 @@ final class AppModel {
     @ObservationIgnored private var session: VaultSession?
     @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
+    @ObservationIgnored private var healthTask: Task<Void, Never>?
+    @ObservationIgnored private var indexTask: Task<Void, Never>?
     @ObservationIgnored private let indexer = CredentialIdentityIndexer()
 
     func start() async {
@@ -100,6 +113,7 @@ final class AppModel {
             let session = VaultEnvironment.makeSession(database: database, autoLockInterval: Self.interval(autoLockSeconds))
             self.session = session
             websiteIcons.session = session
+            breachChecker.session = session
             listen(to: session)
             await session.startAutoLockMonitor()
             lockTriggers = LockTriggers { [weak self] in
@@ -146,12 +160,14 @@ final class AppModel {
         }
     }
 
-    func unlock(password: String) async -> String? {
-        await perform { try await $0.unlock(password: password) }
+    func unlock(password: String, keepingThisDevicesKey: Bool = false) async -> String? {
+        await perform { try await $0.unlock(password: password, keepingThisDevicesKey: keepingThisDevicesKey) }
     }
 
-    func unlock(recoveryKey: String) async -> String? {
-        await perform { try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey)) }
+    func unlock(recoveryKey: String, keepingThisDevicesKey: Bool = false) async -> String? {
+        await perform {
+            try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey), keepingThisDevicesKey: keepingThisDevicesKey)
+        }
     }
 
     func unlockWithBiometrics(context: BiometricContext? = nil) async -> String? {
@@ -557,6 +573,7 @@ final class AppModel {
         case .syncing?: String(localized: "Syncing…")
         case .upToDate?: String(localized: "Up to date")
         case .noAccount?: String(localized: "Sign in to iCloud to sync this vault.")
+        case .accountChanged?: String(localized: "Off. A different iCloud account is signed in.")
         case .failed(let message)?: String(localized: "Problem: \(message)")
         }
     }
@@ -578,6 +595,17 @@ final class AppModel {
         #endif
     }
 
+    /// Uploads this vault to the iCloud account that is signed in now.
+    func syncWithCurrentAccount() async {
+        setKeepsSyncOff(false)
+        await sync?.useCurrentAccount()
+    }
+
+    func setKeepsSyncOff(_ keepsOff: Bool) {
+        keepsSyncOff = keepsOff
+        UserDefaults.standard.set(keepsOff, forKey: Self.keepsSyncOffKey)
+    }
+
     private func setSyncStatus(_ status: SyncCoordinator.Status) {
         syncStatus = status
     }
@@ -586,7 +614,7 @@ final class AppModel {
         if await session?.vaultID() == vaultID {
             vaultRemovedFromICloud = true
         } else {
-            try? await session?.discardRemovedVault(vaultID)
+            try? await session?.zoneRemoved(vaultID: vaultID)
             await refreshItems()
         }
     }
@@ -661,6 +689,11 @@ final class AppModel {
         await sync?.reupload(vaultID: vaultID)
     }
 
+    func uploadAgain(vaultID: UUID) async {
+        await sync?.reupload(vaultID: vaultID)
+        await refreshItems()
+    }
+
     func deleteVaultFromThisDevice() async {
         clearGeneratorHistory()
         clearNeverSaveDomains()
@@ -670,6 +703,7 @@ final class AppModel {
             items = []
             allItems = []
             websiteIcons.deleteCache()
+            breachChecker.deleteCache()
             recentItemIDs = []
             UserDefaults.standard.removeObject(forKey: Self.recentItemsKey)
             phase = .noVault
@@ -689,6 +723,20 @@ final class AppModel {
             await self.refreshBiometricStatus()
             await self.uploadLocalChanges()
         }
+    }
+
+    func recoverUnsentEdits(previousPassword: String) async -> String? {
+        await perform { session in
+            try await session.recoverUnsentEdits(previousPassword: previousPassword)
+            await self.refreshItems()
+            await self.reindex()
+            await self.uploadLocalChanges()
+        }
+    }
+
+    func discardUnsentEdits() async {
+        try? await session?.discardUnsentEdits()
+        await refreshItems()
     }
 
     private func refreshOtherVault() async {
@@ -766,8 +814,10 @@ final class AppModel {
         guard let session else { return String(localized: "The vault isn't open yet.") }
         do {
             try await body(session)
+            vaultKeyWasReplaced = false
             return nil
         } catch {
+            vaultKeyWasReplaced = error as? VaultSessionError == .vaultKeyReplaced
             return UserMessage.for(error)
         }
     }
@@ -792,6 +842,11 @@ final class AppModel {
                     self.emptyFolders = []
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
+                    self.unsentEditCount = 0
+                    self.healthTask?.cancel()
+                    self.health = PasswordHealth()
+                    self.breachChecker.clearMemory()
+                    self.vaultsMissingFromICloud = []
                     Clipboard.clearIfOurs()
                 }
             }
@@ -809,6 +864,7 @@ final class AppModel {
     private func refreshItems() async {
         guard let session else { return }
         vaults = (try? await session.vaults()) ?? []
+        vaultsMissingFromICloud = (try? await session.vaultsMissingFromICloud()) ?? []
         if let currentVaultID, !vaults.contains(where: { $0.id == currentVaultID }) {
             self.currentVaultID = nil
         }
@@ -828,11 +884,42 @@ final class AppModel {
         }
         undecryptableCount = (try? await session.undecryptableItemIDs().count) ?? 0
         unverifiedRemoteChangeCount = (try? await session.unverifiedRemoteChangeCount()) ?? 0
+        unsentEditCount = (try? await session.unsentEditCount()) ?? 0
     }
 
     private func reindex() async {
         guard let all = try? await session?.items() else { return }
-        await indexer.update(with: all)
+        // The system can take minutes to answer; waiting here would keep items on screen after a lock.
+        indexTask?.cancel()
+        indexTask = Task { [indexer] in await indexer.update(with: all) }
+        refreshHealth(all)
+    }
+
+    private func refreshHealth(_ items: [VaultItem]) {
+        healthTask?.cancel()
+        let task = Task(priority: .utility) {
+            await updateHealth(items)
+            let before = breachChecker.results
+            await breachChecker.check(Set(items.compactMap(PasswordHealth.password(of:))))
+            if breachChecker.results != before { await updateHealth(items) }
+        }
+        healthTask = task
+    }
+
+    private func updateHealth(_ items: [VaultItem]) async {
+        let breaches = breachChecker.results
+        let result = await Task.detached(priority: .utility) { PasswordHealth(items: items, breaches: breaches) }.value
+        // A newer refresh or a lock may have happened meanwhile.
+        if !Task.isCancelled { health = result }
+    }
+
+    func setChecksBreaches(_ enabled: Bool) async {
+        breachChecker.setEnabled(enabled)
+        if let all = try? await session?.items() { refreshHealth(all) }
+    }
+
+    func ignoreWarning(_ finding: PasswordHealth.Finding, for id: VaultItem.ID) async -> String? {
+        await updateItems { $0.id == id } change: { $0.ignoredWarnings.append(finding.rawValue) }
     }
 
     private static func phase(for state: VaultSession.State) -> Phase {

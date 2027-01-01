@@ -262,7 +262,7 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
     @Test func replayedOlderHeaderIsRefusedAndOursResent() async throws {
         _ = try await sessionA.createVault(password: password)
         let original = try upload(from: deviceA)
-        try await sessionA.changePassword(current: password, new: "changed password")
+        try await sessionA.changePassword(current: password, new: "changed purple hat stand")
         _ = try upload(from: deviceA)
 
         try deliver(original, to: deviceA)
@@ -270,7 +270,7 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
         #expect(try deviceA.pendingChanges().contains { $0.kind == .header })
         await sessionA.lock()
         await #expect(throws: CryptoError.authenticationFailed) { try await sessionA.unlock(password: password) }
-        try await sessionA.unlock(password: "changed password")
+        try await sessionA.unlock(password: "changed purple hat stand")
     }
 
     @Test func forgedHeaderFallsBackToTrustedOne() async throws {
@@ -434,5 +434,42 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
         #expect(try deviceA.headerSystemFields(vaultID: vaultID) == nil)
         #expect(try Set(deviceA.pendingChanges().map(\.recordID)) == [vaultID, bank.id])
         #expect(try handler.pendingUploads().zones == [SyncRecordMapper.zoneID(vaultID: vaultID)])
+    }
+
+    private func workVaultOnBothDevices() async throws -> UUID {
+        _ = try await sessionA.createVault(password: password)
+        let work = try await sessionA.addVault(named: "Work", colorIndex: 1)
+        try await sessionA.save(login("Payroll", password: "pw"), inVault: work)
+        try SyncChangeHandler(database: deviceB).applyFetched(outgoingRecords(from: deviceA))
+        try deviceA.removePendingChanges(deviceA.pendingChanges())
+        try await sessionB.unlock(password: password)
+        return work
+    }
+
+    @Test func vaultWhoseZoneDisappearedIsKeptUntilTheUserDecides() async throws {
+        let work = try await workVaultOnBothDevices()
+        await sessionB.lock()
+        try await sessionB.zoneRemoved(vaultID: work)
+        try await sessionB.unlock(password: password)
+        #expect(try await sessionB.items(inVault: work).map(\.title) == ["Payroll"])
+        #expect(try await sessionB.vaultsMissingFromICloud().map(\.name) == ["Work"])
+
+        try deviceB.prepareReupload(vaultID: work)
+        #expect(try await sessionB.vaultsMissingFromICloud().isEmpty)
+        #expect(try deviceB.pendingChanges().map(\.kind) == [.item], "An additional vault has no header to send")
+    }
+
+    @Test(arguments: [true, false]) func vaultRemovedElsewhereIsDroppedInEitherOrder(zoneFirst: Bool) async throws {
+        let work = try await workVaultOnBothDevices()
+        try await sessionA.removeVault(work)
+        let records = try outgoingRecords(from: deviceA)
+        if zoneFirst { try await sessionB.zoneRemoved(vaultID: work) }
+        try SyncChangeHandler(database: deviceB).applyFetched(records)
+        try await sessionB.reload()
+        if !zoneFirst { try await sessionB.zoneRemoved(vaultID: work) }
+
+        #expect(try await sessionB.vaults().map(\.isMain) == [true])
+        #expect(try deviceB.items(vaultID: work, includeDeleted: true).isEmpty)
+        #expect(try deviceB.vaultsWithRemovedZone().isEmpty)
     }
 }

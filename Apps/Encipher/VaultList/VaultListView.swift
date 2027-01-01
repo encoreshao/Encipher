@@ -11,6 +11,7 @@ enum VaultDestination: Hashable {
     case vault(UUID?)
     case importPasswords
     case recentlyDeleted
+    case passwordHealth
 }
 
 enum VaultFilter: Hashable {
@@ -70,6 +71,7 @@ private struct DestinationPage: View {
     @Environment(AppModel.self) private var model
     let destination: VaultDestination
     let finishNewItem: (VaultItem.ID?) -> Void
+    let open: (VaultDestination) -> Void
     let close: () -> Void
 
     var body: some View {
@@ -92,6 +94,8 @@ private struct DestinationPage: View {
             ImportView()
         case .recentlyDeleted:
             RecentlyDeletedView()
+        case .passwordHealth:
+            PasswordHealthView(open: open)
         }
     }
 }
@@ -144,7 +148,7 @@ private struct PhoneVaultView: View {
                 DestinationPage(destination: destination, finishNewItem: { savedID in
                     path.removeLast()
                     if let savedID { path.append(.item(savedID)) }
-                }, close: { path.removeLast() })
+                }, open: { path.append($0) }, close: { path.removeLast() })
             }
         }
     }
@@ -241,7 +245,7 @@ private struct WideVaultView: View {
                 if let selection {
                     DestinationPage(destination: selection, finishNewItem: { savedID in
                         self.selection = savedID.map(VaultDestination.item)
-                    }, close: { self.selection = nil })
+                    }, open: { self.selection = $0 }, close: { self.selection = nil })
                 } else {
                     ContentUnavailableView {
                         Label("No Item Selected", systemImage: "rectangle.stack")
@@ -384,6 +388,21 @@ private struct VaultNotices: View {
     var body: some View {
         if model.otherVaultID != nil {
             OtherVaultNotice()
+                .padding(14)
+                .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        if model.syncStatus == .accountChanged, !model.keepsSyncOff {
+            AccountChangedNotice()
+                .padding(14)
+                .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        ForEach(model.vaultsMissingFromICloud) { vault in
+            MissingVaultNotice(vault: vault)
+                .padding(14)
+                .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        if model.unsentEditCount > 0 {
+            UnsentEditsNotice()
                 .padding(14)
                 .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }

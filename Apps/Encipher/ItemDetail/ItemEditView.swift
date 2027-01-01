@@ -312,18 +312,34 @@ struct ItemEditView: View {
         VStack(alignment: .leading, spacing: 6) {
             Tile(title: "One-Time Code") {
                 FieldRow("Setup Key") {
-                    TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
-                        .font(.body.monospaced())
-                        .autocorrectionDisabled()
+                    HStack(spacing: 8) {
+                        TextField("Setup Key", text: $totpInput, prompt: Text("Setup key or otpauth:// link"))
+                            .font(.body.monospaced())
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                            .focused($focusedField, equals: .totp)
+                            .onSubmit { focusedField = .notes }
+                            .accessibilityIdentifier("item.totp")
                         #if os(iOS)
-                        .textInputAutocapitalization(.never)
+                        ScanSetupCodeButton { useSetupLink($0) }
+                        #else
+                        ReadSetupCodeMenu { readSetupCode(fromImage: $0) }
                         #endif
-                        .focused($focusedField, equals: .totp)
-                        .onSubmit { focusedField = .notes }
-                        .accessibilityIdentifier("item.totp")
+                    }
                 }
                 .id(Field.totp)
             }
+            #if os(macOS)
+            .onDrop(of: [.image], isTargeted: nil) { providers in
+                guard let provider = providers.first else { return false }
+                _ = provider.loadDataRepresentation(for: .image) { data, _ in
+                    Task { @MainActor in readSetupCode(fromImage: data ?? Data()) }
+                }
+                return true
+            }
+            #endif
             Group {
                 if let totpError {
                     Text(totpError).foregroundStyle(.red)
@@ -455,6 +471,22 @@ struct ItemEditView: View {
             onFinish(item.id)
         }
     }
+
+    private func useSetupLink(_ link: String) {
+        totpInput = link
+        totpError = nil
+    }
+
+    #if os(macOS)
+    private func readSetupCode(fromImage data: Data) {
+        let texts = QRCodeReader.texts(inImage: data)
+        if let link = SetupCode.link(in: texts) {
+            useSetupLink(link)
+        } else {
+            totpError = texts.isEmpty ? SetupCode.notFound : SetupCode.notASetupCode
+        }
+    }
+    #endif
 
     private func parsedTOTP() throws -> TOTPConfig? {
         let input = totpInput.trimmingCharacters(in: .whitespacesAndNewlines)

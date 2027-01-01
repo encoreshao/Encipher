@@ -42,6 +42,8 @@ struct CredentialIdentityIndexer {
                 }
             }
         }
+        // A newer update has already started.
+        guard !Task.isCancelled else { return }
         try? await store.replaceCredentialIdentities(identities)
     }
 }

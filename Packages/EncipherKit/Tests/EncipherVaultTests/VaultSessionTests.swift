@@ -29,6 +29,18 @@ private func login(_ title: String, username: String = "alice", password: String
         session = makeSession(db)
     }
 
+    @Test func changingThePasswordBringsItsWarningsBack() async throws {
+        _ = try await session.createVault(password: password)
+        var item = login("Bank")
+        item.ignoredWarnings = ["weak"]
+        item = try await session.save(item)
+        item.title = "My bank"
+        item = try await session.save(item)
+        #expect(item.ignoredWarnings == ["weak"])
+        item.content = .login(Login(username: "alice", password: "pw2"))
+        #expect(try await session.save(item).ignoredWarnings.isEmpty)
+    }
+
     @Test func additionalVaultsOpenWithTheMainVault() async throws {
         _ = try await session.createVault(password: password)
         let work = try await session.addVault(named: "Work", colorIndex: 2)
@@ -103,8 +115,8 @@ private func login(_ title: String, username: String = "alice", password: String
         try await session.unlock(password: password)
         #expect(try await session.items(inVault: work).map(\.title) == ["GitHub"])
 
-        let backup = try await session.exportBackup(masterPassword: password, backupPassword: "backup password")
-        let restored = try VaultBackup.decrypt(backup, password: "backup password", policy: fastPolicy)
+        let backup = try await session.exportBackup(masterPassword: password, backupPassword: "backup purple hat stand")
+        let restored = try VaultBackup.decrypt(backup, password: "backup purple hat stand", policy: fastPolicy)
         #expect(restored.map(\.title) == ["GitHub"], "Backups carry items, never vault keys")
     }
 
@@ -137,6 +149,9 @@ private func login(_ title: String, username: String = "alice", password: String
     @Test func rejectsShortPasswordAndSecondVault() async throws {
         await #expect(throws: VaultSessionError.passwordTooShort(minimum: 10)) {
             try await session.createVault(password: "short")
+        }
+        await #expect(throws: VaultSessionError.passwordTooWeak) {
+            try await session.createVault(password: "password12")
         }
         _ = try await session.createVault(password: password)
         await #expect(throws: VaultSessionError.vaultAlreadyExists) {

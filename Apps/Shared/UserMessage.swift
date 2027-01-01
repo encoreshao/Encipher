@@ -18,6 +18,8 @@ enum UserMessage {
             switch error {
             case .passwordTooShort(let minimum):
                 return String(localized: "Use at least \(minimum) characters.")
+            case .passwordTooWeak:
+                return String(localized: "That password is too easy to guess. Try three or more unrelated words.")
             case .locked:
                 return String(localized: "The vault is locked.")
             case .noVault:
@@ -30,6 +32,8 @@ enum UserMessage {
                 return reason.message
             case .passwordChangedOnAnotherDevice:
                 return String(localized: "Your master password was changed on another device. Use the new password.")
+            case .vaultKeyReplaced:
+                return String(localized: "Your vault key was replaced on another device. Use your current master password or the newest recovery key.")
             default:
                 break
             }

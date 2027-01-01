@@ -20,6 +20,7 @@ final class ItemUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 10), "Saving should open the new item")
         checkDetail(in: app)
 
+        checkPasswordHealth(in: app)
         rejectInvalidOneTimeCode(in: app)
         changeTitlePasswordAndRemoveOneTimeCode(in: app)
         cancelDiscardsChanges(in: app)
@@ -53,6 +54,19 @@ final class ItemUITests: XCTestCase {
         notes.typeText("Backup codes are in the safe")
         snapshot(app, "1-new-login-filled")
         saveAndWaitForEditorToClose(in: app)
+    }
+
+    @MainActor
+    private func checkPasswordHealth(in app: XCUIApplication) {
+        XCTAssertTrue(app.staticTexts["This password is easy to guess."].waitForExistence(timeout: 10))
+        snapshot(app, "health-item-warning")
+        app.navigationBars.buttons.firstMatch.tap()
+        press(app.buttons["vault.switcher"])
+        press(app.buttons["Password Health"])
+        XCTAssertTrue(app.staticTexts["Weak passwords"].waitForExistence(timeout: 5))
+        snapshot(app, "health-page")
+        press(app.buttons.containing(.staticText, identifier: "GitHub").firstMatch)
+        XCTAssertTrue(app.buttons["Edit"].waitForExistence(timeout: 5))
     }
 
     @MainActor

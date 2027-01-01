@@ -31,14 +31,18 @@ let package = Package(
         .target(
             name: "EncipherUtilities",
             dependencies: ["EncipherModels"],
-            resources: [.copy("Resources/eff_large_wordlist.txt")]
+            resources: [
+                .copy("Resources/eff_large_wordlist.txt"),
+                .copy("Resources/common_passwords.txt"),
+                .copy("Resources/common_passwords_LICENSE.txt"),
+            ]
         ),
         .target(
             name: "EncipherAutoFillCore",
             dependencies: ["EncipherModels"],
             resources: [.copy("Resources/public_suffix_list.dat")]
         ),
-        .target(name: "EncipherVault", dependencies: ["EncipherStorage", "EncipherModels", "EncipherCrypto"]),
+        .target(name: "EncipherVault", dependencies: ["EncipherStorage", "EncipherModels", "EncipherCrypto", "EncipherUtilities"]),
         .target(name: "EncipherSync", dependencies: ["EncipherStorage", "EncipherModels", "EncipherCrypto"]),
         .target(name: "EncipherBridge", dependencies: ["EncipherModels", "EncipherUtilities", "EncipherAutoFillCore"]),
         .testTarget(name: "EncipherCryptoTests", dependencies: ["EncipherCrypto"]),

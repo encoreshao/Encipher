@@ -46,6 +46,7 @@ Encipher is a password manager built only for Mac, iPhone and iPad. Save a login
 - **A way back that only you hold.** At setup you get a recovery key to write down. It is the only way into the vault if you forget the master password. There is no reset by email, because nobody else has a key.
 - **Biometrics without shortcuts.** Face ID and Touch ID unlock through a key in the Secure Enclave. The master password is still required after a restart, every 14 days, and whenever the enrolled faces or fingerprints change.
 - **Rotate when in doubt.** If a device or your master password may be exposed, rotate the vault key: every item is re-encrypted and your other devices must sign in again.
+- **Password health, worked out on your device.** Encipher points out weak, reused and old passwords. Checking them against known breaches is off until you turn it on, and sends only the first five characters of each password's hash.
 - **No tracking.** No analytics, no accounts, no servers of our own, so the App Store privacy label can honestly say "Data Not Collected".
 
 The full design, including the key hierarchy, sync conflict handling and threat model, is in [TECH_PLAN.md](TECH_PLAN.md). The backup file format is documented in [docs/BACKUP_FORMAT.md](docs/BACKUP_FORMAT.md) with a reference decryptor.
@@ -54,8 +55,7 @@ The full design, including the key hierarchy, sync conflict handling and threat 
 
 1. **Release 1.0** on the Mac and iOS App Stores, after an external security audit.
 2. **Sharing.** Share chosen items or a whole folder with family or teammates, still end-to-end encrypted.
-3. **Security check-up.** Spot reused, weak and old passwords and fix them in one place.
-4. **More ways in.** Scan verification-code QR codes with the camera, and import 1Password `.1pux` and Bitwarden JSON with every field.
+3. **More ways in.** Import 1Password `.1pux` and Bitwarden JSON with every field.
 
 ## Who it is for
 
