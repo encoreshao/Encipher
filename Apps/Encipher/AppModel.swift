@@ -50,6 +50,8 @@ final class AppModel {
     /// Edits made here before the vault key was rotated elsewhere, waiting for the previous master password.
     private(set) var unsentEditCount = 0
     private(set) var health = PasswordHealth()
+    /// The last unlock used credentials from before the vault key was replaced elsewhere.
+    private(set) var vaultKeyWasReplaced = false
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
     /// The system locked Face ID / Touch ID until the device password is entered.
@@ -158,12 +160,14 @@ final class AppModel {
         }
     }
 
-    func unlock(password: String) async -> String? {
-        await perform { try await $0.unlock(password: password) }
+    func unlock(password: String, keepingThisDevicesKey: Bool = false) async -> String? {
+        await perform { try await $0.unlock(password: password, keepingThisDevicesKey: keepingThisDevicesKey) }
     }
 
-    func unlock(recoveryKey: String) async -> String? {
-        await perform { try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey)) }
+    func unlock(recoveryKey: String, keepingThisDevicesKey: Bool = false) async -> String? {
+        await perform {
+            try await $0.unlock(recoveryKey: RecoveryKey(displayString: recoveryKey), keepingThisDevicesKey: keepingThisDevicesKey)
+        }
     }
 
     func unlockWithBiometrics(context: BiometricContext? = nil) async -> String? {
@@ -810,8 +814,10 @@ final class AppModel {
         guard let session else { return String(localized: "The vault isn't open yet.") }
         do {
             try await body(session)
+            vaultKeyWasReplaced = false
             return nil
         } catch {
+            vaultKeyWasReplaced = error as? VaultSessionError == .vaultKeyReplaced
             return UserMessage.for(error)
         }
     }

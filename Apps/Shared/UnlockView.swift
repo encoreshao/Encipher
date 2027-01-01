@@ -26,6 +26,8 @@ struct UnlockView: View {
     var compact = false
     let unlockWithPassword: UnlockAction
     let unlockWithRecoveryKey: UnlockAction
+    /// Set when the vault key was replaced elsewhere: unlocks with the key this device had before.
+    var keepThisDevicesKey: (@MainActor (_ secret: String, _ isRecoveryKey: Bool) async -> String?)?
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var useRecoveryKey = false
@@ -34,6 +36,7 @@ struct UnlockView: View {
     @State private var isWorking = false
     @State private var hasAutoPrompted = false
     @State private var usePassword = false
+    @State private var confirmsKeepingKey = false
     #if os(macOS)
     @State private var embeddedContext: BiometricContext?
     #endif
@@ -73,6 +76,11 @@ struct UnlockView: View {
                         secretField
                             .modifier(Shake(attempts: attempts))
                         statusLine
+                        if keepThisDevicesKey != nil, error != nil {
+                            Button("I Didn't Change It…") { confirmsKeepingKey = true }
+                                .font(.footnote)
+                                .disabled(isWorking || secret.isEmpty)
+                        }
                     }
                     .frame(maxWidth: 320)
                 }
@@ -114,6 +122,12 @@ struct UnlockView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.appBackground.ignoresSafeArea())
+        .alert("Keep This Device's Key?", isPresented: $confirmsKeepingKey) {
+            Button("Keep This Device's Key", role: .destructive) { Task { await submit(keepingKey: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Only do this if you didn't replace the key yourself. If you did, this device will stop sharing changes with your other devices.")
+        }
         .onAppear {
             isFocused = true
             #if os(macOS)
@@ -296,10 +310,14 @@ struct UnlockView: View {
         }
     }
 
-    private func submit() async {
+    private func submit(keepingKey: Bool = false) async {
         guard !secret.isEmpty, !isWorking else { return }
         isWorking = true
-        error = useRecoveryKey ? await unlockWithRecoveryKey(secret) : await unlockWithPassword(secret)
+        if keepingKey, let keepThisDevicesKey {
+            error = await keepThisDevicesKey(secret, useRecoveryKey)
+        } else {
+            error = useRecoveryKey ? await unlockWithRecoveryKey(secret) : await unlockWithPassword(secret)
+        }
         isWorking = false
         if error == nil {
             secret = ""

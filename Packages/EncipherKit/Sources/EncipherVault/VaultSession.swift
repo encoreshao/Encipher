@@ -17,6 +17,8 @@ public enum VaultSessionError: Error, Equatable, Sendable {
     case passwordRequired(PasswordRequiredReason)
     /// The password entered is the old one; it was changed on another device.
     case passwordChangedOnAnotherDevice
+    /// The credentials entered only open the key this device had before another one replaced it.
+    case vaultKeyReplaced
 }
 
 /// Owns the vault key and the decrypted items while unlocked; everything is dropped on lock.
@@ -114,16 +116,17 @@ public actor VaultSession {
         return vault.recoveryKey
     }
 
-    public func unlock(password: String, now: Date = Date()) throws {
+    /// `keepingThisDevicesKey` discards a replacement key from sync that these credentials don't open.
+    public func unlock(password: String, keepingThisDevicesKey: Bool = false, now: Date = Date()) throws {
         let secret = SecretBytes(password: password)
-        let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, password: secret, policy: kdfPolicy) }
+        let (header, key) = try unlockHeader(keepingThisDevicesKey: keepingThisDevicesKey) { try VaultKeyring.unlock($0, password: secret, policy: kdfPolicy) }
         try carryOverOldKeyItems(header: header, key: key, password: secret, now: now)
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
     }
 
-    public func unlock(recoveryKey: RecoveryKey, now: Date = Date()) throws {
-        let (header, key) = try unlockHeader { try VaultKeyring.unlock($0, recoveryKey: recoveryKey) }
+    public func unlock(recoveryKey: RecoveryKey, keepingThisDevicesKey: Bool = false, now: Date = Date()) throws {
+        let (header, key) = try unlockHeader(keepingThisDevicesKey: keepingThisDevicesKey) { try VaultKeyring.unlock($0, recoveryKey: recoveryKey) }
         try carryOverOldKeyItems(header: header, key: key, password: nil, now: now)
         try open(header: header, key: key, now: now, lastPasswordUnlockAt: now)
         refreshBiometricEnrollment(now: now)
@@ -132,8 +135,11 @@ public actor VaultSession {
     /// A header received from sync can't be verified while locked. Try it first; if it fails
     /// but the last trusted header works, the new one was either a genuine password change made
     /// elsewhere (it verifies with the vault key, so the old password is refused) or a forgery
-    /// (it doesn't, so the trusted header is restored).
-    private func unlockHeader(_ attempt: (VaultHeader) throws -> SymmetricKey) throws -> (VaultHeader, SymmetricKey) {
+    /// (it doesn't, so the trusted header is restored). A header with a newer key can't be told
+    /// apart from a forgery by the old key, so only the user can choose to discard it.
+    private func unlockHeader(
+        keepingThisDevicesKey: Bool, _ attempt: (VaultHeader) throws -> SymmetricKey
+    ) throws -> (VaultHeader, SymmetricKey) {
         let header = try currentHeader()
         do {
             let key = try attempt(header)
@@ -146,6 +152,9 @@ public actor VaultSession {
             else { throw error }
             if (try? VaultKeyring.verifyVaultKey(key, against: header)) != nil {
                 throw VaultSessionError.passwordChangedOnAnotherDevice
+            }
+            guard header.keyVersion == previous.keyVersion || keepingThisDevicesKey else {
+                throw VaultSessionError.vaultKeyReplaced
             }
             try database.restorePreviousHeader(vaultID: header.vaultID)
             try database.pinVault(header.vaultID)

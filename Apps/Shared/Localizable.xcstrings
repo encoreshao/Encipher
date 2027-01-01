@@ -3959,6 +3959,28 @@
         }
       }
     },
+    "I Didn't Change It…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je ne l’ai pas modifiée…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更した覚えがない…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我没有更改过…"
+          }
+        }
+      }
+    },
     "I've written down my recovery key": {
       "localizations": {
         "fr": {
@@ -4497,6 +4519,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "保持同步关闭"
+          }
+        }
+      }
+    },
+    "Keep This Device's Key": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver la clé de cet appareil"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスのキーを保持"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留此设备的密钥"
+          }
+        }
+      }
+    },
+    "Keep This Device's Key?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserver la clé de cet appareil ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスのキーを保持しますか？"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留此设备的密钥？"
           }
         }
       }
@@ -5861,6 +5927,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "验证码"
+          }
+        }
+      }
+    },
+    "Only do this if you didn't replace the key yourself. If you did, this device will stop sharing changes with your other devices.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne faites ceci que si vous n’avez pas remplacé la clé vous-même. Sinon, cet appareil ne partagera plus ses modifications avec vos autres appareils."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分でキーを置き換えていない場合にのみ行ってください。自分で置き換えた場合、このデバイスの変更はほかのデバイスと共有されなくなります。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当你没有亲自更换过密钥时才这样做。如果是你更换的，此设备将不再与你的其他设备共享更改。"
           }
         }
       }
@@ -9809,6 +9897,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的保险库密钥已在另一台设备上更改。请输入主密码。"
+          }
+        }
+      }
+    },
+    "Your vault key was replaced on another device. Use your current master password or the newest recovery key.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé de votre coffre a été remplacée sur un autre appareil. Utilisez votre mot de passe principal actuel ou la dernière clé de récupération."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保管庫のキーが別のデバイスで置き換えられました。現在のマスターパスワードか最新の復旧キーを使用してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的保险库密钥已在另一台设备上更换。请使用当前的主密码或最新的恢复密钥。"
           }
         }
       }

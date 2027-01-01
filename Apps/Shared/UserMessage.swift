@@ -32,6 +32,8 @@ enum UserMessage {
                 return reason.message
             case .passwordChangedOnAnotherDevice:
                 return String(localized: "Your master password was changed on another device. Use the new password.")
+            case .vaultKeyReplaced:
+                return String(localized: "Your vault key was replaced on another device. Use your current master password or the newest recovery key.")
             default:
                 break
             }

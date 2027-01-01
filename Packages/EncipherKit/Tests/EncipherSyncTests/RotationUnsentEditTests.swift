@@ -171,4 +171,34 @@ private func passwordOf(_ item: VaultItem) -> String? {
         #expect(try await sessionB.unsentEditCount() == 0)
         #expect(try await retiredCount() == 0)
     }
+
+    @Test func oldPasswordDoesNotBringTheOldKeyBack() async throws {
+        let bank = try await sharedLogin()
+        try await editOffline(bank.id)
+        _ = try await sessionA.rotateVaultKey(password: password)
+        try await sessionA.changePassword(current: password, new: newPassword)
+        try sync(a, to: b)
+        await sessionB.lock()
+
+        await #expect(throws: VaultSessionError.vaultKeyReplaced) { try await sessionB.unlock(password: password) }
+        #expect(try b.headers() == a.headers())
+        try await sessionB.unlock(password: newPassword)
+        #expect(try await sessionB.unsentEditCount() == 2)
+    }
+
+    @Test func thisDevicesKeyCanBeKeptOnPurpose() async throws {
+        _ = try await sharedLogin()
+        let trusted = try b.headers()
+        _ = try await sessionA.rotateVaultKey(password: password)
+        try await sessionA.changePassword(current: password, new: newPassword)
+        try sync(a, to: b)
+        await sessionB.lock()
+
+        await #expect(throws: CryptoError.authenticationFailed) {
+            try await sessionB.unlock(password: "not the password", keepingThisDevicesKey: true)
+        }
+        try await sessionB.unlock(password: password, keepingThisDevicesKey: true)
+        #expect(try b.headers() == trusted)
+        #expect(try await sessionB.items().map(\.title) == ["Bank"])
+    }
 }

@@ -38,7 +38,12 @@ struct RootView: View {
                         biometric: model.biometricOption,
                         biometricHint: biometricHint,
                         unlockWithPassword: { await model.unlock(password: $0) },
-                        unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) }
+                        unlockWithRecoveryKey: { await model.unlock(recoveryKey: $0) },
+                        keepThisDevicesKey: model.vaultKeyWasReplaced ? { secret, isRecoveryKey in
+                            isRecoveryKey
+                                ? await model.unlock(recoveryKey: secret, keepingThisDevicesKey: true)
+                                : await model.unlock(password: secret, keepingThisDevicesKey: true)
+                        } : nil
                     )
                 case .unlocked:
                     VaultListView()
