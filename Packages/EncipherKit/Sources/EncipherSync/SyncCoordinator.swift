@@ -25,6 +25,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     private var engine: CKSyncEngine?
     /// Pending local changes each in-flight upload will satisfy, keyed by record.
     private var inFlight: [CKRecord.ID: PendingChange] = [:]
+    private var progress = SyncProgress()
 
     public init(
         containerIdentifier: String,
@@ -79,6 +80,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
 
     /// Delete a vault's zone (and every record in it) from iCloud.
     public func deleteFromICloud(vaultID: UUID) {
+        progress.zoneDeleted(SyncRecordMapper.zoneID(vaultID: vaultID))
         engine?.state.add(pendingDatabaseChanges: [.deleteZone(SyncRecordMapper.zoneID(vaultID: vaultID))])
     }
 
@@ -87,19 +89,16 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
         switch event {
         case .stateUpdate(let update):
-            try? database.saveSyncState(JSONEncoder().encode(update.stateSerialization))
+            // Until everything fetched is stored, a relaunch must fetch it again.
+            if progress.unapplied.isEmpty {
+                try? database.saveSyncState(JSONEncoder().encode(update.stateSerialization))
+            }
 
         case .accountChange(let change):
             await handleAccountChange(change, engine: syncEngine)
 
         case .fetchedRecordZoneChanges(let changes):
-            do {
-                if try handler.applyFetched(changes.modifications.map(\.record)) {
-                    await onRemoteChange()
-                }
-            } catch {
-                Self.logger.error("Applying fetched changes failed: \(error.localizedDescription, privacy: .private)")
-            }
+            await receive(changes.modifications.map(\.record))
 
         case .fetchedDatabaseChanges(let changes):
             for deletion in changes.deletions {
@@ -119,7 +118,8 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
             await onStatus(.syncing)
 
         case .didFetchChanges, .didSendChanges:
-            await onStatus(.upToDate)
+            await receive([])
+            await onStatus(progress.settledStatus)
 
         default:
             break
@@ -145,6 +145,14 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
 
     // MARK: Private
 
+    private func receive(_ records: [CKRecord]) async {
+        let changed = progress.receive(records, apply: handler.applyFetched)
+        if !progress.unapplied.isEmpty {
+            Self.logger.error("Storing \(self.progress.unapplied.count, privacy: .public) fetched changes failed; they will be retried")
+        }
+        if changed { await onRemoteChange() }
+    }
+
     private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange, engine: CKSyncEngine) async {
         switch change.changeType {
         case .signIn:
@@ -163,6 +171,7 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
     private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges, engine: CKSyncEngine) async {
         for record in sent.savedRecords {
             try? handler.didSave(record, satisfying: inFlight.removeValue(forKey: record.recordID))
+            progress.uploadSettled(record.recordID)
         }
 
         var retryRecords: [CKSyncEngine.PendingRecordZoneChange] = []
@@ -178,7 +187,9 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
                       let outcome = try? handler.serverRecordChanged(serverRecord)
                 else { continue }
                 switch outcome {
-                case .settled, .awaitingMerge: remoteChanged = true
+                case .settled, .awaitingMerge:
+                    remoteChanged = true
+                    progress.uploadSettled(recordID)
                 case .resend: retryRecords.append(.saveRecord(recordID))
                 }
             case .zoneNotFound:
@@ -192,7 +203,8 @@ public actor SyncCoordinator: CKSyncEngineDelegate {
                 break // The engine retries these itself.
             default:
                 Self.logger.error("Upload failed: CKError \(failure.error.code.rawValue, privacy: .public): \(failure.error.localizedDescription, privacy: .private)")
-                await onStatus(.failed(failure.error.localizedDescription))
+                progress.uploadFailed(recordID, message: failure.error.localizedDescription)
+                await onStatus(progress.settledStatus)
             }
         }
 
