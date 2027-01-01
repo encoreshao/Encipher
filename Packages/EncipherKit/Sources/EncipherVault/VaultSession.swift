@@ -402,13 +402,30 @@ public actor VaultSession {
         unlocked?.others[vaultID] = nil
     }
 
-    /// An additional vault was removed on another device (its iCloud zone is gone): drop the
-    /// local copy too. Never touches the main vault, which has its own keep-or-delete choice.
-    public func discardRemovedVault(_ vaultID: UUID) throws {
-        let mainID = try currentHeader().vaultID
-        guard vaultID != mainID else { return }
-        try database.deleteVault(vaultID)
-        unlocked?.others[vaultID] = nil
+    /// An additional vault's iCloud zone is gone. The local copy is dropped only once the vault's
+    /// profile is gone too, which shows that it was removed on purpose. Never touches the main vault.
+    public func zoneRemoved(vaultID: UUID) throws {
+        guard try vaultID != currentHeader().vaultID else { return }
+        try database.markZoneRemoved(vaultID: vaultID)
+        try dropRemovedVaults()
+    }
+
+    /// Vaults whose iCloud data disappeared although nobody removed them: the user decides what to do.
+    public func vaultsMissingFromICloud() throws -> [VaultSummary] {
+        let removed = Set(try database.vaultsWithRemovedZone())
+        return try vaults().filter { !$0.isMain && removed.contains($0.id) }
+    }
+
+    private func dropRemovedVaults() throws {
+        // A profile that can't be read yet doesn't mean the vault was removed.
+        guard let session = unlocked, session.undecryptable.isEmpty,
+              try database.conflicts(vaultID: session.header.vaultID).isEmpty
+        else { return }
+        for vaultID in try database.vaultsWithRemovedZone()
+        where vaultID != session.header.vaultID && profile(for: vaultID, in: session) == nil {
+            try database.deleteVault(vaultID)
+            unlocked?.others[vaultID] = nil
+        }
     }
 
     private func profile(for vaultID: UUID, in session: Unlocked) -> VaultProfile? {
@@ -586,6 +603,7 @@ public actor VaultSession {
             header: header, vaultKey: key, items: items, undecryptable: undecryptable,
             lastActivity: now, lastPasswordUnlockAt: lastPasswordUnlockAt, others: others
         )
+        try? dropRemovedVaults()
         try? purgeExpiredTrash(now: now)
         if !wasUnlocked {
             stateContinuation.yield(.unlocked)

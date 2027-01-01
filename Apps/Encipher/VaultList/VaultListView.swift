@@ -387,6 +387,11 @@ private struct VaultNotices: View {
                 .padding(14)
                 .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        ForEach(model.vaultsMissingFromICloud) { vault in
+            MissingVaultNotice(vault: vault)
+                .padding(14)
+                .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
         if model.unsentEditCount > 0 {
             UnsentEditsNotice()
                 .padding(14)

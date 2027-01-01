@@ -59,6 +59,8 @@ final class AppModel {
     private(set) var iCloudCheckFailed = false
     /// This device's vault was deleted from iCloud (by another device or in iCloud settings).
     var vaultRemovedFromICloud = false
+    /// Additional vaults whose iCloud data disappeared although they weren't removed on another device.
+    private(set) var vaultsMissingFromICloud: [VaultSession.VaultSummary] = []
     /// A different vault arrived from iCloud, e.g. after this device created its own offline.
     private(set) var otherVaultID: UUID?
 
@@ -588,7 +590,7 @@ final class AppModel {
         if await session?.vaultID() == vaultID {
             vaultRemovedFromICloud = true
         } else {
-            try? await session?.discardRemovedVault(vaultID)
+            try? await session?.zoneRemoved(vaultID: vaultID)
             await refreshItems()
         }
     }
@@ -661,6 +663,11 @@ final class AppModel {
         vaultRemovedFromICloud = false
         guard let vaultID = await session?.vaultID() else { return }
         await sync?.reupload(vaultID: vaultID)
+    }
+
+    func uploadAgain(vaultID: UUID) async {
+        await sync?.reupload(vaultID: vaultID)
+        await refreshItems()
     }
 
     func deleteVaultFromThisDevice() async {
@@ -809,6 +816,7 @@ final class AppModel {
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
                     self.unsentEditCount = 0
+                    self.vaultsMissingFromICloud = []
                     Clipboard.clearIfOurs()
                 }
             }
@@ -826,6 +834,7 @@ final class AppModel {
     private func refreshItems() async {
         guard let session else { return }
         vaults = (try? await session.vaults()) ?? []
+        vaultsMissingFromICloud = (try? await session.vaultsMissingFromICloud()) ?? []
         if let currentVaultID, !vaults.contains(where: { $0.id == currentVaultID }) {
             self.currentVaultID = nil
         }

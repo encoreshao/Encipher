@@ -1,3 +1,4 @@
+import EncipherVault
 import SwiftUI
 
 /// Shown when a different vault arrived from iCloud, typically because this device created its
@@ -76,6 +77,33 @@ struct UnsentEditsNotice: View {
             #if os(macOS)
             .frame(minWidth: 420, minHeight: 280)
             #endif
+        }
+    }
+}
+
+/// An additional vault's iCloud data disappeared, but this device still has a full copy.
+struct MissingVaultNotice: View {
+    let vault: VaultSession.VaultSummary
+    @Environment(AppModel.self) private var model
+    @State private var isDeleting = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("“\(vault.name)” was removed from iCloud", systemImage: "icloud.slash")
+                .font(.headline)
+            Text("This device still has a full copy. Upload it again to keep syncing, or delete it from every device.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                Button("Keep and Upload Again") { Task { await model.uploadAgain(vaultID: vault.id) } }
+                Button("Delete Vault…", role: .destructive) { isDeleting = true }
+            }
+        }
+        .padding(.vertical, 4)
+        .confirmationDialog("Delete “\(vault.name)”?", isPresented: $isDeleting, titleVisibility: .visible) {
+            Button("Delete Vault", role: .destructive) { Task { _ = await model.removeVault(vault.id) } }
+        } message: {
+            Text("Its \(vault.itemCount) item(s) will be deleted from all your devices. This can't be undone.")
         }
     }
 }

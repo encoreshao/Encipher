@@ -4291,6 +4291,28 @@
         }
       }
     },
+    "Its %lld item(s) will be deleted from all your devices. This can't be undone.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses %lld élément(s) seront supprimés de tous vos appareils. Cette action est irréversible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の項目がすべてのデバイスから削除されます。この操作は取り消せません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中的 %lld 个项目将从您的所有设备中删除，且无法撤销。"
+          }
+        }
+      }
+    },
     "Its %lld item(s) will be removed from all your devices and from iCloud.": {
       "localizations": {
         "fr": {
@@ -8041,6 +8063,28 @@
         }
       }
     },
+    "This device still has a full copy. Upload it again to keep syncing, or delete it from every device.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet appareil en conserve une copie complète. Renvoyez-la pour continuer la synchronisation, ou supprimez-la de tous vos appareils."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスには完全なコピーが残っています。再アップロードして同期を続けるか、すべてのデバイスから削除してください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备仍保留完整副本。重新上传以继续同步，或将其从所有设备中删除。"
+          }
+        }
+      }
+    },
     "This item needs a newer version of Encipher.": {
       "localizations": {
         "fr": {
@@ -9127,6 +9171,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud 同步"
+          }
+        }
+      }
+    },
+    "“%@” was removed from iCloud": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » a été supprimé d’iCloud"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」がiCloudから削除されました"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已从 iCloud 中移除"
           }
         }
       }

@@ -508,7 +508,11 @@ public final class VaultDatabase: Sendable {
             try db.execute(sql: "UPDATE item SET ckSystemFields = NULL WHERE vaultID = ?", arguments: [id])
             try db.execute(sql: "UPDATE vaultHeader SET ckSystemFields = NULL WHERE vaultID = ?", arguments: [id])
             try db.execute(sql: "DELETE FROM itemConflict WHERE vaultID = ?", arguments: [id])
-            try Self.enqueue(db, vaultID: vaultID, kind: .header, recordID: vaultID, now: now)
+            // Additional vaults have no header; their zone is recreated when the first item is sent.
+            if try HeaderRow.exists(db, key: id) {
+                try Self.enqueue(db, vaultID: vaultID, kind: .header, recordID: vaultID, now: now)
+            }
+            _ = try LocalStateRow.deleteOne(db, key: Self.removedZonePrefix + id)
             for item in try ItemRow.filter(Column("vaultID") == id).fetchAll(db) {
                 try Self.enqueue(db, vaultID: vaultID, kind: .item, recordID: try item.toRecord().itemID, now: now)
             }
@@ -525,6 +529,23 @@ public final class VaultDatabase: Sendable {
             try db.execute(sql: "DELETE FROM localState WHERE key = 'pinnedVaultID' AND value = ?", arguments: [id])
             try Self.removeLocalValues(db, prefix: Self.retiredHeaderPrefix(id))
             try Self.removeLocalValues(db, prefix: Self.unsentEditPrefix(id))
+            _ = try LocalStateRow.deleteOne(db, key: Self.removedZonePrefix + id)
+        }
+    }
+
+    private static let removedZonePrefix = "removedZone/"
+
+    /// Remembers that a vault's iCloud zone is gone until the vault is deleted here or uploaded again.
+    public func markZoneRemoved(vaultID: UUID) throws {
+        try writer.write { db in
+            try LocalStateRow(key: Self.removedZonePrefix + vaultID.uuidString, value: "").save(db)
+        }
+    }
+
+    public func vaultsWithRemovedZone() throws -> [UUID] {
+        try writer.read { db in
+            try LocalStateRow.fetchAll(db).filter { $0.key.hasPrefix(Self.removedZonePrefix) }
+                .compactMap { UUID(uuidString: String($0.key.dropFirst(Self.removedZonePrefix.count))) }
         }
     }
 
