@@ -1,3 +1,4 @@
+import EncipherUtilities
 import EncipherVault
 import SwiftUI
 
@@ -10,8 +11,12 @@ struct CreateVaultView: View {
 
     private var minimumLength: Int { VaultSession.minimumPasswordLength }
 
+    private var isHardToGuess: Bool {
+        PasswordStrength.bits(of: password) >= PasswordStrength.minimumMasterBits
+    }
+
     private var canSubmit: Bool {
-        password.count >= minimumLength && password == confirmation && !isWorking
+        password.count >= minimumLength && isHardToGuess && password == confirmation && !isWorking
     }
 
     var body: some View {
@@ -30,6 +35,7 @@ struct CreateVaultView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Requirement(text: "At least \(minimumLength) characters", isMet: password.count >= minimumLength)
+                    Requirement(text: "Hard to guess, such as three unrelated words", isMet: isHardToGuess)
                     Requirement(text: "Passwords match", isMet: !confirmation.isEmpty && password == confirmation)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

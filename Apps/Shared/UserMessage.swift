@@ -18,6 +18,8 @@ enum UserMessage {
             switch error {
             case .passwordTooShort(let minimum):
                 return String(localized: "Use at least \(minimum) characters.")
+            case .passwordTooWeak:
+                return String(localized: "That password is too easy to guess. Try three or more unrelated words.")
             case .locked:
                 return String(localized: "The vault is locked.")
             case .noVault:

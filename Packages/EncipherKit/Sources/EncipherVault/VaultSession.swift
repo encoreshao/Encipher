@@ -2,6 +2,7 @@ import CryptoKit
 import EncipherCrypto
 import EncipherModels
 import EncipherStorage
+import EncipherUtilities
 import Foundation
 
 public enum VaultSessionError: Error, Equatable, Sendable {
@@ -10,6 +11,7 @@ public enum VaultSessionError: Error, Equatable, Sendable {
     case vaultAlreadyExists
     case itemNotFound(UUID)
     case passwordTooShort(minimum: Int)
+    case passwordTooWeak
     case undecryptableItemsPresent
     case biometricsUnavailable
     case passwordRequired(PasswordRequiredReason)
@@ -259,6 +261,7 @@ public actor VaultSession {
             updated.createdAt = existing.createdAt
             if case .login(let old) = existing.content, case .login(let new) = item.content,
                old.password != new.password, !old.password.isEmpty {
+                updated.ignoredWarnings = []
                 updated.passwordHistory.append(PasswordHistoryEntry(password: old.password, retiredAt: now))
                 updated.passwordHistory = Array(updated.passwordHistory.suffix(Self.passwordHistoryLimit))
             }
@@ -666,6 +669,9 @@ public actor VaultSession {
     static func checkStrength(_ password: String) throws {
         guard password.count >= minimumPasswordLength else {
             throw VaultSessionError.passwordTooShort(minimum: minimumPasswordLength)
+        }
+        guard PasswordStrength.bits(of: password) >= PasswordStrength.minimumMasterBits else {
+            throw VaultSessionError.passwordTooWeak
         }
     }
 

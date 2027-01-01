@@ -17,6 +17,8 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
     public var revision: Int
     /// When the item was moved to Recently Deleted; nil for a live item.
     public var trashedAt: Date?
+    /// Password health warnings the user dismissed for this item's current password.
+    public var ignoredWarnings: [String] = []
     var unknownFields: [UnknownField] = []
 
     public init(
@@ -52,7 +54,7 @@ public struct VaultItem: Identifiable, Codable, Equatable, Sendable {
 
 extension VaultItem {
     enum CodingKeys: String, CodingKey {
-        case id, title, content, folder, tags, isFavorite, notes, customFields, passwordHistory, createdAt, modifiedAt, revision, trashedAt
+        case id, title, content, folder, tags, isFavorite, notes, customFields, passwordHistory, createdAt, modifiedAt, revision, trashedAt, ignoredWarnings
     }
 
     /// Fields other than the identity, title and content are optional when reading, so items saved
@@ -75,6 +77,7 @@ extension VaultItem {
             revision: try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0,
             trashedAt: try c.decodeIfPresent(Date.self, forKey: .trashedAt)
         )
+        ignoredWarnings = try c.decodeIfPresent([String].self, forKey: .ignoredWarnings) ?? []
         unknownFields = try JSONValue(from: decoder).fields(missingFrom: knownFields())
     }
 
@@ -97,6 +100,7 @@ extension VaultItem {
         try c.encode(modifiedAt, forKey: .modifiedAt)
         try c.encode(revision, forKey: .revision)
         try c.encodeIfPresent(trashedAt, forKey: .trashedAt)
+        if !ignoredWarnings.isEmpty { try c.encode(ignoredWarnings, forKey: .ignoredWarnings) }
     }
 
     private func knownFields() throws -> JSONValue {
@@ -111,6 +115,7 @@ extension VaultItem {
             title: title, content: content, folder: folder, tags: tags, isFavorite: isFavorite, notes: notes,
             customFields: customFields, passwordHistory: passwordHistory, createdAt: createdAt, modifiedAt: modifiedAt
         )
+        copy.ignoredWarnings = ignoredWarnings
         copy.unknownFields = unknownFields
         return copy
     }

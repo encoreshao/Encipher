@@ -2875,6 +2875,28 @@
         }
       }
     },
+    "Edits this login": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifie cet identifiant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このログインを編集します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑此登录项"
+          }
+        }
+      }
+    },
     "Email": {
       "localizations": {
         "fr": {
@@ -3761,6 +3783,28 @@
         }
       }
     },
+    "Hard to guess, such as three unrelated words": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difficile à deviner, par exemple trois mots sans rapport"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推測されにくい（例: 関連のない3つの単語）"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不易猜到，例如三个不相关的词"
+          }
+        }
+      }
+    },
     "Hidden Field": {
       "localizations": {
         "fr": {
@@ -4021,6 +4065,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "如果你忘记了主密码，此密钥是重新进入保险库的唯一途径。请将其记下并妥善保管。它不会再次显示。"
+          }
+        }
+      }
+    },
+    "Ignore": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ignorer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無視"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略"
           }
         }
       }
@@ -5337,6 +5403,28 @@
         }
       }
     },
+    "No Problems Found": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun problème trouvé"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "問題は見つかりませんでした"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发现问题"
+          }
+        }
+      }
+    },
     "No Results": {
       "localizations": {
         "fr": {
@@ -5421,6 +5509,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "无"
+          }
+        }
+      }
+    },
+    "None of this vault's passwords are weak, reused or old.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun mot de passe de ce coffre n’est faible, réutilisé ou ancien."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この保管庫に弱い、使い回し、または古いパスワードはありません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此保险库中没有弱密码、重复使用的密码或旧密码。"
           }
         }
       }
@@ -5623,6 +5733,28 @@
         }
       }
     },
+    "Old passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anciens mots de passe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古いパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧密码"
+          }
+        }
+      }
+    },
     "One-Time Code": {
       "localizations": {
         "fr": {
@@ -5729,6 +5861,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 Encipher 以设置保险库。"
+          }
+        }
+      }
+    },
+    "Opens the website and edits this login": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre le site web et modifie cet identifiant"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ウェブサイトを開き、このログインを編集します"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开网站并编辑此登录项"
           }
         }
       }
@@ -5971,6 +6125,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "密码生成器"
+          }
+        }
+      }
+    },
+    "Password Health": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Santé des mots de passe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワードの健全性"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码健康"
           }
         }
       }
@@ -6643,6 +6819,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已恢复 %lld 个项目"
+          }
+        }
+      }
+    },
+    "Reused passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe réutilisés"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使い回しのパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重复使用的密码"
           }
         }
       }
@@ -7799,6 +7997,28 @@
         }
       }
     },
+    "That password is too easy to guess. Try three or more unrelated words.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est trop facile à deviner. Essayez au moins trois mots sans rapport."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのパスワードは推測されやすすぎます。関連のない単語を3つ以上組み合わせてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该密码太容易被猜到。请尝试使用三个或更多不相关的词。"
+          }
+        }
+      }
+    },
     "That password or recovery key is incorrect.": {
       "localizations": {
         "fr": {
@@ -8235,6 +8455,72 @@
           "stringUnit": {
             "state": "translated",
             "value": "此通行密钥已损坏，无法使用。"
+          }
+        }
+      }
+    },
+    "This password hasn't changed for over a year.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe n’a pas changé depuis plus d’un an."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは1年以上変更されていません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码已超过一年未更改。"
+          }
+        }
+      }
+    },
+    "This password is easy to guess.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est facile à deviner."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは推測されやすいです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码很容易被猜到。"
+          }
+        }
+      }
+    },
+    "This password is used for more than one login.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce mot de passe est utilisé pour plusieurs identifiants."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパスワードは複数のログインで使われています。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此密码用于多个登录项。"
           }
         }
       }
@@ -8885,6 +9171,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "弱"
+          }
+        }
+      }
+    },
+    "Weak passwords": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mots de passe faibles"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱いパスワード"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱密码"
           }
         }
       }

@@ -49,6 +49,7 @@ final class AppModel {
     private(set) var unverifiedRemoteChangeCount = 0
     /// Edits made here before the vault key was rotated elsewhere, waiting for the previous master password.
     private(set) var unsentEditCount = 0
+    private(set) var health = PasswordHealth()
     private(set) var biometricStatus: BiometricStatus = .unavailable
     private(set) var availableBiometry: BiometryKind = .none
     /// The system locked Face ID / Touch ID until the device password is entered.
@@ -98,6 +99,7 @@ final class AppModel {
     @ObservationIgnored private var session: VaultSession?
     @ObservationIgnored private var sync: SyncCoordinator?
     @ObservationIgnored private var lockTriggers: LockTriggers?
+    @ObservationIgnored private var healthTask: Task<PasswordHealth, Never>?
     @ObservationIgnored private let indexer = CredentialIdentityIndexer()
 
     func start() async {
@@ -831,6 +833,8 @@ final class AppModel {
                     self.websiteIcons.clearMemory()
                     self.undecryptableCount = 0
                     self.unsentEditCount = 0
+                    self.healthTask?.cancel()
+                    self.health = PasswordHealth()
                     self.vaultsMissingFromICloud = []
                     Clipboard.clearIfOurs()
                 }
@@ -875,6 +879,20 @@ final class AppModel {
     private func reindex() async {
         guard let all = try? await session?.items() else { return }
         await indexer.update(with: all)
+        await refreshHealth(all)
+    }
+
+    private func refreshHealth(_ items: [VaultItem]) async {
+        healthTask?.cancel()
+        let task = Task.detached(priority: .utility) { PasswordHealth(items: items) }
+        healthTask = task
+        let result = await task.value
+        // A newer refresh or a lock may have happened meanwhile.
+        if !task.isCancelled { health = result }
+    }
+
+    func ignoreWarning(_ finding: PasswordHealth.Finding, for id: VaultItem.ID) async -> String? {
+        await updateItems { $0.id == id } change: { $0.ignoredWarnings.append(finding.rawValue) }
     }
 
     private static func phase(for state: VaultSession.State) -> Phase {

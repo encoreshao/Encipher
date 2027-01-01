@@ -9,7 +9,7 @@ import Testing
 
 private let policy = KDFPolicy(opsRange: 1...10, memRange: (8 * 1024 * 1024)...(128 * 1024 * 1024))
 private let password = "correct horse battery"
-private let newPassword = "another long password"
+private let newPassword = "another purple hat stand"
 
 private func makeSession(_ db: VaultDatabase) -> VaultSession {
     VaultSession(database: db, kdfPolicy: policy) {

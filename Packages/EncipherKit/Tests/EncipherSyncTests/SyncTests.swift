@@ -262,7 +262,7 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
     @Test func replayedOlderHeaderIsRefusedAndOursResent() async throws {
         _ = try await sessionA.createVault(password: password)
         let original = try upload(from: deviceA)
-        try await sessionA.changePassword(current: password, new: "changed password")
+        try await sessionA.changePassword(current: password, new: "changed purple hat stand")
         _ = try upload(from: deviceA)
 
         try deliver(original, to: deviceA)
@@ -270,7 +270,7 @@ private func outgoingRecords(from db: VaultDatabase) throws -> [CKRecord] {
         #expect(try deviceA.pendingChanges().contains { $0.kind == .header })
         await sessionA.lock()
         await #expect(throws: CryptoError.authenticationFailed) { try await sessionA.unlock(password: password) }
-        try await sessionA.unlock(password: "changed password")
+        try await sessionA.unlock(password: "changed purple hat stand")
     }
 
     @Test func forgedHeaderFallsBackToTrustedOne() async throws {

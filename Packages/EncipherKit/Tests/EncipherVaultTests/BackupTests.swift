@@ -7,7 +7,7 @@ import Testing
 
 private let fastPolicy = KDFPolicy(opsRange: 1...10, memRange: (8 * 1024 * 1024)...(128 * 1024 * 1024))
 private let masterPassword = "correct horse battery"
-private let backupPassword = "backup password 123"
+private let backupPassword = "backup purple hat stand"
 
 private func fastParams() -> KDFParams {
     KDFParams(salt: withUnsafeBytes(of: UUID().uuid) { Data($0) }, opsLimit: 1, memLimitBytes: 8 * 1024 * 1024)
