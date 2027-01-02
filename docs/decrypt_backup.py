@@ -35,8 +35,8 @@ def associated_data(envelope):
 
 
 def decrypt(envelope, password):
-    if envelope.get("format") != "encipher-backup" or envelope.get("version") != 1:
-        raise SystemExit("Not a version 1 Encipher backup.")
+    if envelope.get("format") != "encipher-backup" or envelope.get("version") not in (1, 2):
+        raise SystemExit("Not a version 1 or 2 Encipher backup.")
     kdf = envelope["kdf"]
     if kdf["algorithm"] != "argon2id13":
         raise SystemExit("Unsupported key derivation: " + kdf["algorithm"])

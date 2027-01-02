@@ -33,7 +33,7 @@ Encipher is a password manager built only for Mac, iPhone and iPad. Save a login
 | **Recently Deleted** | Deleted items wait 30 days before they are removed for good, so a slip can be undone |
 | **Quick access on Mac** | A menu bar window and a global shortcut to search and copy from any app |
 | **Moving in** | Import from Chrome, Edge, Safari / Apple Passwords, Firefox, Bitwarden and 1Password |
-| **Backups** | An encrypted backup file in a documented format that can be opened even without Encipher |
+| **Backups** | All vaults or just one, in an encrypted backup file in a documented format that can be opened even without Encipher |
 | **Moving out** | Export logins and notes as a plain CSV that other password managers can import |
 | **Languages** | English, 简体中文, Français and 日本語, with light and dark appearance |
 | **Website icons** | Fetched straight from each site, never through a third-party service, and stored encrypted |
@@ -47,6 +47,7 @@ Encipher is a password manager built only for Mac, iPhone and iPad. Save a login
 - **Biometrics without shortcuts.** Face ID and Touch ID unlock through a key in the Secure Enclave. The master password is still required after a restart, every 14 days, and whenever the enrolled faces or fingerprints change.
 - **Rotate when in doubt.** If a device or your master password may be exposed, rotate the vault key: every item is re-encrypted and your other devices must sign in again.
 - **Password health, worked out on your device.** Encipher points out weak, reused and old passwords. Checking them against known breaches is off until you turn it on, and sends only the first five characters of each password's hash.
+- **Updates when you ask.** Checking the App Store for a new version is manual unless you turn on the daily check, and sends nothing about you or your vault.
 - **No tracking.** No analytics, no accounts, no servers of our own, so the App Store privacy label can honestly say "Data Not Collected".
 
 The full design, including the key hierarchy, sync conflict handling and threat model, is in [TECH_PLAN.md](TECH_PLAN.md). The backup file format is documented in [docs/BACKUP_FORMAT.md](docs/BACKUP_FORMAT.md) with a reference decryptor.

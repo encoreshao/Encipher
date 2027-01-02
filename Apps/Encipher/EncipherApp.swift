@@ -68,6 +68,9 @@ struct EncipherApp: App {
         }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
+        .commands {
+            CommandGroup(after: .appInfo) { CheckForUpdatesButton(model: model) }
+        }
         #endif
         .onChange(of: scenePhase) { _, phase in
             model.scenePhaseChanged(phase)

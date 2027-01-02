@@ -213,15 +213,18 @@ public struct VaultProfile: Codable, Equatable, Sendable {
     public var website: String?
     /// An image to use as the vault's icon instead of the website's own.
     public var logoURL: String?
+    /// The position the user gave the vault; nil until they reorder.
+    public var sortOrder: Int?
     /// The additional vault's 256-bit key; nil for the main vault, whose key comes from the password.
     public var key: Data?
 
-    public init(vaultID: UUID, name: String, colorIndex: Int, website: String? = nil, logoURL: String? = nil, key: Data?) {
+    public init(vaultID: UUID, name: String, colorIndex: Int, website: String? = nil, logoURL: String? = nil, sortOrder: Int? = nil, key: Data?) {
         self.vaultID = vaultID
         self.name = name
         self.colorIndex = colorIndex
         self.website = website
         self.logoURL = logoURL
+        self.sortOrder = sortOrder
         self.key = key
     }
 }

@@ -22,9 +22,30 @@ struct BackupDocument: FileDocument {
     }
 }
 
+/// nil means every vault.
+private struct VaultScopePicker: View {
+    @Environment(AppModel.self) private var model
+    @Binding var vaultID: UUID?
+
+    var body: some View {
+        if model.vaults.count > 1 {
+            Section {
+                Picker("Vaults", selection: $vaultID) {
+                    Text("All Vaults").tag(UUID?.none)
+                    ForEach(model.vaults) { vault in
+                        Text(verbatim: vault.name).tag(Optional(vault.id))
+                    }
+                }
+                .accessibilityIdentifier("export.vault")
+            }
+        }
+    }
+}
+
 struct ExportBackupView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var vaultID: UUID?
     @State private var masterPassword = ""
     @State private var backupPassword = ""
     @State private var confirmation = ""
@@ -46,6 +67,7 @@ struct ExportBackupView: View {
                 Text("Keep the backup password somewhere safe. Encipher can't recover it.")
                     .foregroundStyle(.secondary)
             } else {
+                VaultScopePicker(vaultID: $vaultID)
                 Section {
                     PasswordField("Master password", text: $masterPassword)
                 } footer: {
@@ -97,7 +119,7 @@ struct ExportBackupView: View {
         isWorking = true
         error = nil
         do {
-            document = BackupDocument(data: try await model.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword))
+            document = BackupDocument(data: try await model.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword, vaultID: vaultID))
             isExporting = true
         } catch {
             self.error = UserMessage.for(error)
@@ -135,7 +157,7 @@ struct RestoreBackupView: View {
                     Section {
                         PasswordField("Backup password", text: $password)
                     } footer: {
-                        Text("Items already in your vault are skipped; nothing is overwritten.")
+                        Text("Items already in your vault are skipped; nothing is overwritten.") + Text(" ") + Text("A backup of all vaults brings each vault back with its items and folders. A backup of one vault goes into the vault that is open now.")
                     }
                 }
             }
@@ -212,6 +234,7 @@ struct CSVDocument: FileDocument {
 struct ExportCSVView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var vaultID: UUID?
     @State private var masterPassword = ""
     @State private var document: CSVDocument?
     @State private var isExporting = false
@@ -226,6 +249,7 @@ struct ExportCSVView: View {
                 Text("Delete the file as soon as you have imported it elsewhere.")
                     .foregroundStyle(.secondary)
             } else {
+                VaultScopePicker(vaultID: $vaultID)
                 Section {
                     PasswordField("Master password", text: $masterPassword)
                 } footer: {
@@ -273,7 +297,7 @@ struct ExportCSVView: View {
         isWorking = true
         error = nil
         do {
-            document = CSVDocument(data: try await model.exportCSV(masterPassword: masterPassword))
+            document = CSVDocument(data: try await model.exportCSV(masterPassword: masterPassword, vaultID: vaultID))
             isExporting = true
         } catch {
             self.error = UserMessage.for(error)

@@ -36,7 +36,7 @@ enum AppAppearance: String, CaseIterable, Identifiable {
     }
 }
 
-/// The four groups of settings, shown as tabs on the Mac and as a list on iPhone.
+/// The groups of settings, shown as tabs on the Mac and as a list on iPhone.
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general = "General"
     case security = "Security"
@@ -45,6 +45,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     #if os(macOS)
     case browsers = "Browsers"
     #endif
+    case version = "Version"
 
     var id: Self { self }
 
@@ -57,6 +58,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         #if os(macOS)
         case .browsers: String(localized: "Browsers")
         #endif
+        case .version: String(localized: "Version")
         }
     }
 
@@ -69,6 +71,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         #if os(macOS)
         case .browsers: "puzzlepiece.extension.fill"
         #endif
+        case .version: "arrow.down.circle.fill"
         }
     }
 
@@ -95,6 +98,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .browsers:
             [String(localized: "Chrome"), String(localized: "Browser extension"), String(localized: "Disconnect")]
         #endif
+        case .version:
+            [String(localized: "Check for updates automatically")]
         }
     }
 
@@ -107,6 +112,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         #if os(macOS)
         case .browsers: .purple
         #endif
+        case .version: .green
         }
     }
 
@@ -120,6 +126,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         #if os(macOS)
         case .browsers: BrowsersSettings()
         #endif
+        case .version: VersionSettings()
         }
     }
 }
@@ -163,12 +170,13 @@ struct MacSettingsView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @Environment(\.dismiss) private var dismiss
-    @State private var selection: SettingsSection? = .general
     @State private var query = ""
 
     private var sections: [SettingsSection] {
         SettingsSection.allCases.filter { $0.matches(query) }
     }
+
+    private var selection: SettingsSection? { model.settingsSection }
 
     var body: some View {
         NavigationSplitView {
@@ -176,7 +184,7 @@ struct MacSettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     SidebarHeader()
                     ForEach(sections) { section in
-                        SidebarRow(section: section, isSelected: section == selection) { selection = section }
+                        SidebarRow(section: section, isSelected: section == selection) { model.settingsSection = section }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -195,7 +203,7 @@ struct MacSettingsView: View {
         .preferredColorScheme(appearance.colorScheme)
         .onChange(of: query) {
             if let first = sections.first, !sections.contains(where: { $0 == selection }) {
-                selection = first
+                model.settingsSection = first
             }
         }
         // A new recovery key is shown in the main window; close Settings so it isn't hidden.
@@ -206,17 +214,13 @@ struct MacSettingsView: View {
 }
 
 private struct SidebarHeader: View {
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    }
-
     var body: some View {
         VStack(spacing: 6) {
             BrandMark()
                 .frame(width: 52, height: 52)
             Text(verbatim: "Encipher")
                 .font(.serif(22))
-            Text(verbatim: version)
+            Text(verbatim: UpdateChecker.currentVersion)
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

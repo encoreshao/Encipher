@@ -1,7 +1,7 @@
-# Encipher Backup Format (version 1)
+# Encipher Backup Format (versions 1 and 2)
 
-An Encipher backup (`.encipherbackup`) is a JSON file that holds every item in a vault,
-encrypted with a password chosen when the backup is made. It is documented so you can always
+An Encipher backup (`.encipherbackup`) is a JSON file that holds the items of one vault
+(version 1) or of every vault (version 2), encrypted with a password chosen when the backup is made. It is documented so you can always
 get your data out, with or without Encipher. [`decrypt_backup.py`](decrypt_backup.py) is a
 complete reference decryptor (about 60 lines, using `argon2-cffi` and `cryptography`).
 
@@ -25,7 +25,7 @@ complete reference decryptor (about 60 lines, using `argon2-cffi` and `cryptogra
 | Field | Meaning |
 |---|---|
 | `format` | Always `encipher-backup`. |
-| `version` | Format version. Readers must reject versions they don't know. |
+| `version` | Format version, 1 or 2; only the payload differs. Readers must reject versions they don't know. |
 | `createdAt` | Creation time, milliseconds since 1970-01-01 UTC. |
 | `kdf` | Argon2id (v1.3) settings: `opsLimit` = iterations, `memLimitBytes` = memory in **bytes**, parallelism 1, 32-byte output. |
 | `ciphertext` | `nonce (12 bytes) ‖ AES-256-GCM ciphertext ‖ tag (16 bytes)`. |
@@ -52,12 +52,23 @@ complete reference decryptor (about 60 lines, using `argon2-cffi` and `cryptogra
 
 ## Payload
 
-The plaintext is JSON: `{ "items": [ … ] }`. Each item:
+The plaintext is JSON. Version 1 is `{ "items": [ … ] }`. Version 2 is `{ "vaults": [ … ] }`, in display order, each:
+
+| Field | Type |
+|---|---|
+| `profile` | `{vaultID, name, colorIndex, website?, logoURL?, sortOrder?}`; never the vault's key |
+| `isMain` | bool; true for the vault that opens with the master password |
+| `items` | array of items |
+
+Backups made by Encipher 0.1.0 are version 1 and hold every vault's items in one list.
+
+Each item:
 
 | Field | Type |
 |---|---|
 | `id` | UUID string |
 | `title`, `notes` | string |
+| `folder?` | string; absent when the item isn't in a folder |
 | `content` | one of the forms below |
 | `tags` | array of strings |
 | `isFavorite` | bool |

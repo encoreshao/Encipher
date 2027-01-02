@@ -337,28 +337,33 @@ public actor VaultSession {
         public let colorIndex: Int
         public let website: String?
         public let logoURL: String?
+        public let sortOrder: Int?
         public let isMain: Bool
         public let itemCount: Int
     }
 
-    /// The main vault first, then the others by name.
+    /// In the user's order; vaults without a position come last, the main one first and the others by name.
     public func vaults() throws -> [VaultSummary] {
         let session = try requireUnlocked()
         let mainProfile = profile(for: session.header.vaultID, in: session)
         let main = VaultSummary(
             id: session.header.vaultID, name: mainProfile?.name ?? Self.defaultMainVaultName,
-            colorIndex: mainProfile?.colorIndex ?? 0, website: mainProfile?.website, logoURL: mainProfile?.logoURL, isMain: true,
+            colorIndex: mainProfile?.colorIndex ?? 0, website: mainProfile?.website, logoURL: mainProfile?.logoURL,
+            sortOrder: mainProfile?.sortOrder, isMain: true,
             itemCount: session.items.values.filter { $0.vaultProfile == nil && $0.trashedAt == nil }.count
         )
         let others = session.others.values
             .map {
                 VaultSummary(
                     id: $0.profile.vaultID, name: $0.profile.name, colorIndex: $0.profile.colorIndex,
-                    website: $0.profile.website, logoURL: $0.profile.logoURL, isMain: false, itemCount: $0.items.values.filter { $0.trashedAt == nil }.count
+                    website: $0.profile.website, logoURL: $0.profile.logoURL, sortOrder: $0.profile.sortOrder, isMain: false,
+                    itemCount: $0.items.values.filter { $0.trashedAt == nil }.count
                 )
             }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        return [main] + others
+        return ([main] + others).enumerated()
+            .sorted { ($0.element.sortOrder ?? .max, $0.offset) < ($1.element.sortOrder ?? .max, $1.offset) }
+            .map(\.element)
     }
 
     public static let defaultMainVaultName = "Personal"
@@ -380,19 +385,34 @@ public actor VaultSession {
     }
 
     public func updateVault(_ vaultID: UUID, name: String, colorIndex: Int, website: String? = nil, logoURL: String? = nil, now: Date = Date()) throws {
+        try updateProfile(of: vaultID, now: now) {
+            $0.name = name
+            $0.colorIndex = colorIndex
+            $0.website = website
+            $0.logoURL = logoURL
+        }
+    }
+
+    public func setVaultOrder(_ vaultIDs: [UUID], now: Date = Date()) throws {
+        let current = Dictionary(uniqueKeysWithValues: try vaults().map { ($0.id, $0.sortOrder) })
+        for (index, vaultID) in vaultIDs.enumerated() {
+            guard let sortOrder = current[vaultID], sortOrder != index else { continue }
+            try updateProfile(of: vaultID, now: now) { $0.sortOrder = index }
+        }
+    }
+
+    func updateProfile(of vaultID: UUID, now: Date, change: (inout VaultProfile) -> Void) throws {
         let session = try requireUnlocked()
         if var item = session.items.values.first(where: { $0.vaultProfile?.vaultID == vaultID }), var profile = item.vaultProfile {
-            profile.name = name
-            profile.colorIndex = colorIndex
-            profile.website = website
-            profile.logoURL = logoURL
-            item.title = name
+            change(&profile)
+            item.title = profile.name
             item.content = .vault(profile)
             try save(item, now: now)
             unlocked?.others[vaultID]?.profile = profile
         } else if vaultID == session.header.vaultID {
-            let profile = VaultProfile(vaultID: vaultID, name: name, colorIndex: colorIndex, website: website, logoURL: logoURL, key: nil)
-            try save(VaultItem(title: name, content: .vault(profile)), inVault: vaultID, now: now)
+            var profile = VaultProfile(vaultID: vaultID, name: Self.defaultMainVaultName, colorIndex: 0, key: nil)
+            change(&profile)
+            try save(VaultItem(title: profile.name, content: .vault(profile)), inVault: vaultID, now: now)
         } else {
             throw VaultSessionError.noVault
         }
@@ -436,7 +456,7 @@ public actor VaultSession {
         }
     }
 
-    private func profile(for vaultID: UUID, in session: Unlocked) -> VaultProfile? {
+    func profile(for vaultID: UUID, in session: Unlocked) -> VaultProfile? {
         session.items.values.compactMap(\.vaultProfile).first { $0.vaultID == vaultID }
     }
 

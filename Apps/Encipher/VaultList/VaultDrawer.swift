@@ -24,6 +24,7 @@ struct VaultDrawer: View {
                 VStack(spacing: 6) {
                     ForEach(model.vaults) { vault in
                         row(for: vault)
+                            .contextMenu { VaultMoveButtons(vaultID: vault.id) }
                     }
                     Button {
                         close()
