@@ -33,13 +33,13 @@ final class AppModel {
     private(set) var allItems: [VaultItem] = []
     /// The current vault's Recently Deleted, most recent first.
     private(set) var trashedItems: [VaultItem] = []
-    /// Every vault this device can open, the main one first.
+    /// Every vault this device can open, in the user's order.
     private(set) var vaults: [VaultSession.VaultSummary] = []
     /// The vault shown in the list; new items and imports go here.
     private(set) var currentVaultID: UUID? = UserDefaults.standard.string(forKey: AppModel.currentVaultKey).flatMap(UUID.init(uuidString:))
     private static let currentVaultKey = "currentVaultID"
     var currentVault: VaultSession.VaultSummary? {
-        vaults.first { $0.id == currentVaultID } ?? vaults.first
+        vaults.first { $0.id == currentVaultID } ?? vaults.first(where: \.isMain)
     }
     /// Folders created but not used yet. A folder exists in the vault only through its items,
     /// so these are kept until the vault locks.
@@ -91,6 +91,8 @@ final class AppModel {
 
     let websiteIcons = WebsiteIcons()
     let breachChecker = BreachChecker()
+    let updates = UpdateChecker()
+    var settingsSection: SettingsSection? = .general
     /// Shown briefly after a copy, so it's clear what is on the clipboard and that it will clear.
     private(set) var copyNotice: String?
     @ObservationIgnored private var copyNoticeTask: Task<Void, Never>?
@@ -269,6 +271,7 @@ final class AppModel {
             #endif
             Task { try? await sync?.fetchChanges() }
             Task { await refreshBiometricStatus() }
+            Task { await updates.checkIfDue() }
         default:
             break
         }
@@ -536,14 +539,14 @@ final class AppModel {
     }
     #endif
 
-    func exportBackup(masterPassword: String, backupPassword: String) async throws -> Data {
+    func exportBackup(masterPassword: String, backupPassword: String, vaultID: UUID?) async throws -> Data {
         guard let session else { throw VaultSessionError.locked }
-        return try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword)
+        return try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword, vaultID: vaultID)
     }
 
-    func exportCSV(masterPassword: String) async throws -> Data {
+    func exportCSV(masterPassword: String, vaultID: UUID?) async throws -> Data {
         guard let session else { throw VaultSessionError.locked }
-        return Data(PasswordExporter.csv(try await session.itemsForExport(masterPassword: masterPassword)).utf8)
+        return Data(PasswordExporter.csv(try await session.itemsForExport(masterPassword: masterPassword, vaultID: vaultID)).utf8)
     }
 
     func restoreBackup(_ data: Data, password: String) async throws -> ImportSummary {
@@ -657,6 +660,17 @@ final class AppModel {
             await self.refreshItems()
             await self.uploadLocalChanges()
         }
+    }
+
+    func moveVault(_ id: UUID, by offset: Int) async {
+        guard let index = vaults.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(index + offset, 0), vaults.count - 1)
+        guard target != index else { return }
+        vaults.insert(vaults.remove(at: index), at: target)
+        let order = vaults.map(\.id)
+        _ = await perform { try await $0.setVaultOrder(order) }
+        await refreshItems()
+        await uploadLocalChanges()
     }
 
     /// Deletes an additional vault and its items here, in iCloud, and on the other devices.

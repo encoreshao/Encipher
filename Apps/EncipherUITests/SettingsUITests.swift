@@ -24,6 +24,13 @@ final class SettingsUITests: XCTestCase {
         goBack(to: "Settings", in: app)
         #endif
 
+        openSection("Version", in: app)
+        XCTAssertTrue(app.buttons["Check Now"].waitForExistence(timeout: 10))
+        snapshot(app, "3b-version")
+        #if os(iOS)
+        goBack(to: "Settings", in: app)
+        #endif
+
         openSection("Security", in: app)
         press(app.buttons["Change Master Password"])
         let current = app.secureTextFields["changePassword.current"]

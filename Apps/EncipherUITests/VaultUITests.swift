@@ -54,6 +54,10 @@ final class VaultUITests: XCTestCase {
         unlock.typeText(testMasterPassword)
         press(app.buttons["Unlock"])
         XCTAssertTrue(app.staticTexts["Team Wiki"].firstMatch.waitForExistence(timeout: 30), "The other vault didn't open with the main one")
+
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .phone { moveWorkUpInDrawer(app) }
+        #endif
     }
 
     @MainActor
@@ -74,6 +78,48 @@ final class VaultUITests: XCTestCase {
 
         press(app.buttons["New Vault…"].firstMatch)
         XCTAssertTrue(app.textFields["vault.name"].waitForExistence(timeout: 5), "New Vault in the drawer didn't open the editor")
+    }
+
+    @MainActor
+    func testDraggingReordersVaultsInTheRail() throws {
+        #if os(iOS)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPhone has no vault rail.")
+        let app = launchFreshApp()
+        createVault(in: app)
+        press(app.buttons["New Vault"].firstMatch)
+        let name = app.textFields["vault.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        focus(name)
+        name.typeText("Work")
+        press(app.buttons["Create"].firstMatch)
+        let work = app.buttons["Work"].firstMatch
+        let personal = app.buttons["Personal"].firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(work.frame.minY, personal.frame.minY)
+
+        let start = work.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: personal.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+        let moved = expectation(for: NSPredicate { _, _ in work.frame.minY < personal.frame.minY }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 10)
+        snapshot(app, "rail-reordered")
+        #else
+        throw XCTSkip("Covered on iPad; the Mac shares the rail.")
+        #endif
+    }
+
+    @MainActor
+    private func moveWorkUpInDrawer(_ app: XCUIApplication) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.6)))
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work,'")).firstMatch
+        let personal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Personal,'")).firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(work.frame.minY, personal.frame.minY)
+        work.press(forDuration: 1)
+        press(app.buttons["Move Up"])
+        let moved = expectation(for: NSPredicate { _, _ in work.frame.minY < personal.frame.minY }, evaluatedWith: nil)
+        wait(for: [moved], timeout: 10)
+        snapshot(app, "4-reordered")
     }
 
     /// On iPad the vault rail shows the same names, so prefer the one in the open menu.

@@ -67,11 +67,26 @@ struct VaultRail: View {
     let onAddVault: () -> Void
     /// iPad only; the Mac opens its Settings window.
     var onOpenSettings: () -> Void = {}
+    @GestureState private var drag: VaultDrag?
+    @State private var cellHeight: CGFloat = 77
+    private static let spacing: CGFloat = 14
+
+    private struct VaultDrag {
+        let index: Int
+        let translation: CGFloat
+        let steps: Int
+    }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Self.spacing) {
             ForEach(Array(model.vaults.enumerated()), id: \.element.id) { index, vault in
                 VaultRailButton(vault: vault, index: index)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cellHeight = $0 }
+                    .offset(y: dragOffset(at: index))
+                    .zIndex(drag?.index == index ? 1 : 0)
+                    .animation(.snappy(duration: 0.2), value: drag?.steps)
+                    .highPriorityGesture(reorderGesture(for: vault.id, at: index))
+                    .contextMenu { VaultMoveButtons(vaultID: vault.id) }
             }
             Button(action: onAddVault) {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -123,6 +138,32 @@ struct VaultRail: View {
         .background(Theme.sidebar.ignoresSafeArea())
     }
 
+    /// The dragged vault follows the pointer; the ones it passes step aside.
+    private func dragOffset(at index: Int) -> CGFloat {
+        guard let drag else { return 0 }
+        if index == drag.index { return drag.translation }
+        let target = drag.index + drag.steps
+        if index > drag.index, index <= target { return -(cellHeight + Self.spacing) }
+        if index < drag.index, index >= target { return cellHeight + Self.spacing }
+        return 0
+    }
+
+    private func reorderGesture(for id: UUID, at index: Int) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .updating($drag) { value, drag, _ in
+                drag = VaultDrag(index: index, translation: value.translation.height, steps: steps(for: value, from: index))
+            }
+            .onEnded { value in
+                let steps = steps(for: value, from: index)
+                Task { await model.moveVault(id, by: steps) }
+            }
+    }
+
+    private func steps(for value: DragGesture.Value, from index: Int) -> Int {
+        let steps = Int((value.translation.height / (cellHeight + Self.spacing)).rounded())
+        return min(max(steps, -index), model.vaults.count - 1 - index)
+    }
+
     #if os(macOS)
     private static let topInset: CGFloat = 56
     #else
@@ -140,6 +181,18 @@ struct VaultRail: View {
         Button(action: onOpenSettings) { icon }
             .accessibilityLabel("Settings")
         #endif
+    }
+}
+
+struct VaultMoveButtons: View {
+    @Environment(AppModel.self) private var model
+    let vaultID: UUID
+
+    var body: some View {
+        Button("Move Up", systemImage: "arrow.up") { Task { await model.moveVault(vaultID, by: -1) } }
+            .disabled(model.vaults.first?.id == vaultID)
+        Button("Move Down", systemImage: "arrow.down") { Task { await model.moveVault(vaultID, by: 1) } }
+            .disabled(model.vaults.last?.id == vaultID)
     }
 }
 

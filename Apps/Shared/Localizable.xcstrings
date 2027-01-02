@@ -523,6 +523,28 @@
         }
       }
     },
+    "A backup of all vaults brings each vault back with its items and folders. A backup of one vault goes into the vault that is open now.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une sauvegarde de tous les coffres rétablit chaque coffre avec ses éléments et ses dossiers. Une sauvegarde d'un seul coffre va dans le coffre actuellement ouvert."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての保管庫のバックアップは、各保管庫を項目とフォルダごと復元します。1つの保管庫のバックアップは、現在開いている保管庫に復元されます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有保险库的备份会恢复每个保险库及其项目和文件夹；单个保险库的备份会恢复到当前打开的保险库。"
+          }
+        }
+      }
+    },
     "A different iCloud account is signed in": {
       "localizations": {
         "fr": {
@@ -721,6 +743,28 @@
         }
       }
     },
+    "All Vaults": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tous les coffres"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての保管庫"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有保险库"
+          }
+        }
+      }
+    },
     "All items": {
       "localizations": {
         "fr": {
@@ -871,6 +915,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "外观、解锁与快速访问"
+          }
+        }
+      }
+    },
+    "Asks the App Store about once a day while Encipher is in use. Nothing about you or your vault is sent.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interroge l'App Store environ une fois par jour quand vous utilisez Encipher. Rien sur vous ni sur votre coffre n'est envoyé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher の使用中に約1日1回 App Store に問い合わせます。あなたや保管庫に関する情報は送信されません。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Encipher 时大约每天向 App Store 查询一次，不会发送任何关于你或保险库的信息。"
           }
         }
       }
@@ -1373,6 +1439,50 @@
         }
       }
     },
+    "Check Now": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即检查"
+          }
+        }
+      }
+    },
+    "Check for Updates…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher les mises à jour…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを確認…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查更新…"
+          }
+        }
+      }
+    },
     "Check for breached passwords": {
       "localizations": {
         "fr": {
@@ -1391,6 +1501,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查已泄露的密码"
+          }
+        }
+      }
+    },
+    "Check for updates automatically": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher automatiquement les mises à jour"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを自動的に確認"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动检查更新"
+          }
+        }
+      }
+    },
+    "Checking for updates…": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de mises à jour…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを確認中…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查更新…"
           }
         }
       }
@@ -2095,6 +2249,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "拷贝用户名"
+          }
+        }
+      }
+    },
+    "Couldn't check for updates. Try again later.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de rechercher les mises à jour. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを確認できませんでした。後でもう一度お試しください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查更新，请稍后再试。"
           }
         }
       }
@@ -2985,6 +3161,50 @@
         }
       }
     },
+    "Encipher %@": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher %@"
+          }
+        }
+      }
+    },
+    "Encipher %@ is available.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher %@ est disponible."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher %@ が利用できます。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher %@ 现已推出。"
+          }
+        }
+      }
+    },
     "Encipher Backup %@": {
       "localizations": {
         "fr": {
@@ -3113,6 +3333,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Encipher 已锁定"
+          }
+        }
+      }
+    },
+    "Encipher wasn't found on the App Store.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encipher est introuvable sur l'App Store."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store に Encipher が見つかりませんでした。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 App Store 中未找到 Encipher。"
           }
         }
       }
@@ -5095,6 +5337,50 @@
         }
       }
     },
+    "Move Down": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descendre"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下に移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        }
+      }
+    },
+    "Move Up": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monter"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上に移動"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        }
+      }
+    },
     "Move items here from their ⋯ menu.": {
       "localizations": {
         "fr": {
@@ -5689,6 +5975,28 @@
         }
       }
     },
+    "Not Now": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus tard"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今はしない"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后再说"
+          }
+        }
+      }
+    },
     "Not set up on this device": {
       "localizations": {
         "fr": {
@@ -5993,6 +6301,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开 %@"
+          }
+        }
+      }
+    },
+    "Open App Store": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir l'App Store"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store を開く"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 App Store"
           }
         }
       }
@@ -8679,6 +9009,28 @@
         }
       }
     },
+    "The version you have, and newer ones": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre version et les plus récentes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お使いのバージョンと新しいバージョン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前版本与更新版本"
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "fr": {
@@ -8965,6 +9317,28 @@
         }
       }
     },
+    "To install updates automatically, turn on automatic updates in the App Store settings of your device.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour installer les mises à jour automatiquement, activez les mises à jour automatiques dans les réglages de l'App Store de votre appareil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを自動的にインストールするには、デバイスの App Store 設定で自動アップデートをオンにしてください。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若要自动安装更新，请在设备的 App Store 设置中打开自动更新。"
+          }
+        }
+      }
+    },
     "To unlock with %@, turn it on in Settings › General after unlocking.": {
       "localizations": {
         "fr": {
@@ -9203,6 +9577,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "已是最新"
+          }
+        }
+      }
+    },
+    "Updates": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mises à jour"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデート"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
           }
         }
       }
@@ -9483,6 +9879,28 @@
         }
       }
     },
+    "Version": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョン"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本"
+          }
+        }
+      }
+    },
     "Very strong": {
       "localizations": {
         "fr": {
@@ -9655,6 +10073,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "单词数：%lld"
+          }
+        }
+      }
+    },
+    "You have the latest version.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez la dernière version."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新バージョンです。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你使用的已是最新版本。"
           }
         }
       }

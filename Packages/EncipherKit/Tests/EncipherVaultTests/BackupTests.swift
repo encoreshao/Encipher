@@ -29,7 +29,7 @@ private let sampleItems: [VaultItem] = [
 ]
 
 private func export(_ items: [VaultItem] = sampleItems, password: String = backupPassword) throws -> Data {
-    try VaultBackup.export(items: items, password: password, kdfParams: fastParams(), policy: fastPolicy,
+    try VaultBackup.export(.items(items), password: password, kdfParams: fastParams(), policy: fastPolicy,
                            now: Date(timeIntervalSince1970: 1_800_000_000.123))
 }
 
@@ -41,8 +41,7 @@ private func mutateEnvelope(_ data: Data, _ change: (inout [String: Any]) -> Voi
 
 @Suite struct VaultBackupTests {
     @Test func roundTripsAllItemTypes() throws {
-        let restored = try VaultBackup.decrypt(export(), password: backupPassword, policy: fastPolicy)
-        #expect(restored.sorted { $0.title < $1.title } == sampleItems.sorted { $0.title < $1.title })
+        #expect(try VaultBackup.decrypt(export(), password: backupPassword, policy: fastPolicy) == .items(sampleItems))
     }
 
     @Test func envelopeIsDocumentedJSONWithoutPlaintext() throws {
@@ -96,8 +95,8 @@ private func mutateEnvelope(_ data: Data, _ change: (inout [String: Any]) -> Voi
         #expect(throws: VaultBackupError.notABackup) {
             try VaultBackup.decrypt(Data(#"{"hello":"world"}"#.utf8), password: "x", policy: fastPolicy)
         }
-        let future = try mutateEnvelope(export()) { $0["version"] = 2 }
-        #expect(throws: VaultBackupError.unsupportedVersion(2)) {
+        let future = try mutateEnvelope(export()) { $0["version"] = 3 }
+        #expect(throws: VaultBackupError.unsupportedVersion(3)) {
             try VaultBackup.decrypt(future, password: backupPassword, policy: fastPolicy)
         }
     }
@@ -142,5 +141,68 @@ private func mutateEnvelope(_ data: Data, _ change: (inout [String: Any]) -> Voi
         guard case .login(let login) = current.content else { Issue.record("expected login"); return }
         #expect(login.password == "newer-password")
         #expect(try await session.items().count == 2)
+    }
+
+    @Test func everyVaultComesBackWithItsNameOrderAndFolders() async throws {
+        let source = makeSession(try VaultDatabase.inMemory())
+        _ = try await source.createVault(password: masterPassword)
+        let main = try #require(await source.vaultID())
+        let work = try await source.addVault(named: "Work", colorIndex: 3, website: "work.example")
+        let empty = try await source.addVault(named: "Empty", colorIndex: 2)
+        try await source.setVaultOrder([work, main, empty])
+        var bank = sampleItems[0]
+        bank.folder = "Money"
+        try await source.save(bank, inVault: work)
+        try await source.save(sampleItems[1])
+        let backup = try await source.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword)
+
+        let target = makeSession(try VaultDatabase.inMemory())
+        _ = try await target.createVault(password: "another master pw")
+        #expect(try await target.restoreBackup(backup, password: backupPassword) == ImportSummary(imported: 2, duplicates: 0))
+        let restored = try await target.vaults()
+        #expect(restored.map(\.name) == ["Work", "Personal", "Empty"])
+        #expect(restored.map(\.isMain) == [false, true, false])
+        #expect(restored[0].colorIndex == 3)
+        #expect(restored[0].website == "work.example")
+        #expect(try await target.items(inVault: restored[0].id).map(\.folder) == ["Money"])
+        #expect(try await target.items(inVault: restored[1].id).map(\.title) == ["Note"])
+
+        #expect(try await target.restoreBackup(backup, password: backupPassword) == ImportSummary(imported: 0, duplicates: 2))
+        #expect(try await target.vaults() == restored)
+    }
+
+    @Test func vaultsMatchByIDBeforeNameAndKeepTheirCurrentSettings() async throws {
+        let session = makeSession(try VaultDatabase.inMemory())
+        _ = try await session.createVault(password: masterPassword)
+        let main = try #require(await session.vaultID())
+        let work = try await session.addVault(named: "Work", colorIndex: 1)
+        try await session.save(sampleItems[0], inVault: work)
+        let backup = try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword)
+
+        try await session.updateVault(work, name: "Team", colorIndex: 4)
+        try await session.updateVault(main, name: "Home", colorIndex: 5)
+        _ = try await session.addVault(named: "Work", colorIndex: 2)
+        let before = try await session.vaults()
+        #expect(try await session.restoreBackup(backup, password: backupPassword) == ImportSummary(imported: 0, duplicates: 1))
+        #expect(try await session.vaults() == before)
+    }
+
+    @Test func oneVaultsBackupHoldsOnlyItsItemsAndRestoresIntoTheChosenVault() async throws {
+        let session = makeSession(try VaultDatabase.inMemory())
+        _ = try await session.createVault(password: masterPassword)
+        let work = try await session.addVault(named: "Work", colorIndex: 1)
+        let other = try await session.addVault(named: "Other", colorIndex: 1)
+        try await session.save(sampleItems[0], inVault: work)
+        try await session.save(sampleItems[1])
+        let backup = try await session.exportBackup(masterPassword: masterPassword, backupPassword: backupPassword, vaultID: work)
+        #expect(try await session.itemsForExport(masterPassword: masterPassword, vaultID: work).map(\.title) == ["Bank"])
+
+        #expect(try await session.restoreBackup(backup, password: backupPassword, intoVault: other) == ImportSummary(imported: 1, duplicates: 0))
+        #expect(try await session.items(inVault: other).map(\.title) == ["Bank"])
+    }
+
+    @Test func backupsNeverCarryVaultKeys() {
+        let profile = VaultProfile(vaultID: UUID(), name: "Work", colorIndex: 0, key: Data(repeating: 7, count: 32))
+        #expect(VaultBackup.Vault(profile: profile, isMain: false, items: []).profile.key == nil)
     }
 }

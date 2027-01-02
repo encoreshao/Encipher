@@ -386,6 +386,11 @@ private struct VaultNotices: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        if let release = model.updates.announced {
+            UpdateNotice(version: release.version, page: release.page)
+                .padding(14)
+                .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
         if model.otherVaultID != nil {
             OtherVaultNotice()
                 .padding(14)

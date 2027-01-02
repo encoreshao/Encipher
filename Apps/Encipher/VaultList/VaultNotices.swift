@@ -108,6 +108,24 @@ struct MissingVaultNotice: View {
     }
 }
 
+struct UpdateNotice: View {
+    let version: String
+    let page: URL
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Encipher \(version) is available.", systemImage: "arrow.down.circle")
+                .font(.headline)
+            HStack {
+                Link("Open App Store", destination: page)
+                Button("Not Now") { model.updates.dismissAnnouncement() }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
 /// This device switched to another iCloud account, which has never had this vault.
 struct AccountChangedNotice: View {
     @Environment(AppModel.self) private var model

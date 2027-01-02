@@ -117,7 +117,23 @@ private func login(_ title: String, username: String = "alice", password: String
 
         let backup = try await session.exportBackup(masterPassword: password, backupPassword: "backup purple hat stand")
         let restored = try VaultBackup.decrypt(backup, password: "backup purple hat stand", policy: fastPolicy)
-        #expect(restored.map(\.title) == ["GitHub"], "Backups carry items, never vault keys")
+        guard case .vaults(let vaults) = restored else { Issue.record("expected every vault"); return }
+        #expect(vaults.map { $0.items.map(\.title) } == [[], ["GitHub"]])
+    }
+
+    @Test func vaultOrderIsKeptAndNewVaultsGoLast() async throws {
+        _ = try await session.createVault(password: password)
+        let main = try #require(await session.vaultID())
+        let work = try await session.addVault(named: "Work", colorIndex: 1)
+        let bills = try await session.addVault(named: "Bills", colorIndex: 1)
+        #expect(try await session.vaults().map(\.id) == [main, bills, work])
+
+        try await session.setVaultOrder([work, main, bills])
+        try await session.updateVault(work, name: "Team", colorIndex: 2)
+        let added = try await session.addVault(named: "Added", colorIndex: 1)
+        await session.lock()
+        try await session.unlock(password: password)
+        #expect(try await session.vaults().map(\.id) == [work, main, bills, added])
     }
 
     @Test func localCacheIsBoundToNameAndLockedWithTheVault() async throws {
